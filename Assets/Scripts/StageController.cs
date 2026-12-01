@@ -66,7 +66,7 @@ public class StageController : MonoBehaviour
 
         var door = new GameObject("Door").transform;
         door.SetParent(stageRoot, false);
-        door.SetPositionAndRotation(CylMath.CylToWorld(0f, 0f, GameConstants.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(0f)));
+        door.SetPositionAndRotation(CylMath.CylToWorld(0f, 0f, CylMath.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(0f)));
         var frame = Build.Lit(GameConstants.Hex(0x0f172a), 0.3f, 0.7f);
         doorTrim = Build.Unlit(GameConstants.Hex(0x64748b));
         doorPortal = Build.UnlitTransparent(GameConstants.Hex(0x334155, 0.35f));
@@ -76,7 +76,7 @@ public class StageController : MonoBehaviour
         Build.Prim(PrimitiveType.Cube, door, new Vector3(0, 0.98f, 0), new Vector3(1.06f, 1.9f, 0.02f), doorPortal, "Portal");
 
         var plat = World.Instance.TopTierPlatforms[0];
-        keyTheta = CylMath.WrapAngle(plat.thetaStart + CylMath.WrapAngle(plat.thetaEnd - plat.thetaStart) * 0.5f);
+        keyTheta = CylMath.CellToTheta(plat.startCell + plat.lengthCells / 2); // middle whole cell
         keyY = plat.y + 0.85f;
         key = new GameObject("Key").transform;
         key.SetParent(stageRoot, false);
@@ -101,7 +101,7 @@ public class StageController : MonoBehaviour
         if (info.isBoss)
         {
             int maxHp = 10 + (info.world - 1) * 5;
-            boss = new Boss { theta = Mathf.PI, hp = maxHp, maxHp = maxHp, speed = 0.85f + (info.world - 1) * 0.1f, stateTimer = 3.0f, jumpTimer = 0.8f };
+            boss = new Boss { theta = Mathf.PI, hp = maxHp, maxHp = maxHp, speed = CylMath.Rad(GameConstants.BossSpeed + (info.world - 1) * GameConstants.BossSpeedPerWorld), stateTimer = 3.0f, jumpTimer = 0.8f };
             BuildBossMesh(boss);
             Changed?.Invoke();
             return;
@@ -116,14 +116,14 @@ public class StageController : MonoBehaviour
             var p = plats[1 + (i % (plats.Count - 1))]; // index 0 is the ground ring
             float arcLen = p.isFullRing ? Mathf.PI * 2f : CylMath.WrapAngle(p.thetaEnd - p.thetaStart);
             float theta = CylMath.WrapAngle(p.thetaStart + arcLen * (0.25f + 0.5f * ((i * 0.618f) % 1f)));
-            if (Mathf.Abs(CylMath.AngleDiff(theta, player.Theta)) < 0.7f && Mathf.Abs(p.y - player.Y) < 1.5f)
+            if (Mathf.Abs(CylMath.AngleDiff(theta, player.Theta)) < CylMath.Arc(0.7f) && Mathf.Abs(p.y - player.Y) < 1.5f)
                 theta = CylMath.WrapAngle(theta + Mathf.PI);
 
             bool shooter = i < shooterTarget;
             var e = new Enemy
             {
                 shooter = shooter, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
-                speed = 0.5f * (0.75f + Mathf.Min(0.6f, wave * 0.08f)) * (shooter ? 0.75f : 1f),
+                speed = CylMath.Rad(GameConstants.WalkerSpeed * (0.75f + Mathf.Min(0.6f, wave * 0.08f)) * (shooter ? 0.75f : 1f)),
                 hp = shooter ? 2 : 1, plat = p,
                 shootTimer = 1.5f + Random.value * 2.0f, walkPhase = Random.value * 6f,
             };
@@ -164,8 +164,8 @@ public class StageController : MonoBehaviour
         Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f, -0.92f), new Vector3(0.5f, 0.45f, 0.42f), pod, "Pod1L");
         Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f, 0.92f), new Vector3(0.5f, 0.45f, 0.42f), pod, "Pod1R");
         Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 3.45f, 0), new Vector3(1.0f, 1.7f, 1.65f), dark, "UpperBody");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 3.55f, -1.02f), new Vector3(0.52f, 0.48f, 0.46f), pod, "Pod2L");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 3.55f, 1.02f), new Vector3(0.52f, 0.48f, 0.46f), pod, "Pod2R");
+        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f + GameConstants.TierSpacing, -1.02f), new Vector3(0.52f, 0.48f, 0.46f), pod, "Pod2L");
+        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f + GameConstants.TierSpacing, 1.02f), new Vector3(0.52f, 0.48f, 0.46f), pod, "Pod2R");
         Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 4.64f, 0), new Vector3(0.85f, 0.72f, 1.0f), armor, "Head");
         Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 4.66f, 0), new Vector3(0.88f, 0.22f, 0.75f), b.core, "Visor");
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
@@ -177,7 +177,7 @@ public class StageController : MonoBehaviour
     {
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
         var t = Build.Prim(PrimitiveType.Sphere, entityRoot, Vector3.zero, Vector3.one * 0.36f, boltMat, "EnemyBolt").transform;
-        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * 0.15f), y = e.y + 0.85f, dir = dir, speed = GameConstants.EnemyProjSpeed, life = 3.4f, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = 3.4f, t = t });
     }
 
     void FireBossMissile(float theta, float y, int dir)
@@ -186,7 +186,7 @@ public class StageController : MonoBehaviour
         t.SetParent(entityRoot, false);
         Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.24f, 0.24f, 0.55f), missileMat, "Body");
         Build.Prim(PrimitiveType.Cube, t, new Vector3(0, 0, 0.32f), new Vector3(0.18f, 0.18f, 0.2f), tipMat, "Tip");
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * 0.22f), y = y, dir = dir, speed = GameConstants.EnemyProjSpeed, life = 4.2f, missile = true, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = 4.2f, missile = true, t = t });
     }
 
     void AddShot(Shot s)
@@ -221,7 +221,7 @@ public class StageController : MonoBehaviour
         {
             var e = enemies[j];
             if (pr.HitTargets.Contains(e)) continue;
-            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < 0.19f && Mathf.Abs(pr.Y - (e.y + 0.65f)) < GameConstants.ProjRadius + 0.55f)
+            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(0.19f) && Mathf.Abs(pr.Y - (e.y + 0.65f)) < GameConstants.ProjRadius + 0.55f)
             {
                 pr.HitTargets.Add(e);
                 e.hp -= 1;
@@ -238,7 +238,7 @@ public class StageController : MonoBehaviour
         }
 
         if (boss != null && !pr.HitTargets.Contains(boss)
-            && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < 0.28f && pr.Y >= boss.y - 0.4f && pr.Y <= boss.y + 5.2f)
+            && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(0.28f) && pr.Y >= boss.y - 0.4f && pr.Y <= boss.y + 5.2f)
         {
             pr.HitTargets.Add(boss);
             boss.hp -= 1;
@@ -295,11 +295,11 @@ public class StageController : MonoBehaviour
                 if (e.shootTimer <= 0f)
                 {
                     e.shootTimer = 2.4f + Random.value * 1.4f;
-                    if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < 1.3f && Mathf.Abs(player.Y - e.y) < 3.0f) FireEnemyBolt(e);
+                    if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(1.3f) && Mathf.Abs(player.Y - e.y) < 3.0f) FireEnemyBolt(e);
                 }
             }
 
-            if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < 0.13f && Mathf.Abs(player.Y - e.y) < 0.95f)
+            if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(0.13f) && Mathf.Abs(player.Y - e.y) < 0.95f)
                 player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
         }
 
@@ -315,7 +315,7 @@ public class StageController : MonoBehaviour
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
             if (s.missile) s.t.rotation = CylMath.Facing(s.theta, s.dir);
-            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < 0.12f && Mathf.Abs(s.y - (player.Y + 0.65f)) < 0.65f)
+            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(0.12f) && Mathf.Abs(s.y - (player.Y + 0.65f)) < 0.65f)
             {
                 Destroy(s.t.gameObject);
                 shots.RemoveAt(i);
@@ -345,7 +345,7 @@ public class StageController : MonoBehaviour
         {
             key.Rotate(0f, dt * 2.6f * Mathf.Rad2Deg, 0f, Space.World);
             key.position = CylMath.CylToWorld(keyTheta, keyY + Mathf.Sin(Time.time * 4f) * 0.15f);
-            if (Mathf.Abs(CylMath.AngleDiff(player.Theta, keyTheta)) < 0.24f && Mathf.Abs(player.Y + 0.7f - keyY) < 1.15f)
+            if (Mathf.Abs(CylMath.AngleDiff(player.Theta, keyTheta)) < CylMath.Arc(0.24f) && Mathf.Abs(player.Y + 0.7f - keyY) < 1.15f)
             {
                 Destroy(key.gameObject);
                 key = null;
@@ -362,7 +362,7 @@ public class StageController : MonoBehaviour
             {
                 doorTrim.color = GameConstants.Hex(0x10b981);
                 doorPortal.color = GameConstants.Hex(0x34d399, 0.65f + 0.3f * Mathf.Sin(Time.time * 6f));
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, 0f)) < 0.22f && Mathf.Abs(player.Y) < 1.15f) { AdvanceToNextStage(); return; }
+                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, 0f)) < CylMath.Arc(0.22f) && Mathf.Abs(player.Y) < 1.15f) { AdvanceToNextStage(); return; }
             }
             else
             {
@@ -383,7 +383,7 @@ public class StageController : MonoBehaviour
             b.jumpTimer -= dt;
             if (b.jumpTimer <= 0f && b.onGround)
             {
-                b.vy = 16.5f;
+                b.vy = GameConstants.BossJumpVel;
                 b.onGround = false;
                 b.jumpTimer = 1.1f + Random.value * 0.6f;
                 SoundFX.Jump();
@@ -403,8 +403,10 @@ public class StageController : MonoBehaviour
             // Stopped: fire one random floor both ways, wait 1.2s, then the other floor.
             b.walkPhase = 0f;
             b.attackElapsed += dt;
-            float y1 = b.y + (b.firstFloor == 1 ? 1.15f : 3.55f);
-            float y2 = b.y + (b.firstFloor == 1 ? 3.55f : 1.15f);
+            // Upper missile flies one tier above the lower one (HTML 3.55 = 1.15 + its 2.4 gap, now TierSpacing).
+            float upper = 1.15f + GameConstants.TierSpacing;
+            float y1 = b.y + (b.firstFloor == 1 ? 1.15f : upper);
+            float y2 = b.y + (b.firstFloor == 1 ? upper : 1.15f);
             if (b.attackFired == 0 && b.attackElapsed >= 0.25f)
             {
                 b.attackFired = 1;
@@ -433,7 +435,7 @@ public class StageController : MonoBehaviour
         b.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
         b.core.color = GameConstants.Hex(b.attacking ? 0xf43f5e : 0xfef08a);
 
-        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < 0.22f && player.Y >= b.y - 0.5f && player.Y <= b.y + 4.9f)
+        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(0.22f) && player.Y >= b.y - 0.5f && player.Y <= b.y + 4.9f)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
     }
 

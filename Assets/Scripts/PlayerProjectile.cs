@@ -25,7 +25,7 @@ public class PlayerProjectile : MonoBehaviour
         var go = new GameObject("PlayerProjectile");
         var pr = go.AddComponent<PlayerProjectile>();
         pr.Dir = dir;
-        pr.Theta = CylMath.WrapAngle(playerTheta + dir * 0.22f);
+        pr.Theta = CylMath.WrapAngle(playerTheta + dir * CylMath.Arc(0.22f));
         pr.Y = playerY + 0.78f;
 
         const float R = GameConstants.ProjRadius;
@@ -50,10 +50,10 @@ public class PlayerProjectile : MonoBehaviour
         if (!GameManager.IsPlaying) return;
         float dt = GameManager.Dt;
 
-        float dTheta = GameConstants.ProjSpeed * dt;
+        float dTheta = CylMath.Rad(GameConstants.ProjSpeed) * dt;
         Theta = CylMath.WrapAngle(Theta + Dir * dTheta);
         TraveledAngle += dTheta;
-        if (!Armed && TraveledAngle >= GameConstants.ProjArmAngle) Armed = true;
+        if (!Armed && TraveledAngle >= CylMath.Arc(GameConstants.ProjArmAngle)) Armed = true;
 
         Alpha = 1f;
         if (TraveledAngle >= GameConstants.ProjFadeStart)
@@ -80,8 +80,8 @@ public class PlayerProjectile : MonoBehaviour
         {
             float angDist = Mathf.Abs(CylMath.AngleDiff(Theta, player.Theta));
             float yDist = Mathf.Abs(Y - (player.Y + 0.68f));
-            if (angDist < 0.7f && yDist < 1.3f) dangerFrame = Time.frameCount;
-            if (angDist < 0.17f && yDist < GameConstants.ProjRadius + 0.5f)
+            if (angDist < CylMath.Arc(0.7f) && yDist < 1.3f) dangerFrame = Time.frameCount;
+            if (angDist < CylMath.Arc(0.17f) && yDist < GameConstants.ProjRadius + 0.5f)
             {
                 StageController.SpawnExplosion(Theta, Y, 0xfbbf24, 18);
                 Destroy(gameObject);

@@ -34,7 +34,7 @@ public class CameraFollow : MonoBehaviour
             camTheta = CylMath.WrapAngle(camTheta + CylMath.AngleDiff(p.Theta, camTheta) * Mathf.Min(1f, dt * 8.5f));
             camY += (p.Y + 2.2f - camY) * Mathf.Min(1f, dt * 6.5f);
         }
-        transform.position = CylMath.CylToWorld(camTheta, camY, GameConstants.CamDistance);
+        transform.position = CylMath.CylToWorld(camTheta, camY, CylMath.CamDistance);
         transform.LookAt(new Vector3(0f, camY - 0.9f, 0f));
     }
 

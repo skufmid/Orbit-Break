@@ -7,6 +7,20 @@ public static class CylMath
 {
     const float TwoPi = Mathf.PI * 2f;
 
+    // Current stage's circumference in cells; World.BuildPlatforms sets it. Everything radius-dependent reads from here.
+    public static int Cells { get; private set; } = GameConstants.DefaultCells;
+    public static float PlayRadius => Cells / TwoPi;                        // walk circle = Cells units long
+    public static float CylRadius => PlayRadius - GameConstants.WalkOffset;
+    public static float CamDistance => CylRadius + GameConstants.CamOffset;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => Cells = GameConstants.DefaultCells; // domain reload may be off
+    public static void SetCells(int cells) => Cells = cells;
+
+    public static float CellToTheta(float cell) => WrapAngle(cell * TwoPi / Cells); // integer cell = cell centre
+    public static float Rad(float cellsPerSecOrCells) => cellsPerSecOrCells / PlayRadius; // arc length -> angle
+    public static float Arc(float htmlRad) => htmlRad * GameConstants.HtmlPlayRadius / PlayRadius; // HTML angle, same arc length
+
     public static float WrapAngle(float a)
     {
         float r = a % TwoPi;
@@ -30,7 +44,8 @@ public static class CylMath
         return t >= s || t <= e;
     }
 
-    public static Vector3 CylToWorld(float theta, float y, float radius = GameConstants.PlayRadius) =>
+    public static Vector3 CylToWorld(float theta, float y) => CylToWorld(theta, y, PlayRadius);
+    public static Vector3 CylToWorld(float theta, float y, float radius) =>
         new Vector3(Mathf.Sin(theta) * radius, y, -Mathf.Cos(theta) * radius);
 
     public static Vector3 Outward(float theta) => new Vector3(Mathf.Sin(theta), 0f, -Mathf.Cos(theta));

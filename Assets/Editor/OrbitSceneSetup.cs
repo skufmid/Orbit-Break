@@ -54,7 +54,7 @@ public static class OrbitSceneSetup
         camGo.AddComponent<AudioListener>();
         camGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
         camGo.AddComponent<CameraFollow>();
-        camGo.transform.position = new Vector3(0, 2.2f, -GameConstants.CamDistance);
+        camGo.transform.position = new Vector3(0, 2.2f, -CylMath.CamDistance);
 
         // Three.js positions (x, y, z) -> Unity (x, y, -z); lights point at the origin.
         AddLight("Key Light", GameConstants.Hex(0xe0f2fe), 1.0f, new Vector3(12, 22, -18));

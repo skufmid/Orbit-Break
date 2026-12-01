@@ -64,7 +64,7 @@ public class PlayerController : MonoBehaviour
         if (moveDir != 0)
         {
             Facing = moveDir;
-            Theta = CylMath.WrapAngle(Theta + moveDir * GameConstants.PlayerSpeed * dt);
+            Theta = CylMath.WrapAngle(Theta + moveDir * CylMath.Rad(GameConstants.PlayerSpeed) * dt);
             walkPhase += dt * 14f;
         }
         else walkPhase = 0f;

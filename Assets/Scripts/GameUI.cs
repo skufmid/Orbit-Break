@@ -118,7 +118,7 @@ public class GameUI : MonoBehaviour
     }
 
     static bool DebugOn => Application.isEditor || Debug.isDebugBuild;
-    int debugStage = 1;
+    static int debugStage = 1; // static: survives the scene reload on restart
     Text debugStageT;
 
     void StartGame()
@@ -137,7 +137,6 @@ public class GameUI : MonoBehaviour
 
     void Restart()
     {
-        GameManager.SkipStart = true;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 

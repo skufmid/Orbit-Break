@@ -30,13 +30,10 @@ public class GameManager : MonoBehaviour
     public static float Dt => Mathf.Min(GameConstants.MaxDt, Time.deltaTime);
     public static bool IsPlaying => Instance == null || Instance.State == GameState.Playing;
 
-    public static bool SkipStart; // set by restart so the reloaded scene goes straight to play
-
     void Awake()
     {
         Instance = this;
-        State = SkipStart ? GameState.Playing : GameState.Start;
-        SkipStart = false;
+        State = GameState.Start;
     }
 
     public void EndGame(string reason)

@@ -87,7 +87,8 @@ public partial class StageController : MonoBehaviour
         var info = GameManager.GetStageInfo(wave);
         if (info.isBoss)
         {
-            boss = new Boss { theta = Mathf.PI, hp = GameConstants.BossHp, maxHp = GameConstants.BossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
+            int bossHp = GameConstants.BossBaseHp + GameConstants.BossHpPerWorld * (info.world - 1);
+            boss = new Boss { theta = Mathf.PI, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
             BuildBossMesh(boss);
             return;
         }

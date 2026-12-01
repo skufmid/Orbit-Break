@@ -6,7 +6,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Port of the HTML overlay UI (#hud, boss hud, warning, banner, modals, touch buttons). Built in code at startup.
+// Port of the HTML overlay UI (#hud, boss hud, banner, modals). Built in code at startup.
 // No radar (dropped by decision). Text uses legacy UI.Text with an OS font because the default font has no Korean.
 public class GameUI : MonoBehaviour
 {
@@ -20,7 +20,7 @@ public class GameUI : MonoBehaviour
 
     RectTransform hpFill;
     Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalScore, finalBest;
-    GameObject warning, banner, bossHud, startO, pauseO, overO;
+    GameObject banner, bossHud, startO, pauseO, overO;
     RectTransform bossFill;
     RawImage flash;
     float flashT;
@@ -99,14 +99,6 @@ public class GameUI : MonoBehaviour
         var fc = flash.color;
         fc.a = flashT > 0f ? 1f : Mathf.MoveTowards(fc.a, 0f, Time.unscaledDeltaTime / 0.12f);
         flash.color = fc;
-    }
-
-    // SelfDanger is stamped with the frame number by PlayerProjectile.Update, so read it after all Updates.
-    void LateUpdate()
-    {
-        if (gm == null) return;
-        bool danger = PlayerProjectile.SelfDanger && gm.State == GameState.Playing;
-        if (warning.activeSelf != danger) warning.SetActive(danger);
     }
 
     // ---------- actions ----------
@@ -291,11 +283,10 @@ public class GameUI : MonoBehaviour
         flash.texture = radial; flash.raycastTarget = false; flash.color = new Color(1, 1, 1, 0);
 
         BuildHud(root);
-        warning = Pill(root, "SelfWarning", -96, C(0xf59e0b, 0.9f), "⚠ 내 투사체가 뒤에서 다가옵니다!", C(0x0f172a), 13, out _);
         banner = Pill(root, "StageBanner", -132, C(0x10b981, 0.92f), "", C(0x06281e), 13, out bannerT);
         BuildBossHud(root);
         BuildOverlays(root);
-        warning.SetActive(false); banner.SetActive(false); bossHud.SetActive(false);
+        banner.SetActive(false); bossHud.SetActive(false);
     }
 
     GameObject Pill(Transform root, string name, float top, Color bg, string text, Color fg, int size, out Text label)

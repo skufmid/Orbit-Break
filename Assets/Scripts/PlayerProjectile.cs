@@ -6,8 +6,6 @@ using UnityEngine;
 public class PlayerProjectile : MonoBehaviour
 {
     public static readonly List<PlayerProjectile> All = new List<PlayerProjectile>(); // live shots; cleared on stage change
-    static int dangerFrame = -1;
-    public static bool SelfDanger => dangerFrame == Time.frameCount; // own shot is near the player this frame
 
     public float Theta, Y, TraveledAngle, Alpha = 1f;
     public int Dir;
@@ -18,7 +16,7 @@ public class PlayerProjectile : MonoBehaviour
     Transform ring;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { All.Clear(); dangerFrame = -1; } // domain reload may be off
+    static void ResetStatics() { All.Clear(); } // domain reload may be off
 
     public static PlayerProjectile Fire(float playerTheta, float playerY, int dir)
     {
@@ -80,7 +78,6 @@ public class PlayerProjectile : MonoBehaviour
         {
             float angDist = Mathf.Abs(CylMath.AngleDiff(Theta, player.Theta));
             float yDist = Mathf.Abs(Y - (player.Y + 0.68f));
-            if (angDist < CylMath.Arc(0.7f) && yDist < 1.3f) dangerFrame = Time.frameCount;
             if (angDist < CylMath.Arc(0.17f) && yDist < GameConstants.ProjRadius + 0.5f)
             {
                 StageController.SpawnExplosion(Theta, Y, 0xfbbf24, 18);

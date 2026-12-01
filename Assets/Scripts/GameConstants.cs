@@ -41,7 +41,7 @@ public static class GameConstants
     public const float Shooter2BoltSpeed = 5.5f;
     public const float Shooter1FireInterval = 2.3f; // + ShooterFireRand -> one shot every 3 s on average
     public const float Shooter2FireInterval = 3.3f; // -> every 4 s on average
-    public const int BossHp = 50;                  // same in every world
+    public const int BossBaseHp = 30, BossHpPerWorld = 10; // boss hp = base + perWorld * (world - 1)
     public const int EnemyDamage = 2;              // every enemy hit (contact, bolt, missile, laser)
     public const int PlayerShotDamage = 2;         // player's shot vs enemies, boss and the player
     // World 2+ walkers chase the player: hop one tier up/down toward them, and jump the gap to the next

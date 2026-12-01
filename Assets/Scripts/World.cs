@@ -26,7 +26,6 @@ public class World : MonoBehaviour
 
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.018f;
         RenderSettings.fogColor = GameConstants.Hex(0x060a14);
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = GameConstants.Hex(0x94a3b8) * 0.75f;
@@ -53,6 +52,7 @@ public class World : MonoBehaviour
         // Circumference (cells) is per stage; cylinder and ring are rebuilt to match.
         int cells = GameConstants.StageCells(stage);
         CylMath.SetCells(cells);
+        RenderSettings.fogDensity = GameConstants.FogAtPlayer / CylMath.CamDepth; // same fog at the player as the HTML
         var cyl = Build.MeshObject("Cylinder", platformRoot, Build.CylinderSide(CylMath.CylRadius, GameConstants.CylHeight, 64), cylMat);
         cyl.transform.localPosition = Vector3.up * (GameConstants.CylHeight / 2f - 2f);
         // Show the grid: texture has 32 panels x 16 rings -> one panel per cell (edges at half cells), one ring per unit.

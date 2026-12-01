@@ -48,7 +48,13 @@ public static class GameConstants
     public const float CoyoteTime = 0.11f;
     public const float DropTime = 0.22f;
 
-    public const float CamOffset = 14.5f; // camera distance = cylinder radius + this
+    // Camera: pulled back far enough that CamVisibleCells of the walk ring face it (a cylinder shows < Cells/2),
+    // with the FOV narrowed so the frame at the player keeps a fixed height (near-orthographic, ok to distort).
+    public const float CamVisibleCells = 16f;
+    public const float CamHalfHeight = 5.0f;   // half frame height at the player's depth (HTML: 6.72 at 52 deg / 13.78)
+    public const float CamPitch = 0.16f;       // camera height above the player per unit of depth (HTML 2.2 / 13.78)
+    public const float CamFrameCenter = 1.5f;  // frame centre above the player's feet
+    public const float FogAtPlayer = 0.248f;   // exp2 fog density x camera-player distance (HTML 0.018 x 13.78)
     public const float MaxDt = 0.05f;
 
     // Colours (hex from the HTML)

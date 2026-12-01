@@ -19,7 +19,12 @@ public class StageController : MonoBehaviour
     public int BossMaxHp => boss != null ? boss.maxHp : 0;
     public string BannerText => ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
 
-    class Enemy { public bool shooter; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR; }
+    class Enemy
+    {
+        public bool shooter, laser; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
+        // laser robot: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
+        public int laserState, laserDir; public bool laserVertical; public float laserTimer, laserCooldown, laserTheta, laserY; public Transform beam;
+    }
     class Boss { public float theta, y, vy, speed, stateTimer, jumpTimer, attackElapsed, walkPhase; public bool onGround = true, attacking; public int dir = -1, hp, maxHp, attackFired, firstFloor = 1; public Transform t, legL, legR; public Material core; }
     class Shot { public float theta, y, speed, life; public int dir; public bool missile; public Transform t; }
     class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
@@ -31,7 +36,7 @@ public class StageController : MonoBehaviour
     float bossClearTimer;
 
     Transform entityRoot, fxRoot, stageRoot, exitDoor;
-    Material doorPortal, boltMat, missileMat, tipMat;
+    Material doorPortal, boltMat, missileMat, tipMat, warnMat, beamMat;
     float exitTheta, exitY;
 
     static int CurrentStage => GameManager.Instance != null ? GameManager.Instance.Stage : 1;
@@ -45,6 +50,8 @@ public class StageController : MonoBehaviour
         boltMat = Build.Unlit(GameConstants.Hex(0xe879f9));
         missileMat = Build.Unlit(GameConstants.Hex(0xf43f5e));
         tipMat = Build.Unlit(GameConstants.Hex(0xfef08a));
+        warnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0.6f));
+        beamMat = Build.Unlit(GameConstants.Hex(0xff3b3b));
     }
 
     void Start()
@@ -111,14 +118,16 @@ public class StageController : MonoBehaviour
                 theta = CylMath.WrapAngle(theta + Mathf.PI);
 
             bool shooter = i < shooterTarget;
+            bool laser = i == count - 1 && !shooter; // one laser robot per normal stage, replacing the last walker
             var e = new Enemy
             {
-                shooter = shooter, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
+                shooter = shooter, laser = laser, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
                 speed = CylMath.Rad(GameConstants.WalkerSpeed * (0.75f + Mathf.Min(0.6f, wave * 0.08f)) * (shooter ? 0.75f : 1f)),
-                hp = shooter ? 2 : 1, plat = p,
+                hp = laser ? GameConstants.LaserRobotHp : shooter ? 2 : 1, plat = p,
                 shootTimer = 1.5f + Random.value * 2.0f, walkPhase = Random.value * 6f,
             };
-            BuildEnemyMesh(e);
+            if (laser) { e.speed = CylMath.Rad(GameConstants.LaserRobotSpeed); BuildLaserRobotMesh(e); }
+            else BuildEnemyMesh(e);
             enemies.Add(e);
         }
         Changed?.Invoke();
@@ -137,6 +146,23 @@ public class StageController : MonoBehaviour
         Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.18f, 0.18f), new Vector3(0.36f, 0.14f, 0.26f), eye, "Eye");
         e.legL = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0.12f, 0.16f, -0.12f), new Vector3(0.22f, 0.32f, 0.22f), dark, "LegL").transform;
         e.legR = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(-0.12f, 0.16f, 0.12f), new Vector3(0.22f, 0.32f, 0.22f), dark, "LegR").transform;
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
+    }
+
+    // Squat orange robot on treads with a red lens (front) and an emitter dome (top). legL/legR are the treads.
+    void BuildLaserRobotMesh(Enemy e)
+    {
+        e.t = new GameObject("LaserRobot").transform;
+        e.t.SetParent(entityRoot, false);
+        var body = Build.Lit(GameConstants.Hex(0xea580c), 0.35f, 0.55f);
+        var dark = Build.Lit(GameConstants.Hex(0x1e293b));
+        var lens = Build.Unlit(GameConstants.Hex(0xef4444));
+        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.62f, 0), new Vector3(0.75f, 0.6f, 0.8f), body, "Body");
+        Build.Prim(PrimitiveType.Cylinder, e.t, new Vector3(0, 0.98f, 0), new Vector3(0.34f, 0.12f, 0.34f), dark, "Emitter");
+        Build.Prim(PrimitiveType.Sphere, e.t, new Vector3(0, 1.1f, 0), Vector3.one * 0.2f, lens, "EmitterLens");
+        Build.Prim(PrimitiveType.Sphere, e.t, new Vector3(0, GameConstants.LaserEmitY, 0.4f), new Vector3(0.3f, 0.3f, 0.16f), lens, "Lens");
+        e.legL = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0.28f, 0.16f, 0), new Vector3(0.2f, 0.32f, 0.86f), dark, "TreadL").transform;
+        e.legR = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(-0.28f, 0.16f, 0), new Vector3(0.2f, 0.32f, 0.86f), dark, "TreadR").transform;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 
@@ -222,7 +248,7 @@ public class StageController : MonoBehaviour
                 {
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
-                    AddScore(e.shooter ? 150 : 100);
+                    AddScore(e.laser ? 200 : e.shooter ? 150 : 100); // a laser beam is parented to the robot and dies with it
                 }
                 hitAny = true;
             }
@@ -269,6 +295,7 @@ public class StageController : MonoBehaviour
         for (int i = enemies.Count - 1; i >= 0; i--)
         {
             var e = enemies[i];
+            if (e.laser) { UpdateLaserRobot(e, player, world, dt); continue; }
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
             if (e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.dir *= -1;
             else e.theta = next;
@@ -348,6 +375,112 @@ public class StageController : MonoBehaviour
                 if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(0.22f) && Mathf.Abs(player.Y - exitY) < 1.15f) { AdvanceToNextStage(); return; }
             }
         }
+    }
+
+    // Laser robot: same tier -> approach to (range - 2) cells and fire a horizontal beam of `range` cells;
+    // other tier -> follow along its platform and fire up/down when on the player's column and within range.
+    void UpdateLaserRobot(Enemy e, PlayerController player, World world, float dt)
+    {
+        const float R = GameConstants.LaserRange;
+        float dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius; // cells, + = player to the right
+        float dy = player.Y - e.y;
+        bool sameTier = Mathf.Abs(dy) < GameConstants.TierSpacing * 0.5f;
+
+        if (e.laserState == 0)
+        {
+            if (e.laserCooldown > 0f) e.laserCooldown -= dt;
+            e.dir = dx >= 0f ? 1 : -1;
+            float stopAt = sameTier ? R - 2f : 0f;
+            bool blocked = false;
+            if (Mathf.Abs(dx) > stopAt)
+            {
+                float next = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(e.speed * dt, CylMath.Rad(Mathf.Abs(dx) - stopAt)));
+                if (e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) blocked = true; // waits at the edge
+                else e.theta = next;
+            }
+            dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius;
+            bool inRange = sameTier
+                ? Mathf.Abs(dx) <= (blocked ? R : R - 2f + 0.05f)
+                : Mathf.Abs(dx) <= GameConstants.LaserAlignCells && Mathf.Abs(dy) <= R;
+            if (inRange && e.laserCooldown <= 0f)
+            {
+                e.laserState = 1;
+                e.laserTimer = GameConstants.LaserWarnTime;
+                e.laserVertical = !sameTier;
+                e.laserDir = sameTier ? e.dir : (dy >= 0f ? 1 : -1);
+                e.laserTheta = e.theta;
+                e.laserY = e.y + GameConstants.LaserEmitY;
+                e.beam = BuildBeam(e, 0.06f, warnMat);
+            }
+        }
+        else
+        {
+            e.laserTimer -= dt;
+            if (e.laserState == 1 && e.laserTimer <= 0f)
+            {
+                Destroy(e.beam.gameObject);
+                e.beam = BuildBeam(e, GameConstants.LaserThickness, beamMat);
+                e.laserState = 2;
+                e.laserTimer = GameConstants.LaserActiveTime;
+                SoundFX.Shoot();
+            }
+            else if (e.laserState == 2)
+            {
+                if (LaserHitsPlayer(e, player)) player.Damage("레이저 로봇의 레이저에 피격되었습니다.");
+                if (e.laserTimer <= 0f)
+                {
+                    Destroy(e.beam.gameObject);
+                    e.beam = null;
+                    e.laserState = 0;
+                    e.laserCooldown = GameConstants.LaserCooldown;
+                }
+            }
+        }
+
+        world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, false, out _);
+        // Stands still while attacking (the beam is parented to it).
+        if (e.laserState == 0) e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
+        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(0.13f) && Mathf.Abs(player.Y - e.y) < 0.95f)
+            player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
+    }
+
+    // Warning line or beam along the locked path: vertical = one bar (passes through platforms), horizontal = arc segments.
+    Transform BuildBeam(Enemy e, float thick, Material mat)
+    {
+        const float R = GameConstants.LaserRange;
+        var root = new GameObject("Laser").transform;
+        if (e.laserVertical)
+        {
+            var c = Build.Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(thick, R, thick), mat).transform;
+            c.SetPositionAndRotation(CylMath.CylToWorld(e.laserTheta, e.laserY + e.laserDir * R * 0.5f), CylMath.Facing(e.laserTheta, 1));
+        }
+        else
+        {
+            const int N = 10;
+            for (int i = 0; i < N; i++)
+            {
+                float th = e.laserTheta + e.laserDir * CylMath.Rad(R * (i + 0.5f) / N);
+                var c = Build.Prim(PrimitiveType.Cube, root, Vector3.zero, new Vector3(thick, thick, R / N * 1.02f), mat).transform;
+                c.SetPositionAndRotation(CylMath.CylToWorld(th, e.laserY), CylMath.Facing(th, 1));
+            }
+        }
+        root.SetParent(e.t, true);
+        return root;
+    }
+
+    static bool LaserHitsPlayer(Enemy e, PlayerController p)
+    {
+        const float R = GameConstants.LaserRange;
+        float half = GameConstants.LaserThickness * 0.5f;
+        float bodyLo = p.Y, bodyHi = p.Y + GameConstants.PlayerHeight;
+        float playerHalf = CylMath.Arc(GameConstants.PlayerHalfAng);
+        if (e.laserVertical)
+        {
+            float lo = Mathf.Min(e.laserY, e.laserY + e.laserDir * R), hi = Mathf.Max(e.laserY, e.laserY + e.laserDir * R);
+            return Mathf.Abs(CylMath.AngleDiff(p.Theta, e.laserTheta)) < CylMath.Rad(half) + playerHalf && bodyHi >= lo && bodyLo <= hi;
+        }
+        float along = CylMath.AngleDiff(p.Theta, e.laserTheta) * e.laserDir;
+        return along >= -playerHalf && along <= CylMath.Rad(R) + playerHalf && bodyHi >= e.laserY - half && bodyLo <= e.laserY + half;
     }
 
     void UpdateBoss(Boss b, PlayerController player, World world, float dt)

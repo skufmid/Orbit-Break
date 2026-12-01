@@ -19,7 +19,8 @@ public class PlayerController : MonoBehaviour
     public event Action<int> HpChanged;      // new hp
     public event Action<string> Damaged;     // reason text (for flash / sfx in phase 3)
 
-    float dropTimer, walkPhase, jumpBuffer, coyoteTime, shootCooldown;
+    float dropTimer, walkPhase, jumpBuffer, coyoteTime, shootCooldown, fireBuffer;
+    bool shootHeld;
     Transform model, legL, legR;
 
     void Awake()
@@ -58,6 +59,8 @@ public class PlayerController : MonoBehaviour
         bool jumpPressed = TouchInput.ConsumeJump() || kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
         bool shoot = TouchInput.Shoot || (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()));
         if (jumpPressed) jumpBuffer = GameConstants.JumpBufferTime;
+        if (shoot && !shootHeld) fireBuffer = GameConstants.FireBufferTime; // press edge (keyboard, mouse or touch)
+        shootHeld = shoot;
 
         // 1. Horizontal movement
         int moveDir = (left ? -1 : 0) + (right ? 1 : 0);
@@ -101,12 +104,14 @@ public class PlayerController : MonoBehaviour
         }
         else model.gameObject.SetActive(true);
 
-        // Shooting
+        // Shooting: only while actually standing (no coyote time); a press in the air is buffered until landing.
         if (shootCooldown > 0f) shootCooldown -= dt;
-        if (shoot && shootCooldown <= 0f)
+        if (fireBuffer > 0f) fireBuffer -= dt;
+        if (OnGround && (shoot || fireBuffer > 0f) && shootCooldown <= 0f)
         {
             PlayerProjectile.Fire(Theta, Y, Facing);
             shootCooldown = GameConstants.ShootCooldown;
+            fireBuffer = 0f;
         }
 
         SyncTransform();

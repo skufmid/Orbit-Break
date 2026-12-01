@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Phase 2 of the HTML port: spawnWave, enemies, boss AI, enemy bolts / boss missiles, spawnExplosion particles,
-// golden key + door (buildPlatforms tail) and advanceToNextStage. Steps 3, 3.5, 5, 6, 7 of updateGame.
+// exit door (opens on the top tier once every enemy is dead) and advanceToNextStage. Steps 3, 3.5, 5, 6, 7 of updateGame.
 // Player-shot vs enemy/boss hits live in ProjectileHits (called from PlayerProjectile, step 4).
 public class StageController : MonoBehaviour
 {
@@ -13,11 +13,11 @@ public class StageController : MonoBehaviour
     public bool IsBossStage => GameManager.GetStageInfo(CurrentStage).isBoss;
     public string StageLabel { get { var i = GameManager.GetStageInfo(CurrentStage); return i.isBoss ? i.label + " BOSS" : i.label; } }
     public int EnemiesRemaining => boss != null ? 1 : enemies.Count;
-    public bool HasKey { get; private set; }
+    public bool ExitOpen { get; private set; }
     public bool BossActive => boss != null;
     public int BossHp => boss != null ? boss.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : 0;
-    public string BannerText => HasKey ? "🔑 열쇠 획득! 맨 아래 문으로 돌아가 다음 스테이지로 이동하세요" : null;
+    public string BannerText => ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
 
     class Enemy { public bool shooter; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR; }
     class Boss { public float theta, y, vy, speed, stateTimer, jumpTimer, attackElapsed, walkPhase; public bool onGround = true, attacking; public int dir = -1, hp, maxHp, attackFired, firstFloor = 1; public Transform t, legL, legR; public Material core; }
@@ -30,9 +30,9 @@ public class StageController : MonoBehaviour
     Boss boss;
     float bossClearTimer;
 
-    Transform entityRoot, fxRoot, stageRoot, key;
-    Material doorTrim, doorPortal, boltMat, missileMat, tipMat;
-    float keyTheta, keyY;
+    Transform entityRoot, fxRoot, stageRoot, exitDoor;
+    Material doorPortal, boltMat, missileMat, tipMat;
+    float exitTheta, exitY;
 
     static int CurrentStage => GameManager.Instance != null ? GameManager.Instance.Stage : 1;
 
@@ -41,7 +41,7 @@ public class StageController : MonoBehaviour
         Instance = this;
         entityRoot = new GameObject("Entities").transform;
         fxRoot = new GameObject("Particles").transform;
-        stageRoot = new GameObject("DoorAndKey").transform;
+        stageRoot = new GameObject("Exit").transform;
         boltMat = Build.Unlit(GameConstants.Hex(0xe879f9));
         missileMat = Build.Unlit(GameConstants.Hex(0xf43f5e));
         tipMat = Build.Unlit(GameConstants.Hex(0xfef08a));
@@ -50,44 +50,35 @@ public class StageController : MonoBehaviour
     void Start()
     {
         if (World.Instance.Platforms.Count == 0) World.Instance.BuildPlatforms(CurrentStage);
-        BuildDoorAndKey();
+        BuildExit();
         SpawnWave(CurrentStage);
     }
 
     // ---------- Stage building ----------
 
-    // Tail of buildPlatforms: door at theta 0 on the ground, key on the first top-tier platform. None on boss stages.
-    void BuildDoorAndKey()
+    // Exit door on the middle whole cell of the first top-tier platform; hidden until every enemy is dead. None on boss stages.
+    void BuildExit()
     {
         foreach (Transform c in stageRoot) Destroy(c.gameObject);
-        key = null;
-        doorTrim = doorPortal = null;
+        exitDoor = null;
+        doorPortal = null;
+        ExitOpen = false;
         if (IsBossStage) return;
 
-        var door = new GameObject("Door").transform;
-        door.SetParent(stageRoot, false);
-        door.SetPositionAndRotation(CylMath.CylToWorld(0f, 0f, CylMath.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(0f)));
-        var frame = Build.Lit(GameConstants.Hex(0x0f172a), 0.3f, 0.7f);
-        doorTrim = Build.Unlit(GameConstants.Hex(0x64748b));
-        doorPortal = Build.UnlitTransparent(GameConstants.Hex(0x334155, 0.35f));
-        Build.Prim(PrimitiveType.Cube, door, new Vector3(-0.62f, 1.0f, 0), new Vector3(0.18f, 2.0f, 0.36f), frame, "PostL");
-        Build.Prim(PrimitiveType.Cube, door, new Vector3(0.62f, 1.0f, 0), new Vector3(0.18f, 2.0f, 0.36f), frame, "PostR");
-        Build.Prim(PrimitiveType.Cube, door, new Vector3(0, 2.05f, 0), new Vector3(1.42f, 0.22f, 0.4f), doorTrim, "Arch");
-        Build.Prim(PrimitiveType.Cube, door, new Vector3(0, 0.98f, 0), new Vector3(1.06f, 1.9f, 0.02f), doorPortal, "Portal");
-
         var plat = World.Instance.TopTierPlatforms[0];
-        keyTheta = CylMath.CellToTheta(plat.startCell + plat.lengthCells / 2); // middle whole cell
-        keyY = plat.y + 0.85f;
-        key = new GameObject("Key").transform;
-        key.SetParent(stageRoot, false);
-        key.position = CylMath.CylToWorld(keyTheta, keyY);
-        var gold = Build.Unlit(GameConstants.Hex(0xfbbf24));
-        var upright = Quaternion.Euler(90f, 0f, 0f); // Build.Torus lies flat; Three's torus stands in XY
-        Build.MeshObject("Bow", key, Build.Torus(0.24f, 0.07f, 8, 18), gold).transform.SetLocalPositionAndRotation(new Vector3(0, 0.28f, 0), upright);
-        Build.Prim(PrimitiveType.Cube, key, new Vector3(0, -0.08f, 0), new Vector3(0.1f, 0.48f, 0.1f), gold, "Shaft");
-        Build.Prim(PrimitiveType.Cube, key, new Vector3(0.12f, -0.26f, 0), new Vector3(0.2f, 0.08f, 0.1f), gold, "Tooth1");
-        Build.Prim(PrimitiveType.Cube, key, new Vector3(0.1f, -0.14f, 0), new Vector3(0.16f, 0.08f, 0.1f), gold, "Tooth2");
-        Build.MeshObject("Halo", key, Build.Torus(0.52f, 0.03f, 6, 24), Build.UnlitTransparent(GameConstants.Hex(0xfef08a, 0.7f))).transform.localRotation = upright;
+        exitTheta = CylMath.CellToTheta(plat.startCell + plat.lengthCells / 2);
+        exitY = plat.y;
+        exitDoor = new GameObject("ExitDoor").transform;
+        exitDoor.SetParent(stageRoot, false);
+        exitDoor.SetPositionAndRotation(CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(exitTheta)));
+        var frame = Build.Lit(GameConstants.Hex(0x0f172a), 0.3f, 0.7f);
+        var trim = Build.Unlit(GameConstants.Hex(0x10b981));
+        doorPortal = Build.UnlitTransparent(GameConstants.Hex(0x34d399, 0.65f));
+        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(-0.62f, 1.0f, 0), new Vector3(0.18f, 2.0f, 0.36f), frame, "PostL");
+        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(0.62f, 1.0f, 0), new Vector3(0.18f, 2.0f, 0.36f), frame, "PostR");
+        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(0, 2.05f, 0), new Vector3(1.42f, 0.22f, 0.4f), trim, "Arch");
+        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(0, 0.98f, 0), new Vector3(1.06f, 1.9f, 0.02f), doorPortal, "Portal");
+        exitDoor.gameObject.SetActive(false);
     }
 
     void SpawnWave(int wave)
@@ -334,40 +325,27 @@ public class StageController : MonoBehaviour
             var c = pt.mat.color; c.a = pt.life / 0.7f; pt.mat.color = c;
         }
 
-        // 7. Boss clear timer, key pickup, door
+        // 7. Boss clear timer, exit door
         if (bossClearTimer > 0f)
         {
             bossClearTimer -= dt;
             if (bossClearTimer <= 0f) { AdvanceToNextStage(); return; }
         }
 
-        if (key != null)
+        if (exitDoor != null)
         {
-            key.Rotate(0f, dt * 2.6f * Mathf.Rad2Deg, 0f, Space.World);
-            key.position = CylMath.CylToWorld(keyTheta, keyY + Mathf.Sin(Time.time * 4f) * 0.15f);
-            if (Mathf.Abs(CylMath.AngleDiff(player.Theta, keyTheta)) < CylMath.Arc(0.24f) && Mathf.Abs(player.Y + 0.7f - keyY) < 1.15f)
+            if (!ExitOpen && enemies.Count == 0)
             {
-                Destroy(key.gameObject);
-                key = null;
-                HasKey = true;
-                SoundFX.KeyPickup();
-                SpawnExplosion(keyTheta, keyY, 0xfbbf24, 20);
+                ExitOpen = true;
+                exitDoor.gameObject.SetActive(true);
+                SoundFX.ExitOpened();
+                SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 20);
                 Changed?.Invoke();
             }
-        }
-
-        if (doorTrim != null)
-        {
-            if (HasKey)
+            if (ExitOpen)
             {
-                doorTrim.color = GameConstants.Hex(0x10b981);
                 doorPortal.color = GameConstants.Hex(0x34d399, 0.65f + 0.3f * Mathf.Sin(Time.time * 6f));
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, 0f)) < CylMath.Arc(0.22f) && Mathf.Abs(player.Y) < 1.15f) { AdvanceToNextStage(); return; }
-            }
-            else
-            {
-                doorTrim.color = GameConstants.Hex(0x64748b);
-                doorPortal.color = GameConstants.Hex(0x334155, 0.3f);
+                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(0.22f) && Mathf.Abs(player.Y - exitY) < 1.15f) { AdvanceToNextStage(); return; }
             }
         }
     }
@@ -447,11 +425,9 @@ public class StageController : MonoBehaviour
         var player = PlayerController.Instance;
         gm.Stage += 1;
         gm.Score += 300;
-        HasKey = false;
         if (player.Hp < GameConstants.MaxHp) player.Heal(1);
         SoundFX.WaveClear();
-        // HTML uses stageDoor.theta/y here, which is null after a boss (TypeError soft-lock); the door is always at theta 0, y 0.
-        SpawnExplosion(0f, 1.0f, 0x10b981, 22);
+        if (exitDoor != null) SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 22);
 
         foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
         foreach (var s in shots) Destroy(s.t.gameObject);
@@ -459,7 +435,7 @@ public class StageController : MonoBehaviour
 
         player.ResetPosition(0.5f);
         World.Instance.BuildPlatforms(gm.Stage);
-        BuildDoorAndKey();
+        BuildExit();
         SpawnWave(gm.Stage);
         Changed?.Invoke();
     }

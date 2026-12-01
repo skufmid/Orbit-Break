@@ -34,6 +34,7 @@ public static class GameConstants
     public const int MaxHp = 5;
     public const float InvulnTime = 1.2f;
     public const float JumpBufferTime = 0.14f;
+    public const float FireBufferTime = 0.14f; // fire pressed in the air is kept this long and fires on landing
     public const float CoyoteTime = 0.11f;
     public const float DropTime = 0.22f;
 

@@ -19,12 +19,12 @@ public class GameUI : MonoBehaviour
     GameManager gm; PlayerController player; StageController sc;
 
     Image[] hearts = new Image[GameConstants.MaxHp];
-    Text scoreT, stageT, enemiesT, keyT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalScore, finalBest;
+    Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalScore, finalBest;
     GameObject warning, banner, bossHud, startO, pauseO, overO;
     RectTransform bossFill;
     RawImage flash;
     float flashT;
-    int lastHp = -1, lastScore = -1, lastEnemies = -1; string lastStage, lastKey;
+    int lastHp = -1, lastScore = -1, lastEnemies = -1; string lastStage, lastExit;
     GameState shown = (GameState)(-1);
 
     void Awake()
@@ -82,12 +82,12 @@ public class GameUI : MonoBehaviour
         {
             if (sc.StageLabel != lastStage) stageT.text = lastStage = sc.StageLabel;
             if (sc.EnemiesRemaining != lastEnemies) enemiesT.text = (lastEnemies = sc.EnemiesRemaining).ToString();
-            string key = sc.IsBossStage ? "보스전" : sc.HasKey ? "획득!" : "미획득";
-            if (key != lastKey)
+            string exit = sc.IsBossStage ? "보스전" : sc.ExitOpen ? "열림" : "닫힘";
+            if (exit != lastExit)
             {
-                lastKey = key;
-                keyT.text = key;
-                keyT.color = sc.IsBossStage ? C(0xf43f5e) : sc.HasKey ? C(0xfbbf24) : C(0x94a3b8);
+                lastExit = exit;
+                exitT.text = exit;
+                exitT.color = sc.IsBossStage ? C(0xf43f5e) : sc.ExitOpen ? C(0x10b981) : C(0x94a3b8);
             }
             bool boss = sc.BossActive;
             if (bossHud.activeSelf != boss) bossHud.SetActive(boss);
@@ -331,7 +331,7 @@ public class GameUI : MonoBehaviour
         scoreT = Stat(panel, "점수", "0");
         stageT = Stat(panel, "스테이지", "1-1");
         enemiesT = Stat(panel, "남은 적", "0");
-        keyT = Stat(panel, "열쇠", "미획득", 15);
+        exitT = Stat(panel, "출구", "닫힘", 15);
 
         var actions = Rt("HudActions", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12), Vector2.zero);
         Layout<HorizontalLayoutGroup>(actions.gameObject, 8);

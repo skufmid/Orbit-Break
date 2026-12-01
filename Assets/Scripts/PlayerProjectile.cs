@@ -39,6 +39,7 @@ public class PlayerProjectile : MonoBehaviour
 
         go.transform.position = CylMath.CylToWorld(pr.Theta, pr.Y);
         All.Add(pr);
+        SoundFX.Shoot();
         return pr;
     }
 

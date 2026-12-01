@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 // Player on the cylinder surface (theta, y model from the HTML).
@@ -51,11 +52,11 @@ public class PlayerController : MonoBehaviour
         var kb = Keyboard.current;
         var mouse = Mouse.current;
 
-        bool left = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed);
-        bool right = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
-        bool down = kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed);
-        bool jumpPressed = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
-        bool shoot = (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed);
+        bool left = TouchInput.Left || (kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed));
+        bool right = TouchInput.Right || (kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed));
+        bool down = TouchInput.Down || (kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed));
+        bool jumpPressed = TouchInput.ConsumeJump() || kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
+        bool shoot = TouchInput.Shoot || (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()));
         if (jumpPressed) jumpBuffer = GameConstants.JumpBufferTime;
 
         // 1. Horizontal movement
@@ -82,6 +83,7 @@ public class PlayerController : MonoBehaviour
         if (jumpBuffer > 0f && coyoteTime > 0f)
         {
             Vy = GameConstants.JumpVel;
+            SoundFX.Jump();
             OnGround = false;
             jumpBuffer = 0f;
             coyoteTime = 0f;
@@ -125,6 +127,7 @@ public class PlayerController : MonoBehaviour
         if (Invuln > 0f || !GameManager.IsPlaying) return;
         Hp -= 1;
         Invuln = GameConstants.InvulnTime;
+        SoundFX.PlayerHit();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
         HpChanged?.Invoke(Hp);
         Damaged?.Invoke(reason);

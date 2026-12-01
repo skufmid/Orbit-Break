@@ -63,6 +63,7 @@ public static class OrbitSceneSetup
         var game = new GameObject("Game");
         game.AddComponent<GameManager>();
         game.AddComponent<StageController>();
+        game.AddComponent<GameUI>();
         new GameObject("World").AddComponent<World>();
         new GameObject("Player").AddComponent<PlayerController>();
 

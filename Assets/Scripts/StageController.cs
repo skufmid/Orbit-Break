@@ -225,6 +225,7 @@ public class StageController : MonoBehaviour
             {
                 pr.HitTargets.Add(e);
                 e.hp -= 1;
+                SoundFX.EnemyHit();
                 SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 16);
                 if (e.hp <= 0)
                 {
@@ -241,6 +242,7 @@ public class StageController : MonoBehaviour
         {
             pr.HitTargets.Add(boss);
             boss.hp -= 1;
+            SoundFX.EnemyHit();
             SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 18);
             hitAny = true;
             if (boss.hp <= 0)
@@ -250,6 +252,7 @@ public class StageController : MonoBehaviour
                 Destroy(boss.t.gameObject);
                 boss = null;
                 AddScore(1000);
+                SoundFX.WaveClear();
                 bossClearTimer = 1.3f;
             }
         }
@@ -347,6 +350,7 @@ public class StageController : MonoBehaviour
                 Destroy(key.gameObject);
                 key = null;
                 HasKey = true;
+                SoundFX.KeyPickup();
                 SpawnExplosion(keyTheta, keyY, 0xfbbf24, 20);
                 Changed?.Invoke();
             }
@@ -382,6 +386,7 @@ public class StageController : MonoBehaviour
                 b.vy = 16.5f;
                 b.onGround = false;
                 b.jumpTimer = 1.1f + Random.value * 0.6f;
+                SoundFX.Jump();
             }
 
             b.stateTimer -= dt;
@@ -405,12 +410,14 @@ public class StageController : MonoBehaviour
                 b.attackFired = 1;
                 FireBossMissile(b.theta, y1, -1);
                 FireBossMissile(b.theta, y1, 1);
+                SoundFX.Shoot();
             }
             else if (b.attackFired == 1 && b.attackElapsed >= 1.45f)
             {
                 b.attackFired = 2;
                 FireBossMissile(b.theta, y2, -1);
                 FireBossMissile(b.theta, y2, 1);
+                SoundFX.Shoot();
             }
             if (b.attackElapsed >= 1.85f)
             {
@@ -440,6 +447,7 @@ public class StageController : MonoBehaviour
         gm.Score += 300;
         HasKey = false;
         if (player.Hp < GameConstants.MaxHp) player.Heal(1);
+        SoundFX.WaveClear();
         // HTML uses stageDoor.theta/y here, which is null after a boss (TypeError soft-lock); the door is always at theta 0, y 0.
         SpawnExplosion(0f, 1.0f, 0x10b981, 22);
 

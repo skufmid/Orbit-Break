@@ -124,7 +124,23 @@ public class GameUI : MonoBehaviour
         else if (gm.State == GameState.Paused) gm.State = GameState.Playing;
     }
 
-    void StartGame() { if (gm.State == GameState.Start) gm.State = GameState.Playing; }
+    static bool DebugOn => Application.isEditor || Debug.isDebugBuild;
+    int debugStage = 1;
+    Text debugStageT;
+
+    void StartGame()
+    {
+        if (gm.State != GameState.Start) return;
+        if (DebugOn && debugStage != 1) StageController.Instance.JumpToStage(debugStage);
+        gm.State = GameState.Playing;
+    }
+
+    void ShiftDebugStage(int d)
+    {
+        debugStage = Mathf.Clamp(debugStage + d, 1, GameConstants.DebugMaxStage);
+        var i = GameManager.GetStageInfo(debugStage);
+        debugStageT.text = "스테이지  " + (i.isBoss ? i.label + " BOSS" : i.label);
+    }
 
     void Restart()
     {
@@ -400,6 +416,20 @@ public class GameUI : MonoBehaviour
         // the HTML's radar card is dropped together with the radar; this one points at the on-screen warning instead
         Rule(grid, "경고 표시 활용", "뒤에서 내 탄환이 다가오면 화면 상단에 경고가 뜹니다. 이동·점프로 미리 피하세요.", 0x38bdf8);
         Pad(card, 22);
+        if (DebugOn)
+        {
+            var row = Node("DebugStage", card);
+            Layout<HorizontalLayoutGroup>(row.gameObject, 8, 0, 0, TextAnchor.MiddleCenter);
+            Size(row.gameObject, -1, 40);
+            var minus = MakeButton(row, "StageMinus", "−", C(0x0f172a, 0.85f), C(0xe2e8f0), 18, () => ShiftDebugStage(-1));
+            Size(minus.gameObject, 48, 40);
+            debugStageT = Label(row, "", 15, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
+            Size(debugStageT.gameObject, 200, 40);
+            var plus = MakeButton(row, "StagePlus", "+", C(0x0f172a, 0.85f), C(0xe2e8f0), 18, () => ShiftDebugStage(1));
+            Size(plus.gameObject, 48, 40);
+            ShiftDebugStage(0);
+            Pad(card, 10);
+        }
         PrimaryButton(card, "게임 시작", StartGame);
         Pad(card, 14);
         string k(string s) => $"<color=#f8fafc><b>{s}</b></color>";

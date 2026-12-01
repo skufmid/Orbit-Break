@@ -234,9 +234,22 @@ public partial class StageController : MonoBehaviour
         foreach (var s in shots) Destroy(s.t.gameObject);
         shots.Clear();
 
-        player.ResetPosition(0.5f);
-        World.Instance.BuildPlatforms(gm.Stage);
+        RebuildStage();
+    }
+
+    // Debug start-screen stage picker: rebuild straight to `stage` with fresh score (HP is untouched).
+    public void JumpToStage(int stage)
+    {
+        GameManager.Instance.Stage = stage;
+        RebuildStage();
+    }
+
+    void RebuildStage()
+    {
+        int stage = GameManager.Instance.Stage;
+        PlayerController.Instance.ResetPosition(0.5f);
+        World.Instance.BuildPlatforms(stage);
         BuildExit();
-        SpawnWave(gm.Stage);
+        SpawnWave(stage);
     }
 }

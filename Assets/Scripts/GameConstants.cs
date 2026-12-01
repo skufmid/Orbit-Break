@@ -44,6 +44,10 @@ public static class GameConstants
     public const int BossHp = 50;                  // same in every world
     public const int EnemyDamage = 2;              // every enemy hit (contact, bolt, missile, laser)
     public const int PlayerShotDamage = 2;         // player's shot vs enemies, boss and the player
+    // World 2+ walkers chase the player: hop one tier up/down toward them, and jump the gap to the next
+    // platform on their tier when they reach an edge with the player at least ChaserGapJumpCells away.
+    public const float ChaserGapJumpCells = 2f;
+    public const float ChaserJumpCooldown = 1f; // after landing
     public const int EnemyBaseCount = 4;
     public const int EnemiesPerStage = 2;
     public const float ShooterRatio = 0.3f;

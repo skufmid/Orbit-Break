@@ -109,7 +109,7 @@ public partial class StageController : MonoBehaviour
             bool drone = i == count - 1 && !shooter; // one laser drone per normal stage, replacing the last walker; hovers at its spawn tier
             var e = new Enemy
             {
-                shooter = shooter, drone = drone, world2 = w2, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
+                shooter = shooter, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
                 speed = CylMath.Rad(shooter ? (w2 ? GameConstants.Shooter2Speed : GameConstants.Shooter1Speed) : (w2 ? GameConstants.Walker2Speed : GameConstants.Walker1Speed)),
                 hp = drone ? GameConstants.LaserDroneHp : shooter ? (w2 ? GameConstants.Shooter2Hp : GameConstants.Shooter1Hp) : (w2 ? GameConstants.Walker2Hp : GameConstants.Walker1Hp), plat = p,
                 shootTimer = GameConstants.ShooterFirstShotMin + Random.value * GameConstants.ShooterFirstShotRand, walkPhase = Random.value * 6f,

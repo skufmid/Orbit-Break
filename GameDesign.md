@@ -42,6 +42,8 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | 보스 (4번째 스테이지마다) | 체력 10 + 5×(월드−1), 5.75 + 0.75×(월드−1)칸/초, 점프 14.8, 3~4초마다 미사일 공격 (높이 1.15와 3.15) |
 | 피해 | 모든 피격은 1 |
 
+> 씬에 PlayerController.Hp=5가 직렬화돼 있어 MaxHp를 바꾸면 Orbit Breaker/Rebuild Main Scene이 필요하다.
+
 ## 코드 지도
 씬은 `Assets/Scenes/Main.unity` 하나이고, 내용은 코드가 런타임에 만든다. 메뉴 "Orbit Breaker/Rebuild Main Scene"으로 다시 만들 수 있다.
 | 파일 | 역할 |

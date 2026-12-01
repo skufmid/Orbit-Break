@@ -98,7 +98,7 @@ public class StageController : MonoBehaviour
         var info = GameManager.GetStageInfo(wave);
         if (info.isBoss)
         {
-            int maxHp = 10 + (info.world - 1) * 5;
+            int maxHp = GameConstants.BossBaseHp + (info.world - 1) * GameConstants.BossHpPerWorld;
             boss = new Boss { theta = Mathf.PI, hp = maxHp, maxHp = maxHp, speed = CylMath.Rad(GameConstants.BossSpeed + (info.world - 1) * GameConstants.BossSpeedPerWorld), stateTimer = 3.0f, jumpTimer = 0.8f };
             BuildBossMesh(boss);
             Changed?.Invoke();
@@ -107,8 +107,8 @@ public class StageController : MonoBehaviour
 
         var plats = World.Instance.Platforms;
         var player = PlayerController.Instance;
-        int count = 4 + wave * 2;
-        int shooterTarget = Mathf.Max(1, Mathf.FloorToInt(count * 0.3f + 0.5f)); // Math.round
+        int count = GameConstants.EnemyBaseCount + wave * GameConstants.EnemiesPerStage;
+        int shooterTarget = Mathf.Max(1, Mathf.FloorToInt(count * GameConstants.ShooterRatio + 0.5f)); // Math.round
         for (int i = 0; i < count; i++)
         {
             var p = plats[1 + (i % (plats.Count - 1))]; // index 0 is the ground ring
@@ -122,8 +122,8 @@ public class StageController : MonoBehaviour
             var e = new Enemy
             {
                 shooter = shooter, drone = drone, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
-                speed = CylMath.Rad(GameConstants.WalkerSpeed * (0.75f + Mathf.Min(0.6f, wave * 0.08f)) * (shooter ? 0.75f : 1f)),
-                hp = drone ? GameConstants.LaserDroneHp : shooter ? 2 : 1, plat = p,
+                speed = CylMath.Rad(GameConstants.WalkerSpeed * (GameConstants.WalkerSpeedBaseMult + Mathf.Min(GameConstants.WalkerSpeedStageMax, wave * GameConstants.WalkerSpeedPerStage)) * (shooter ? GameConstants.ShooterSpeedMult : 1f)),
+                hp = drone ? GameConstants.LaserDroneHp : shooter ? GameConstants.ShooterHp : GameConstants.WalkerHp, plat = p,
                 shootTimer = 1.5f + Random.value * 2.0f, walkPhase = Random.value * 6f,
             };
             if (drone) { e.speed = CylMath.Rad(GameConstants.LaserDroneSpeed); BuildLaserDroneMesh(e); }
@@ -255,7 +255,7 @@ public class StageController : MonoBehaviour
                 {
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
-                    AddScore(e.drone ? 200 : e.shooter ? 150 : 100); // a laser beam is parented to the drone and dies with it
+                    AddScore(e.drone ? GameConstants.ScoreLaserDrone : e.shooter ? GameConstants.ScoreShooter : GameConstants.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
                 hitAny = true;
             }
@@ -275,7 +275,7 @@ public class StageController : MonoBehaviour
                 SpawnExplosion(boss.theta, boss.y + 3.5f, 0xf43f5e, 28);
                 Destroy(boss.t.gameObject);
                 boss = null;
-                AddScore(1000);
+                AddScore(GameConstants.ScoreBoss);
                 SoundFX.WaveClear();
                 bossClearTimer = 1.3f;
             }
@@ -563,8 +563,8 @@ public class StageController : MonoBehaviour
         var gm = GameManager.Instance;
         var player = PlayerController.Instance;
         gm.Stage += 1;
-        gm.Score += 300;
-        if (player.Hp < GameConstants.MaxHp) player.Heal(1);
+        gm.Score += GameConstants.ScoreStageClear;
+        if (player.Hp < GameConstants.MaxHp) player.Heal(GameConstants.StageClearHeal);
         SoundFX.WaveClear();
         if (exitDoor != null) SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 22);
 

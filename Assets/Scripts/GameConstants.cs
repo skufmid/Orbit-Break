@@ -16,7 +16,7 @@ public static class GameConstants
     public const float BossJumpVel = 14.8f; // peak 1.77: stays below the first tier (HTML: 2.2 vs 2.5)
     // Horizontal speeds in cells/s (converted to rad/s with CylMath.Rad)
     public const float PlayerSpeed = 14f;                // HTML 2.05 rad/s = 13.78 u/s
-    public const float WalkerSpeed = 3.5f;               // HTML 0.5 rad/s base; x(0.75 + min(0.6, stage*0.08)), shooter x0.75
+    public const float WalkerSpeed = 3.5f;               // HTML 0.5 rad/s base; x(WalkerSpeedBaseMult + min(WalkerSpeedStageMax, stage*WalkerSpeedPerStage)), shooter xShooterSpeedMult
     public const float BossSpeed = 5.75f;                // HTML 0.85 rad/s = 5.71 u/s
     public const float BossSpeedPerWorld = 0.75f;        // HTML +0.1 rad/s = 0.67 u/s
     // Laser drone (third enemy type; one per normal stage; flies around the whole ring, ignores platform gaps)
@@ -29,6 +29,24 @@ public static class GameConstants
     public const float LaserThickness = 0.3f;
     public const float LaserAlignCells = 0.25f;  // "same X" tolerance for the vertical laser
     public const float LaserEmitY = 0.7f;        // hover height: hull centre and beam above the drone's tier (no gravity)
+    // Enemies & stage scaling
+    public const int WalkerHp = 1;
+    public const int ShooterHp = 2;
+    public const int BossBaseHp = 10;
+    public const int BossHpPerWorld = 5;
+    public const int EnemyBaseCount = 4;
+    public const int EnemiesPerStage = 2;
+    public const float ShooterRatio = 0.3f;
+    public const float WalkerSpeedBaseMult = 0.75f;   // WalkerSpeed x (WalkerSpeedBaseMult + min(WalkerSpeedStageMax, stage*WalkerSpeedPerStage))
+    public const float WalkerSpeedStageMax = 0.6f;
+    public const float WalkerSpeedPerStage = 0.08f;
+    public const float ShooterSpeedMult = 0.75f;
+    public const int ScoreWalker = 100;
+    public const int ScoreShooter = 150;
+    public const int ScoreLaserDrone = 200;
+    public const int ScoreBoss = 1000;
+    public const int ScoreStageClear = 300;
+    public const int StageClearHeal = 1;
     public const float PlayerHeight = 1.35f;
     public const float PlayerHalfAng = 0.085f;
 

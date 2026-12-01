@@ -16,8 +16,7 @@ public class PlayerController : MonoBehaviour
     public float Invuln;
     public bool OnGround;
 
-    public event Action<int> HpChanged;      // new hp
-    public event Action<string> Damaged;     // reason text (for flash / sfx in phase 3)
+    public event Action<string> Damaged;     // reason text (HUD flash)
 
     float dropTimer, walkPhase, jumpBuffer, coyoteTime, shootCooldown, fireBuffer;
     bool shootHeld;
@@ -134,12 +133,11 @@ public class PlayerController : MonoBehaviour
         Invuln = GameConstants.InvulnTime;
         SoundFX.PlayerHit();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
-        HpChanged?.Invoke(Hp);
         Damaged?.Invoke(reason);
         if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);
     }
 
-    // For stage transitions (phase 2): advanceToNextStage puts the player at theta 0, y 0.5.
+    // For stage transitions: advanceToNextStage puts the player at theta 0, y 0.5.
     public void ResetPosition(float y)
     {
         Theta = 0f; Y = y; Vy = 0f;
@@ -150,6 +148,5 @@ public class PlayerController : MonoBehaviour
     public void Heal(int amount)
     {
         Hp = Mathf.Min(GameConstants.MaxHp, Hp + amount);
-        HpChanged?.Invoke(Hp);
     }
 }

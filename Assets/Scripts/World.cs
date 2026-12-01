@@ -14,7 +14,7 @@ public class World : MonoBehaviour
     public static World Instance { get; private set; }
 
     public readonly List<Platform> Platforms = new List<Platform>();
-    public readonly List<Platform> TopTierPlatforms = new List<Platform>(); // key goes on TopTierPlatforms[0] (phase 2)
+    public readonly List<Platform> TopTierPlatforms = new List<Platform>(); // exit door goes on TopTierPlatforms[0]
 
     Transform platformRoot;
     Material cylMat, ringMat;

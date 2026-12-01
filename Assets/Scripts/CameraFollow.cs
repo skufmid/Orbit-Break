@@ -43,6 +43,4 @@ public class CameraFollow : MonoBehaviour
         // Aim so the line of sight passes `center` above the feet at the player's depth.
         transform.LookAt(new Vector3(0f, camY + height - (height - center) * dist / depth, 0f));
     }
-
-    public float CamTheta => camTheta; // radar rotates by this (phase 3)
 }

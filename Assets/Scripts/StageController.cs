@@ -1,15 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Phase 2 of the HTML port: spawnWave, enemies, boss AI, enemy bolts / boss missiles, spawnExplosion particles,
+// Port of the HTML's spawnWave, enemies, boss AI, enemy bolts / boss missiles, spawnExplosion particles,
 // exit door (opens on the top tier once every enemy is dead) and advanceToNextStage. Steps 3, 3.5, 5, 6, 7 of updateGame.
 // Player-shot vs enemy/boss hits live in ProjectileHits (called from PlayerProjectile, step 4).
 public partial class StageController : MonoBehaviour
 {
     public static StageController Instance { get; private set; }
 
-    // Read-only state for the HUD (phase 3). Changed fires wherever the HTML calls updateHUD().
-    public event System.Action Changed;
+    // Read-only state for the HUD.
     public bool IsBossStage => GameManager.GetStageInfo(CurrentStage).isBoss;
     public string StageLabel { get { var i = GameManager.GetStageInfo(CurrentStage); return i.isBoss ? i.label + " BOSS" : i.label; } }
     public int EnemiesRemaining => boss != null ? 1 : enemies.Count;
@@ -91,7 +90,6 @@ public partial class StageController : MonoBehaviour
             int maxHp = GameConstants.BossBaseHp + (info.world - 1) * GameConstants.BossHpPerWorld;
             boss = new Boss { theta = Mathf.PI, hp = maxHp, maxHp = maxHp, speed = CylMath.Rad(GameConstants.BossSpeed + (info.world - 1) * GameConstants.BossSpeedPerWorld), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
             BuildBossMesh(boss);
-            Changed?.Invoke();
             return;
         }
 
@@ -120,14 +118,12 @@ public partial class StageController : MonoBehaviour
             else BuildEnemyMesh(e);
             enemies.Add(e);
         }
-        Changed?.Invoke();
     }
 
     // ---------- Player shot hits (piercing; each shot hits each enemy/boss once) ----------
 
     public void ProjectileHits(PlayerProjectile pr)
     {
-        bool hitAny = false;
         for (int j = enemies.Count - 1; j >= 0; j--)
         {
             var e = enemies[j];
@@ -144,7 +140,6 @@ public partial class StageController : MonoBehaviour
                     enemies.RemoveAt(j);
                     AddScore(e.drone ? GameConstants.ScoreLaserDrone : e.shooter ? GameConstants.ScoreShooter : GameConstants.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
-                hitAny = true;
             }
         }
 
@@ -155,7 +150,6 @@ public partial class StageController : MonoBehaviour
             boss.hp -= 1;
             SoundFX.EnemyHit();
             SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 18);
-            hitAny = true;
             if (boss.hp <= 0)
             {
                 SpawnExplosion(boss.theta, boss.y + 1.5f, 0xfbbf24, 28);
@@ -167,8 +161,6 @@ public partial class StageController : MonoBehaviour
                 bossClearTimer = GameConstants.BossClearDelay;
             }
         }
-
-        if (hitAny) Changed?.Invoke();
     }
 
     static void AddScore(int n)
@@ -217,7 +209,6 @@ public partial class StageController : MonoBehaviour
                 exitDoor.gameObject.SetActive(true);
                 SoundFX.ExitOpened();
                 SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 20);
-                Changed?.Invoke();
             }
             if (ExitOpen)
             {
@@ -247,6 +238,5 @@ public partial class StageController : MonoBehaviour
         World.Instance.BuildPlatforms(gm.Stage);
         BuildExit();
         SpawnWave(gm.Stage);
-        Changed?.Invoke();
     }
 }

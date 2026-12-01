@@ -5,7 +5,7 @@ using UnityEngine;
 // and hurts the player when it comes back around.
 public class PlayerProjectile : MonoBehaviour
 {
-    public static readonly List<PlayerProjectile> All = new List<PlayerProjectile>(); // for radar / enemy hits (phase 2-3)
+    public static readonly List<PlayerProjectile> All = new List<PlayerProjectile>(); // live shots; cleared on stage change
     static int dangerFrame = -1;
     public static bool SelfDanger => dangerFrame == Time.frameCount; // own shot is near the player this frame
 

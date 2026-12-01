@@ -1,0 +1,43 @@
+using UnityEngine;
+
+// Cylinder coordinate helpers (theta, y) ported from the HTML.
+// Unity is left-handed, so z is mirrored vs Three.js: the camera at theta=0 sits at -Z looking +Z,
+// and +theta still moves right on screen.
+public static class CylMath
+{
+    const float TwoPi = Mathf.PI * 2f;
+
+    public static float WrapAngle(float a)
+    {
+        float r = a % TwoPi;
+        if (r < 0f) r += TwoPi;
+        return r;
+    }
+
+    // shortest signed difference a - b in [-PI, PI]
+    public static float AngleDiff(float a, float b)
+    {
+        float d = WrapAngle(a - b);
+        if (d > Mathf.PI) d -= TwoPi;
+        return d;
+    }
+
+    public static bool IsAngleInArc(float theta, float start, float end, bool isFullRing)
+    {
+        if (isFullRing) return true;
+        float t = WrapAngle(theta), s = WrapAngle(start), e = WrapAngle(end);
+        if (s <= e) return t >= s && t <= e;
+        return t >= s || t <= e;
+    }
+
+    public static Vector3 CylToWorld(float theta, float y, float radius = GameConstants.PlayRadius) =>
+        new Vector3(Mathf.Sin(theta) * radius, y, -Mathf.Cos(theta) * radius);
+
+    public static Vector3 Outward(float theta) => new Vector3(Mathf.Sin(theta), 0f, -Mathf.Cos(theta));
+
+    // Direction of increasing theta (right on screen).
+    public static Vector3 Tangent(float theta) => new Vector3(Mathf.Cos(theta), 0f, Mathf.Sin(theta));
+
+    // Rotation whose local +Z faces along the walk direction (dir = +1/-1), +Y up.
+    public static Quaternion Facing(float theta, int dir) => Quaternion.LookRotation(Tangent(theta) * dir, Vector3.up);
+}

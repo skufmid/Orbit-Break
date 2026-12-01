@@ -1,0 +1,147 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Player on the cylinder surface (theta, y model from the HTML).
+public class PlayerController : MonoBehaviour
+{
+    public static PlayerController Instance { get; private set; }
+
+    public float Theta;
+    public float Y;
+    public float Vy;
+    public int Facing = 1; // +1 = +theta (right on screen)
+    public int Hp = GameConstants.MaxHp;
+    public float Invuln;
+    public bool OnGround;
+
+    public event Action<int> HpChanged;      // new hp
+    public event Action<string> Damaged;     // reason text (for flash / sfx in phase 3)
+
+    float dropTimer, walkPhase, jumpBuffer, coyoteTime, shootCooldown;
+    Transform model, legL, legR;
+
+    void Awake()
+    {
+        Instance = this;
+        BuildModel();
+    }
+
+    // Port of createPlayerMesh. Three local (x=facing, y, z=outward) -> Unity local (z, y, x).
+    void BuildModel()
+    {
+        model = new GameObject("Model").transform;
+        model.SetParent(transform, false);
+        var bodyMat = Build.Lit(GameConstants.Hex(0x38bdf8), 0.3f, 0.5f);
+        var darkMat = Build.Lit(GameConstants.Hex(0x0f172a), 0.5f, 0.6f);
+        var visorMat = Build.Unlit(GameConstants.Hex(0xfef08a));
+
+        Build.Prim(PrimitiveType.Cube, model, new Vector3(0, 0.72f, 0), new Vector3(0.42f, 0.62f, 0.55f), bodyMat, "Torso");
+        Build.Prim(PrimitiveType.Cube, model, new Vector3(0, 1.24f, 0), new Vector3(0.44f, 0.44f, 0.46f), bodyMat, "Head");
+        Build.Prim(PrimitiveType.Cube, model, new Vector3(0, 1.26f, 0.16f), new Vector3(0.34f, 0.14f, 0.28f), visorMat, "Visor");
+        Build.Prim(PrimitiveType.Cube, model, new Vector3(0.15f, 0.75f, 0.38f), new Vector3(0.18f, 0.2f, 0.55f), darkMat, "Gun");
+        legL = Build.Prim(PrimitiveType.Cube, model, new Vector3(0.1f, 0.21f, -0.1f), new Vector3(0.22f, 0.42f, 0.2f), darkMat, "LegL").transform;
+        legR = Build.Prim(PrimitiveType.Cube, model, new Vector3(-0.1f, 0.21f, 0.1f), new Vector3(0.22f, 0.42f, 0.2f), darkMat, "LegR").transform;
+    }
+
+    void Update()
+    {
+        if (!GameManager.IsPlaying) return;
+        float dt = GameManager.Dt;
+        var kb = Keyboard.current;
+        var mouse = Mouse.current;
+
+        bool left = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed);
+        bool right = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
+        bool down = kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed);
+        bool jumpPressed = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
+        bool shoot = (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed);
+        if (jumpPressed) jumpBuffer = GameConstants.JumpBufferTime;
+
+        // 1. Horizontal movement
+        int moveDir = (left ? -1 : 0) + (right ? 1 : 0);
+        if (moveDir != 0)
+        {
+            Facing = moveDir;
+            Theta = CylMath.WrapAngle(Theta + moveDir * GameConstants.PlayerSpeed * dt);
+            walkPhase += dt * 14f;
+        }
+        else walkPhase = 0f;
+
+        // 2. Drop-through & jump (buffer + coyote)
+        if (down && OnGround && Y > 0.2f)
+        {
+            dropTimer = GameConstants.DropTime;
+            OnGround = false;
+            Y -= 0.1f;
+        }
+        if (dropTimer > 0f) dropTimer -= dt;
+        if (jumpBuffer > 0f) jumpBuffer -= dt;
+        if (coyoteTime > 0f) coyoteTime -= dt;
+
+        if (jumpBuffer > 0f && coyoteTime > 0f)
+        {
+            Vy = GameConstants.JumpVel;
+            OnGround = false;
+            jumpBuffer = 0f;
+            coyoteTime = 0f;
+        }
+
+        float prevY = Y;
+        OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropTimer > 0f, out _);
+        if (OnGround) coyoteTime = GameConstants.CoyoteTime;
+
+        // Invulnerability blink
+        if (Invuln > 0f)
+        {
+            Invuln -= dt;
+            model.gameObject.SetActive(Mathf.FloorToInt(Invuln * 18f) % 2 == 0);
+        }
+        else model.gameObject.SetActive(true);
+
+        // Shooting
+        if (shootCooldown > 0f) shootCooldown -= dt;
+        if (shoot && shootCooldown <= 0f)
+        {
+            PlayerProjectile.Fire(Theta, Y, Facing);
+            shootCooldown = GameConstants.ShootCooldown;
+        }
+
+        SyncTransform();
+    }
+
+    void SyncTransform()
+    {
+        transform.SetPositionAndRotation(CylMath.CylToWorld(Theta, Y), CylMath.Facing(Theta, Facing));
+        float swing = Mathf.Sin(walkPhase) * 0.55f * Mathf.Rad2Deg;
+        legL.localRotation = Quaternion.Euler(swing, 0, 0);
+        legR.localRotation = Quaternion.Euler(-swing, 0, 0);
+    }
+
+    void Start() => SyncTransform();
+
+    public void Damage(string reason)
+    {
+        if (Invuln > 0f || !GameManager.IsPlaying) return;
+        Hp -= 1;
+        Invuln = GameConstants.InvulnTime;
+        Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
+        HpChanged?.Invoke(Hp);
+        Damaged?.Invoke(reason);
+        if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);
+    }
+
+    // For stage transitions (phase 2): advanceToNextStage puts the player at theta 0, y 0.5.
+    public void ResetPosition(float y)
+    {
+        Theta = 0f; Y = y; Vy = 0f;
+        CameraFollow.Snap();
+        SyncTransform();
+    }
+
+    public void Heal(int amount)
+    {
+        Hp = Mathf.Min(GameConstants.MaxHp, Hp + amount);
+        HpChanged?.Invoke(Hp);
+    }
+}

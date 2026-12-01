@@ -12,7 +12,7 @@ public class PlayerProjectile : MonoBehaviour
     public float Theta, Y, TraveledAngle, Alpha = 1f;
     public int Dir;
     public bool Armed;
-    public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once (phase 2)
+    public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
 
     Material coreMat, auraMat, ringMat;
     Transform ring;
@@ -71,6 +71,8 @@ public class PlayerProjectile : MonoBehaviour
         ring.Rotate(dt * 4.5f * Mathf.Rad2Deg, dt * 3.0f * Mathf.Rad2Deg, 0f, Space.Self);
         transform.position = CylMath.CylToWorld(Theta, Y);
 
+        if (StageController.Instance != null) StageController.Instance.ProjectileHits(this); // piercing enemy/boss hits
+
         // Self-collision: the returning shot attacks the player.
         var player = PlayerController.Instance;
         if (Armed && Alpha > 0.15f && player != null)
@@ -80,7 +82,8 @@ public class PlayerProjectile : MonoBehaviour
             if (angDist < 0.7f && yDist < 1.3f) dangerFrame = Time.frameCount;
             if (angDist < 0.17f && yDist < GameConstants.ProjRadius + 0.5f)
             {
-                Destroy(gameObject); // phase 3: spawnExplosion(theta, y, 0xfbbf24, 18)
+                StageController.SpawnExplosion(Theta, Y, 0xfbbf24, 18);
+                Destroy(gameObject);
                 player.Damage("원기둥을 돌아온 내 투사체에 피격되었습니다!");
             }
         }

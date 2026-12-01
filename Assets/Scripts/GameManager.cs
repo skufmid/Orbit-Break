@@ -54,7 +54,15 @@ public class GameManager : MonoBehaviour
     {
         var p = PlayerController.Instance;
         if (p == null) return;
-        GUI.Label(new Rect(16, 12, 400, 24), $"HP {p.Hp}/{GameConstants.MaxHp}   STAGE {GetStageInfo(Stage).label}   SCORE {Score}");
+        var sc = StageController.Instance;
+        GUI.Label(new Rect(16, 12, 400, 24), $"HP {p.Hp}/{GameConstants.MaxHp}   STAGE {(sc != null ? sc.StageLabel : GetStageInfo(Stage).label)}   SCORE {Score}");
+        if (sc != null)
+        {
+            string keyText = sc.IsBossStage ? "보스전" : sc.HasKey ? "획득!" : "미획득";
+            GUI.Label(new Rect(16, 34, 600, 24), $"ENEMIES {sc.EnemiesRemaining}   KEY {keyText}" + (sc.BossActive ? $"   BOSS HP {sc.BossHp}/{sc.BossMaxHp}" : ""));
+            if (sc.BannerText != null)
+                GUI.Box(new Rect(Screen.width / 2f - 260, 132, 520, 30), sc.BannerText);
+        }
         if (PlayerProjectile.SelfDanger)
         {
             var style = new GUIStyle(GUI.skin.box) { fontSize = 16, fontStyle = FontStyle.Bold };

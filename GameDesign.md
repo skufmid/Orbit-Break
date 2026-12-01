@@ -26,7 +26,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 - **보스 클리어 버그 수정**: HTML은 보스 처치 후 멈추지만, 여기서는 다음 월드로 넘어간다.
 - **한국어 글꼴**: OS 글꼴(맑은 고딕 등)을 불러 쓴다. 그 글꼴이 없는 기기·빌드에서는 한국어가 안 보인다.
 
-## 현재 수치 (기준은 `Assets/Scripts/GameConstants.cs`, `StageController.cs`)
+## 현재 수치 (기준은 `Assets/Scripts/GameConstants.cs`)
 | 항목 | 값 |
 |---|---|
 | 플레이어 체력 / 피격 무적 | 5 / 1.2초 |

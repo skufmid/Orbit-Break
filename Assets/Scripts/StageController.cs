@@ -99,7 +99,7 @@ public class StageController : MonoBehaviour
         if (info.isBoss)
         {
             int maxHp = GameConstants.BossBaseHp + (info.world - 1) * GameConstants.BossHpPerWorld;
-            boss = new Boss { theta = Mathf.PI, hp = maxHp, maxHp = maxHp, speed = CylMath.Rad(GameConstants.BossSpeed + (info.world - 1) * GameConstants.BossSpeedPerWorld), stateTimer = 3.0f, jumpTimer = 0.8f };
+            boss = new Boss { theta = Mathf.PI, hp = maxHp, maxHp = maxHp, speed = CylMath.Rad(GameConstants.BossSpeed + (info.world - 1) * GameConstants.BossSpeedPerWorld), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
             BuildBossMesh(boss);
             Changed?.Invoke();
             return;
@@ -124,7 +124,7 @@ public class StageController : MonoBehaviour
                 shooter = shooter, drone = drone, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
                 speed = CylMath.Rad(GameConstants.WalkerSpeed * (GameConstants.WalkerSpeedBaseMult + Mathf.Min(GameConstants.WalkerSpeedStageMax, wave * GameConstants.WalkerSpeedPerStage)) * (shooter ? GameConstants.ShooterSpeedMult : 1f)),
                 hp = drone ? GameConstants.LaserDroneHp : shooter ? GameConstants.ShooterHp : GameConstants.WalkerHp, plat = p,
-                shootTimer = 1.5f + Random.value * 2.0f, walkPhase = Random.value * 6f,
+                shootTimer = GameConstants.ShooterFirstShotMin + Random.value * GameConstants.ShooterFirstShotRand, walkPhase = Random.value * 6f,
             };
             if (drone) { e.speed = CylMath.Rad(GameConstants.LaserDroneSpeed); BuildLaserDroneMesh(e); }
             else BuildEnemyMesh(e);
@@ -201,7 +201,7 @@ public class StageController : MonoBehaviour
     {
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
         var t = Build.Prim(PrimitiveType.Sphere, entityRoot, Vector3.zero, Vector3.one * 0.36f, boltMat, "EnemyBolt").transform;
-        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = 3.4f, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = GameConstants.EnemyBoltLife, t = t });
     }
 
     void FireBossMissile(float theta, float y, int dir)
@@ -210,7 +210,7 @@ public class StageController : MonoBehaviour
         t.SetParent(entityRoot, false);
         Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.24f, 0.24f, 0.55f), missileMat, "Body");
         Build.Prim(PrimitiveType.Cube, t, new Vector3(0, 0, 0.32f), new Vector3(0.18f, 0.18f, 0.2f), tipMat, "Tip");
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = 4.2f, missile = true, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = GameConstants.BossMissileLife, missile = true, t = t });
     }
 
     void AddShot(Shot s)
@@ -277,7 +277,7 @@ public class StageController : MonoBehaviour
                 boss = null;
                 AddScore(GameConstants.ScoreBoss);
                 SoundFX.WaveClear();
-                bossClearTimer = 1.3f;
+                bossClearTimer = GameConstants.BossClearDelay;
             }
         }
 
@@ -319,8 +319,8 @@ public class StageController : MonoBehaviour
                 e.shootTimer -= dt;
                 if (e.shootTimer <= 0f)
                 {
-                    e.shootTimer = 2.4f + Random.value * 1.4f;
-                    if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(1.3f) && Mathf.Abs(player.Y - e.y) < 3.0f) FireEnemyBolt(e);
+                    e.shootTimer = GameConstants.ShooterFireInterval + Random.value * GameConstants.ShooterFireRand;
+                    if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameConstants.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameConstants.ShooterFireRangeY) FireEnemyBolt(e);
                 }
             }
 
@@ -502,7 +502,7 @@ public class StageController : MonoBehaviour
             {
                 b.vy = GameConstants.BossJumpVel;
                 b.onGround = false;
-                b.jumpTimer = 1.1f + Random.value * 0.6f;
+                b.jumpTimer = GameConstants.BossJumpInterval + Random.value * GameConstants.BossJumpRand;
                 SoundFX.Jump();
             }
 
@@ -521,27 +521,27 @@ public class StageController : MonoBehaviour
             b.walkPhase = 0f;
             b.attackElapsed += dt;
             // Upper missile flies one tier above the lower one (HTML 3.55 = 1.15 + its 2.4 gap, now TierSpacing).
-            float upper = 1.15f + GameConstants.TierSpacing;
-            float y1 = b.y + (b.firstFloor == 1 ? 1.15f : upper);
-            float y2 = b.y + (b.firstFloor == 1 ? upper : 1.15f);
-            if (b.attackFired == 0 && b.attackElapsed >= 0.25f)
+            float upper = GameConstants.BossMissileLowY + GameConstants.TierSpacing;
+            float y1 = b.y + (b.firstFloor == 1 ? GameConstants.BossMissileLowY : upper);
+            float y2 = b.y + (b.firstFloor == 1 ? upper : GameConstants.BossMissileLowY);
+            if (b.attackFired == 0 && b.attackElapsed >= GameConstants.BossVolley1Time)
             {
                 b.attackFired = 1;
                 FireBossMissile(b.theta, y1, -1);
                 FireBossMissile(b.theta, y1, 1);
                 SoundFX.Shoot();
             }
-            else if (b.attackFired == 1 && b.attackElapsed >= 1.45f)
+            else if (b.attackFired == 1 && b.attackElapsed >= GameConstants.BossVolley2Time)
             {
                 b.attackFired = 2;
                 FireBossMissile(b.theta, y2, -1);
                 FireBossMissile(b.theta, y2, 1);
                 SoundFX.Shoot();
             }
-            if (b.attackElapsed >= 1.85f)
+            if (b.attackElapsed >= GameConstants.BossAttackEnd)
             {
                 b.attacking = false;
-                b.stateTimer = 3.0f + Random.value * 1.0f;
+                b.stateTimer = GameConstants.BossAttackInterval + Random.value * GameConstants.BossAttackRand;
             }
         }
 

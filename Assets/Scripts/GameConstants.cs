@@ -47,6 +47,26 @@ public static class GameConstants
     public const int ScoreBoss = 1000;
     public const int ScoreStageClear = 300;
     public const int StageClearHeal = 1;
+    // Enemy / boss timing
+    public const float EnemyBoltLife = 3.4f;
+    public const float BossMissileLife = 4.2f;
+    public const float ShooterFirstShotMin = 1.5f;
+    public const float ShooterFirstShotRand = 2.0f;
+    public const float ShooterFireInterval = 2.4f;
+    public const float ShooterFireRand = 1.4f;
+    public const float ShooterFireRangeArc = 1.3f;  // HTML radians, use via CylMath.Arc
+    public const float ShooterFireRangeY = 3.0f;
+    public const float BossFirstAttackDelay = 3.0f;
+    public const float BossFirstJumpDelay = 0.8f;
+    public const float BossJumpInterval = 1.1f;
+    public const float BossJumpRand = 0.6f;
+    public const float BossVolley1Time = 0.25f;
+    public const float BossVolley2Time = 1.45f;
+    public const float BossAttackEnd = 1.85f;
+    public const float BossAttackInterval = 3.0f;
+    public const float BossAttackRand = 1.0f;
+    public const float BossMissileLowY = 1.15f;     // lower missile height above the boss's feet
+    public const float BossClearDelay = 1.3f;
     public const float PlayerHeight = 1.35f;
     public const float PlayerHalfAng = 0.085f;
 

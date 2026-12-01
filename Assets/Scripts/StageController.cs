@@ -114,7 +114,7 @@ public class StageController : MonoBehaviour
             var p = plats[1 + (i % (plats.Count - 1))]; // index 0 is the ground ring
             float arcLen = p.isFullRing ? Mathf.PI * 2f : CylMath.WrapAngle(p.thetaEnd - p.thetaStart);
             float theta = CylMath.WrapAngle(p.thetaStart + arcLen * (0.25f + 0.5f * ((i * 0.618f) % 1f)));
-            if (Mathf.Abs(CylMath.AngleDiff(theta, player.Theta)) < CylMath.Arc(0.7f) && Mathf.Abs(p.y - player.Y) < 1.5f)
+            if (Mathf.Abs(CylMath.AngleDiff(theta, player.Theta)) < CylMath.Arc(GameConstants.SpawnSafeArc) && Mathf.Abs(p.y - player.Y) < GameConstants.SpawnSafeY)
                 theta = CylMath.WrapAngle(theta + Mathf.PI);
 
             bool shooter = i < shooterTarget;
@@ -245,7 +245,7 @@ public class StageController : MonoBehaviour
         {
             var e = enemies[j];
             if (pr.HitTargets.Contains(e)) continue;
-            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(0.19f) && Mathf.Abs(pr.Y - (e.y + 0.65f)) < GameConstants.ProjRadius + 0.55f)
+            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameConstants.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) < GameConstants.ProjRadius + GameConstants.EnemyHitHalfY)
             {
                 pr.HitTargets.Add(e);
                 e.hp -= 1;
@@ -262,7 +262,7 @@ public class StageController : MonoBehaviour
         }
 
         if (boss != null && !pr.HitTargets.Contains(boss)
-            && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(0.28f) && pr.Y >= boss.y - 0.4f && pr.Y <= boss.y + 5.2f)
+            && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameConstants.BossHitArc) && pr.Y >= boss.y - GameConstants.BossHitBottom && pr.Y <= boss.y + GameConstants.BossHitTop)
         {
             pr.HitTargets.Add(boss);
             boss.hp -= 1;
@@ -324,7 +324,7 @@ public class StageController : MonoBehaviour
                 }
             }
 
-            if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(0.13f) && Mathf.Abs(player.Y - e.y) < 0.95f)
+            if (TouchesPlayer(e.theta, e.y, player))
                 player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
         }
 
@@ -340,7 +340,7 @@ public class StageController : MonoBehaviour
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
             if (s.missile) s.t.rotation = CylMath.Facing(s.theta, s.dir);
-            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(0.12f) && Mathf.Abs(s.y - (player.Y + 0.65f)) < 0.65f)
+            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameConstants.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameConstants.EnemyShotHitHalfY)
             {
                 Destroy(s.t.gameObject);
                 shots.RemoveAt(i);
@@ -379,7 +379,7 @@ public class StageController : MonoBehaviour
             if (ExitOpen)
             {
                 doorPortal.color = GameConstants.Hex(0x34d399, 0.65f + 0.3f * Mathf.Sin(Time.time * 6f));
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(0.22f) && Mathf.Abs(player.Y - exitY) < 1.15f) { AdvanceToNextStage(); return; }
+                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameConstants.ExitEnterArc) && Mathf.Abs(player.Y - exitY) < GameConstants.ExitEnterY) { AdvanceToNextStage(); return; }
             }
         }
     }
@@ -446,9 +446,12 @@ public class StageController : MonoBehaviour
         e.legR.Rotate(0f, -1440f * dt, 0f, Space.Self);
         // Holds position while attacking (the beam is parented to it).
         if (e.laserState == 0) e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
-        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(0.13f) && Mathf.Abs(player.Y - e.y) < 0.95f)
+        if (TouchesPlayer(e.theta, e.y, player))
             player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
     }
+
+    static bool TouchesPlayer(float theta, float y, PlayerController p) =>
+        Mathf.Abs(CylMath.AngleDiff(p.Theta, theta)) < CylMath.Arc(GameConstants.EnemyContactArc) && Mathf.Abs(p.Y - y) < GameConstants.EnemyContactY;
 
     // Warning line or beam along the locked path: vertical = one bar (passes through platforms), horizontal = arc segments.
     Transform BuildBeam(Enemy e, float thick, Material mat)
@@ -552,7 +555,7 @@ public class StageController : MonoBehaviour
         b.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
         b.core.color = GameConstants.Hex(b.attacking ? 0xf43f5e : 0xfef08a);
 
-        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(0.22f) && player.Y >= b.y - 0.5f && player.Y <= b.y + 4.9f)
+        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameConstants.BossContactArc) && player.Y >= b.y - GameConstants.BossContactBottom && player.Y <= b.y + GameConstants.BossContactTop)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
     }
 

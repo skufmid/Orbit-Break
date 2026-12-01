@@ -67,6 +67,24 @@ public static class GameConstants
     public const float BossAttackRand = 1.0f;
     public const float BossMissileLowY = 1.15f;     // lower missile height above the boss's feet
     public const float BossClearDelay = 1.3f;
+    // Hit boxes (arcs are HTML radians, use via CylMath.Arc)
+    public const float EnemyHitArc = 0.19f;
+    public const float EnemyHitCenterY = 0.65f;
+    public const float EnemyHitHalfY = 0.55f;
+    public const float BossHitArc = 0.28f;
+    public const float BossHitBottom = 0.4f;
+    public const float BossHitTop = 5.2f;
+    public const float EnemyContactArc = 0.13f;
+    public const float EnemyContactY = 0.95f;
+    public const float BossContactArc = 0.22f;
+    public const float BossContactBottom = 0.5f;
+    public const float BossContactTop = 4.9f;
+    public const float EnemyShotHitArc = 0.12f;
+    public const float EnemyShotHitHalfY = 0.65f;
+    public const float ExitEnterArc = 0.22f;
+    public const float ExitEnterY = 1.15f;
+    public const float SpawnSafeArc = 0.7f;
+    public const float SpawnSafeY = 1.5f;
     public const float PlayerHeight = 1.35f;
     public const float PlayerHalfAng = 0.085f;
 

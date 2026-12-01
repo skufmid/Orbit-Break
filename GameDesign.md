@@ -55,7 +55,11 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | `GameManager` | 스테이지, 점수, 게임 상태, `EndGame` |
 | `PlayerController` | 이동, 점프, 내려가기, 발사(버퍼), 체력, 피격 |
 | `PlayerProjectile` | 1.5바퀴 도는 내 탄환, 자기 피격, 적·보스 명중 처리 |
-| `StageController` | 적, 보스, 적 탄환, 폭발, 출구, 다음 스테이지 |
+| `StageController` | 적, 보스, 적 탄환, 폭발, 출구, 다음 스테이지 (중심: 필드, 웨이브, 명중, Update 순서) |
+| `StageController.Enemies` | 걷는 적·사격형: 메시, 이동(`UpdateWalker`), 에너지탄, 접촉 판정 |
+| `StageController.LaserDrone` | 레이저 드론: 메시, AI, 경고선·레이저, 레이저 판정 |
+| `StageController.Boss` | 보스: 메시, AI, 미사일 |
+| `StageController.Fx` | 적 탄환·파티클 목록과 갱신, `SpawnExplosion` |
 | `CameraFollow` | 원기둥 둘레를 따라가는 카메라 |
 | `GameUI` | HUD, 보스 체력바, 경고, 배너, 시작·일시정지·게임오버 화면, 터치 버튼 (uGUI, 코드로 생성) |
 | `TouchInput` | 터치 버튼 상태 |

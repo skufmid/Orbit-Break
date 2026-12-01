@@ -1,0 +1,62 @@
+using UnityEngine;
+
+public partial class StageController
+{
+    class Shot { public float theta, y, speed, life; public int dir; public bool missile; public Transform t; }
+    class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
+
+    void AddShot(Shot s)
+    {
+        s.t.SetPositionAndRotation(CylMath.CylToWorld(s.theta, s.y), CylMath.Facing(s.theta, s.dir));
+        shots.Add(s);
+    }
+
+    public static void SpawnExplosion(float theta, float y, int colorHex = 0xf59e0b, int count = 14)
+    {
+        var sc = Instance;
+        if (sc == null) return;
+        var origin = CylMath.CylToWorld(theta, y);
+        for (int i = 0; i < count; i++)
+        {
+            var mat = Build.UnlitTransparent(GameConstants.Hex(colorHex));
+            var t = Build.Prim(PrimitiveType.Cube, sc.fxRoot, origin, Vector3.one * 0.16f, mat, "Particle").transform;
+            sc.particles.Add(new Particle
+            {
+                t = t, mat = mat, life = 0.45f + Random.value * 0.25f,
+                v = new Vector3((Random.value - 0.5f) * 9f, (Random.value - 0.2f) * 9f, (Random.value - 0.5f) * 9f),
+            });
+        }
+    }
+
+    void UpdateShots(PlayerController player, float dt)
+    {
+        for (int i = shots.Count - 1; i >= 0; i--)
+        {
+            var s = shots[i];
+            s.theta = CylMath.WrapAngle(s.theta + s.dir * s.speed * dt);
+            s.life -= dt;
+            if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
+            s.t.position = CylMath.CylToWorld(s.theta, s.y);
+            if (s.missile) s.t.rotation = CylMath.Facing(s.theta, s.dir);
+            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameConstants.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameConstants.EnemyShotHitHalfY)
+            {
+                Destroy(s.t.gameObject);
+                shots.RemoveAt(i);
+                player.Damage("적의 에너지탄에 피격되었습니다.");
+            }
+        }
+    }
+
+    void UpdateParticles(float dt)
+    {
+        for (int i = particles.Count - 1; i >= 0; i--)
+        {
+            var pt = particles[i];
+            pt.life -= dt;
+            if (pt.life <= 0f) { Destroy(pt.t.gameObject); Destroy(pt.mat); particles.RemoveAt(i); continue; }
+            pt.t.position += pt.v * dt;
+            pt.v.y -= 14f * dt;
+            var c = pt.mat.color; c.a = pt.life / 0.7f; pt.mat.color = c;
+        }
+    }
+}

@@ -19,16 +19,16 @@ public static class GameConstants
     public const float WalkerSpeed = 3.5f;               // HTML 0.5 rad/s base; x(0.75 + min(0.6, stage*0.08)), shooter x0.75
     public const float BossSpeed = 5.75f;                // HTML 0.85 rad/s = 5.71 u/s
     public const float BossSpeedPerWorld = 0.75f;        // HTML +0.1 rad/s = 0.67 u/s
-    // Laser robot (third enemy type; one per normal stage)
+    // Laser drone (third enemy type; one per normal stage; flies around the whole ring, ignores platform gaps)
     public const float LaserRange = 5f;          // cells, horizontal and vertical
-    public const float LaserRobotSpeed = 2.5f;   // cells/s
-    public const int LaserRobotHp = 2;
+    public const float LaserDroneSpeed = 2.5f;   // cells/s
+    public const int LaserDroneHp = 2;
     public const float LaserWarnTime = 0.6f;     // red warning line before the beam
     public const float LaserActiveTime = 0.25f;  // beam damages while active
     public const float LaserCooldown = 1.5f;
     public const float LaserThickness = 0.3f;
     public const float LaserAlignCells = 0.25f;  // "same X" tolerance for the vertical laser
-    public const float LaserEmitY = 0.7f;        // beam height above the robot's feet
+    public const float LaserEmitY = 0.7f;        // hover height: hull centre and beam above the drone's tier (no gravity)
     public const float PlayerHeight = 1.35f;
     public const float PlayerHalfAng = 0.085f;
 

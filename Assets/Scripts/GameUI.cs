@@ -14,11 +14,11 @@ public class GameUI : MonoBehaviour
     static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
 
     Font font;
-    Sprite round, ring, heart, square;
+    Sprite round, ring, square;
     Texture2D radial;
     GameManager gm; PlayerController player; StageController sc;
 
-    Image[] hearts = new Image[GameConstants.MaxHp];
+    RectTransform hpFill;
     Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalScore, finalBest;
     GameObject warning, banner, bossHud, startO, pauseO, overO;
     RectTransform bossFill;
@@ -29,7 +29,6 @@ public class GameUI : MonoBehaviour
 
     void Awake()
     {
-        TouchInput.Clear();
         font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
         MakeSprites();
         if (FindFirstObjectByType<EventSystem>() == null)
@@ -64,18 +63,12 @@ public class GameUI : MonoBehaviour
             startO.SetActive(shown == GameState.Start);
             pauseO.SetActive(shown == GameState.Paused);
             overO.SetActive(shown == GameState.GameOver);
-            if (shown != GameState.Playing) TouchInput.Clear();
         }
 
         if (player != null && player.Hp != lastHp)
         {
             lastHp = player.Hp;
-            for (int i = 0; i < hearts.Length; i++)
-            {
-                bool lost = i >= lastHp;
-                hearts[i].color = lost ? C(0x475569, 0.2f) : C(0xf43f5e);
-                hearts[i].transform.localScale = Vector3.one * (lost ? 0.85f : 1f);
-            }
+            hpFill.anchorMax = new Vector2(Mathf.Clamp01(lastHp / (float)GameConstants.MaxHp), 1f);
         }
         if (gm.Score != lastScore) scoreT.text = (lastScore = gm.Score).ToString();
         if (sc != null)
@@ -175,13 +168,6 @@ public class GameUI : MonoBehaviour
             return Mathf.Clamp01(32f - d + 0.5f) * Mathf.Clamp01(d - 29f + 0.5f);
         }, true);
         square = MakeSprite(4, (x, y) => 1f, false);
-        // heart: implicit curve (x^2+y^2-1)^3 - x^2 y^3 <= 0
-        heart = MakeSprite(64, (x, y) =>
-        {
-            float u = (x - 32f) / 22f, v = (y - 30f) / 22f;
-            float a = u * u + v * v - 1f;
-            return a * a * a - u * u * v * v * v <= 0f ? 1f : 0f;
-        }, false);
         radial = new Texture2D(128, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         for (int y = 0; y < 128; y++)
             for (int x = 0; x < 128; x++)
@@ -309,7 +295,6 @@ public class GameUI : MonoBehaviour
         warning = Pill(root, "SelfWarning", -96, C(0xf59e0b, 0.9f), "⚠ 내 투사체가 뒤에서 다가옵니다!", C(0x0f172a), 13, out _);
         banner = Pill(root, "StageBanner", -132, C(0x10b981, 0.92f), "", C(0x06281e), 13, out bannerT);
         BuildBossHud(root);
-        BuildTouch(root);
         BuildOverlays(root);
         warning.SetActive(false); banner.SetActive(false); bossHud.SetActive(false);
     }
@@ -336,14 +321,12 @@ public class GameUI : MonoBehaviour
         var hp = Node("Hp", panel);
         Layout<VerticalLayoutGroup>(hp.gameObject, 4);
         Label(hp, "체력", 11, C(0x94a3b8), FontStyle.Bold);
-        var row = Node("Hearts", hp);
-        Layout<HorizontalLayoutGroup>(row.gameObject, 5);
-        for (int i = 0; i < hearts.Length; i++)
-        {
-            var h = Node("Heart", row);
-            hearts[i] = h.gameObject.AddComponent<Image>(); hearts[i].sprite = heart; hearts[i].raycastTarget = false;
-            Size(h.gameObject, 18, 16);
-        }
+        var bar = Node("HpBar", hp);
+        Panel(bar, C(0x1e293b, 0.9f), 5);
+        Size(bar.gameObject, 110, 12);
+        var hf = Rt("Fill", bar, Vector2.zero, Vector2.one, new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
+        Panel(hf, C(0xf43f5e), 5);
+        hpFill = hf;
         scoreT = Stat(panel, "점수", "0");
         stageT = Stat(panel, "스테이지", "1-1");
         enemiesT = Stat(panel, "남은 적", "0");
@@ -377,45 +360,13 @@ public class GameUI : MonoBehaviour
         bossFill = fill;
     }
 
-    void BuildTouch(Transform root)
-    {
-        var left = Rt("TouchLeft", root, Vector2.zero, Vector2.zero, Vector2.zero, new Vector2(16, 18), Vector2.zero);
-        Layout<HorizontalLayoutGroup>(left.gameObject, 10, 0, 0, TextAnchor.LowerLeft); Fit(left.gameObject);
-        Touch(left, "◀", 58, 16, C(0x0f172a, 0.7f), C(0x94a3b8, 0.35f), C(0xf8fafc), v => TouchInput.Left = v);
-        Touch(left, "▼", 58, 16, C(0x0f172a, 0.7f), C(0x94a3b8, 0.35f), C(0xf8fafc), v => TouchInput.Down = v);
-        Touch(left, "▶", 58, 16, C(0x0f172a, 0.7f), C(0x94a3b8, 0.35f), C(0xf8fafc), v => TouchInput.Right = v);
-        var right = Rt("TouchRight", root, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-16, 18), Vector2.zero);
-        Layout<HorizontalLayoutGroup>(right.gameObject, 10, 0, 0, TextAnchor.LowerRight); Fit(right.gameObject);
-        Touch(right, "발사", 68, 34, C(0xf59e0b, 0.25f), C(0xfbbf24, 0.6f), C(0xfde68a), v => TouchInput.Shoot = v, 14);
-        Touch(right, "점프", 64, 32, C(0x0ea5e9, 0.25f), C(0x38bdf8, 0.55f), C(0xf8fafc), v => { if (v) TouchInput.QueueJump(); }, 14);
-    }
-
-    void Touch(Transform parent, string text, float size, float radius, Color bg, Color border, Color fg, Action<bool> set, int fs = 18)
-    {
-        var rt = Node("Touch " + text, parent);
-        var img = Panel(rt, bg, radius, true, border);
-        img.raycastTarget = true;
-        Size(rt.gameObject, size, size);
-        Label(rt, text, fs, fg, FontStyle.Bold, TextAnchor.MiddleCenter);
-        rt.gameObject.AddComponent<TouchButton>().Init(img, bg, Color.Lerp(bg, C(0x38bdf8), 0.45f), set);
-    }
-
     void BuildOverlays(Transform root)
     {
         // start
         Transform card = Overlay(root, "StartOverlay", out startO);
         Badge(card, "3D CYLINDRICAL RUN & GUN", C(0x38bdf8));
         Title(card, "ORBIT BREAKER");
-        Para(card, "거대한 원기둥 외벽 플랫폼 위를 달리며 적을 처치하세요. 단, 당신이 쏜 거대 에너지탄은 원기둥을 한 바퀴 돌아 다시 당신을 노립니다!");
-        var grid = Node("Rules", card);
-        var g = grid.gameObject.AddComponent<GridLayoutGroup>();
-        g.cellSize = new Vector2(207, 104); g.spacing = new Vector2(10, 10); g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 2;
-        Rule(grid, "원기둥 플랫폼 & 중력", "세워진 원기둥 표면 위의 플랫폼을 밟고 이동·점프하며 아래 방향 중력을 받습니다.", 0x38bdf8);
-        Rule(grid, "크고 느린 자폭형 탄환", "탄환이 크고 느리게 원기둥을 돕니다. 피하지 않으면 돌아온 내 탄환에 맞습니다!", 0xfbbf24);
-        Rule(grid, "1.5바퀴 후 소멸", "투사체는 원기둥을 약 1.5바퀴(540°) 돌면 서서히 흐려지다가 사라집니다.", 0x38bdf8);
-        // the HTML's radar card is dropped together with the radar; this one points at the on-screen warning instead
-        Rule(grid, "경고 표시 활용", "뒤에서 내 탄환이 다가오면 화면 상단에 경고가 뜹니다. 이동·점프로 미리 피하세요.", 0x38bdf8);
-        Pad(card, 22);
+        Pad(card, 12);
         if (DebugOn)
         {
             var row = Node("DebugStage", card);
@@ -431,10 +382,6 @@ public class GameUI : MonoBehaviour
             Pad(card, 10);
         }
         PrimaryButton(card, "게임 시작", StartGame);
-        Pad(card, 14);
-        string k(string s) => $"<color=#f8fafc><b>{s}</b></color>";
-        Label(card, $"{k("A D")} / {k("← →")} 이동     {k("W")} / {k("Space")} 점프     {k("S")} / {k("↓")} 내려가기     {k("J")} / {k("Z")} / {k("Click")} 발사     {k("Esc")} 일시정지",
-            12, C(0x94a3b8), FontStyle.Normal, TextAnchor.MiddleCenter);
 
         // pause
         card = Overlay(root, "PauseOverlay", out pauseO);
@@ -499,14 +446,6 @@ public class GameUI : MonoBehaviour
         return t;
     }
 
-    void Rule(Transform grid, string title, string body, int col)
-    {
-        var rt = Node("Rule", grid);
-        Panel(rt, C(0x1e293b, 0.55f), 12, true, C(0x94a3b8, 0.15f));
-        var t = Label(rt, $"<b><color=#{col:x6}>{title}</color></b>\n{body}", 12, C(0xcbd5e1), FontStyle.Normal, TextAnchor.UpperLeft);
-        var tr = (RectTransform)t.transform; tr.offsetMin = new Vector2(12, 10); tr.offsetMax = new Vector2(-12, -10);
-    }
-
     Text Result(Transform grid, string title, Color col)
     {
         var rt = Node("Result", grid);
@@ -522,26 +461,5 @@ public class GameUI : MonoBehaviour
     {
         var b = MakeButton(card, "Primary " + text, text, C(0x1396e8), Color.white, 16, onClick, false);
         Size(b.gameObject, -1, 48);
-    }
-}
-
-// Holdable on-screen button: pointer down = pressed, up / exit = released.
-public class TouchButton : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
-{
-    Image img; Color idle, active; Action<bool> set; bool held;
-
-    public void Init(Image i, Color idleCol, Color activeCol, Action<bool> setter) { img = i; idle = idleCol; active = activeCol; set = setter; }
-    public void OnPointerDown(PointerEventData e) => Set(true);
-    public void OnPointerUp(PointerEventData e) => Set(false);
-    public void OnPointerExit(PointerEventData e) => Set(false);
-    void OnDisable() => Set(false);
-
-    void Set(bool v)
-    {
-        if (held == v) return;
-        held = v;
-        set(v);
-        img.color = v ? active : idle;
-        transform.localScale = Vector3.one * (v ? 0.94f : 1f);
     }
 }

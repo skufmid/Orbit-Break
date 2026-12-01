@@ -196,7 +196,7 @@ MonoBehaviour:
   Y: 0
   Vy: 0
   Facing: 1
-  Hp: 5
+  Hp: 10
   Invuln: 0
   OnGround: 0
 --- !u!4 &469051155

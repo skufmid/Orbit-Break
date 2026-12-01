@@ -87,14 +87,14 @@ public partial class StageController : MonoBehaviour
         var info = GameManager.GetStageInfo(wave);
         if (info.isBoss)
         {
-            int maxHp = GameConstants.BossBaseHp + (info.world - 1) * GameConstants.BossHpPerWorld;
-            boss = new Boss { theta = Mathf.PI, hp = maxHp, maxHp = maxHp, speed = CylMath.Rad(GameConstants.BossSpeed + (info.world - 1) * GameConstants.BossSpeedPerWorld), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
+            boss = new Boss { theta = Mathf.PI, hp = GameConstants.BossHp, maxHp = GameConstants.BossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
             BuildBossMesh(boss);
             return;
         }
 
         var plats = World.Instance.Platforms;
         var player = PlayerController.Instance;
+        bool w2 = info.world >= 2;
         int count = GameConstants.EnemyBaseCount + wave * GameConstants.EnemiesPerStage;
         int shooterTarget = Mathf.Max(1, Mathf.FloorToInt(count * GameConstants.ShooterRatio + 0.5f)); // Math.round
         for (int i = 0; i < count; i++)
@@ -109,9 +109,9 @@ public partial class StageController : MonoBehaviour
             bool drone = i == count - 1 && !shooter; // one laser drone per normal stage, replacing the last walker; hovers at its spawn tier
             var e = new Enemy
             {
-                shooter = shooter, drone = drone, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
-                speed = CylMath.Rad(GameConstants.WalkerSpeed * (GameConstants.WalkerSpeedBaseMult + Mathf.Min(GameConstants.WalkerSpeedStageMax, wave * GameConstants.WalkerSpeedPerStage)) * (shooter ? GameConstants.ShooterSpeedMult : 1f)),
-                hp = drone ? GameConstants.LaserDroneHp : shooter ? GameConstants.ShooterHp : GameConstants.WalkerHp, plat = p,
+                shooter = shooter, drone = drone, world2 = w2, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
+                speed = CylMath.Rad(shooter ? (w2 ? GameConstants.Shooter2Speed : GameConstants.Shooter1Speed) : (w2 ? GameConstants.Walker2Speed : GameConstants.Walker1Speed)),
+                hp = drone ? GameConstants.LaserDroneHp : shooter ? (w2 ? GameConstants.Shooter2Hp : GameConstants.Shooter1Hp) : (w2 ? GameConstants.Walker2Hp : GameConstants.Walker1Hp), plat = p,
                 shootTimer = GameConstants.ShooterFirstShotMin + Random.value * GameConstants.ShooterFirstShotRand, walkPhase = Random.value * 6f,
             };
             if (drone) { e.speed = CylMath.Rad(GameConstants.LaserDroneSpeed); BuildLaserDroneMesh(e); }
@@ -131,7 +131,7 @@ public partial class StageController : MonoBehaviour
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameConstants.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) < GameConstants.ProjRadius + GameConstants.EnemyHitHalfY)
             {
                 pr.HitTargets.Add(e);
-                e.hp -= 1;
+                e.hp -= GameConstants.PlayerShotDamage;
                 SoundFX.EnemyHit();
                 SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 16);
                 if (e.hp <= 0)
@@ -147,7 +147,7 @@ public partial class StageController : MonoBehaviour
             && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameConstants.BossHitArc) && pr.Y >= boss.y - GameConstants.BossHitBottom && pr.Y <= boss.y + GameConstants.BossHitTop)
         {
             pr.HitTargets.Add(boss);
-            boss.hp -= 1;
+            boss.hp -= GameConstants.PlayerShotDamage;
             SoundFX.EnemyHit();
             SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 18);
             if (boss.hp <= 0)

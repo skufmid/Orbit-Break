@@ -99,6 +99,6 @@ public partial class StageController
         t.SetParent(entityRoot, false);
         Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.24f, 0.24f, 0.55f), missileMat, "Body");
         Build.Prim(PrimitiveType.Cube, t, new Vector3(0, 0, 0.32f), new Vector3(0.18f, 0.18f, 0.2f), tipMat, "Tip");
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = GameConstants.BossMissileLife, missile = true, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameConstants.BossMissileSpeed), life = GameConstants.BossMissileLife, missile = true, t = t });
     }
 }

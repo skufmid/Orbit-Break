@@ -4,7 +4,7 @@ public partial class StageController
 {
     class Enemy
     {
-        public bool shooter, drone; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
+        public bool shooter, drone, world2; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
         public int laserState, laserDir; public bool laserVertical; public float laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
     }
@@ -29,7 +29,7 @@ public partial class StageController
     {
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
         var t = Build.Prim(PrimitiveType.Sphere, entityRoot, Vector3.zero, Vector3.one * 0.36f, boltMat, "EnemyBolt").transform;
-        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(GameConstants.EnemyProjSpeed), life = GameConstants.EnemyBoltLife, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(e.world2 ? GameConstants.Shooter2BoltSpeed : GameConstants.Shooter1BoltSpeed), life = GameConstants.EnemyBoltLife, t = t });
     }
 
     static bool TouchesPlayer(float theta, float y, PlayerController p) =>
@@ -53,7 +53,7 @@ public partial class StageController
             e.shootTimer -= dt;
             if (e.shootTimer <= 0f)
             {
-                e.shootTimer = GameConstants.ShooterFireInterval + Random.value * GameConstants.ShooterFireRand;
+                e.shootTimer = (e.world2 ? GameConstants.Shooter2FireInterval : GameConstants.Shooter1FireInterval) + Random.value * GameConstants.ShooterFireRand;
                 if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameConstants.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameConstants.ShooterFireRangeY) FireEnemyBolt(e);
             }
         }

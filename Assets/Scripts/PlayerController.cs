@@ -126,10 +126,10 @@ public class PlayerController : MonoBehaviour
 
     void Start() => SyncTransform();
 
-    public void Damage(string reason)
+    public void Damage(string reason, int amount = GameConstants.EnemyDamage)
     {
         if (Invuln > 0f || !GameManager.IsPlaying) return;
-        Hp -= 1;
+        Hp = Mathf.Max(0, Hp - amount);
         Invuln = GameConstants.InvulnTime;
         SoundFX.PlayerHit();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");

@@ -85,7 +85,7 @@ public class PlayerProjectile : MonoBehaviour
             {
                 StageController.SpawnExplosion(Theta, Y, 0xfbbf24, 18);
                 Destroy(gameObject);
-                player.Damage("원기둥을 돌아온 내 투사체에 피격되었습니다!");
+                player.Damage("원기둥을 돌아온 내 투사체에 피격되었습니다!", GameConstants.PlayerShotDamage);
             }
         }
     }

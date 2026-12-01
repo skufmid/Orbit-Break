@@ -15,44 +15,50 @@ public static class GameConstants
     public const float JumpVel = 18.0f;     // peak v^2/(2*62) = 2.61: clears one 2-cell tier, not two
     public const float BossJumpVel = 14.8f; // peak 1.77: stays below the first tier (HTML: 2.2 vs 2.5)
     // Horizontal speeds in cells/s (converted to rad/s with CylMath.Rad)
-    public const float PlayerSpeed = 14f;                // HTML 2.05 rad/s = 13.78 u/s
-    public const float WalkerSpeed = 3.5f;               // HTML 0.5 rad/s base; x(WalkerSpeedBaseMult + min(WalkerSpeedStageMax, stage*WalkerSpeedPerStage)), shooter xShooterSpeedMult
-    public const float BossSpeed = 5.75f;                // HTML 0.85 rad/s = 5.71 u/s
-    public const float BossSpeedPerWorld = 0.75f;        // HTML +0.1 rad/s = 0.67 u/s
+    public const float PlayerSpeed = 13f;
+    public const float BossSpeed = 6f;                   // same in every world
     // Laser drone (third enemy type; one per normal stage; flies around the whole ring, ignores platform gaps)
     public const float LaserRange = 5f;          // cells, horizontal and vertical
-    public const float LaserDroneSpeed = 2.5f;   // cells/s
-    public const int LaserDroneHp = 2;
+    public const float LaserDroneSpeed = 5f;     // cells/s
+    public const int LaserDroneHp = 4;
     public const float LaserWarnTime = 0.6f;     // red warning line before the beam
     public const float LaserActiveTime = 0.25f;  // beam damages while active
-    public const float LaserCooldown = 1.5f;
+    public const float LaserCooldown = 1.65f;    // warn + active + cooldown = 2.5 s per attack
     public const float LaserThickness = 0.3f;
     public const float LaserAlignCells = 0.25f;  // "same X" tolerance for the vertical laser
     public const float LaserEmitY = 0.7f;        // hover height: hull centre and beam above the drone's tier (no gravity)
     // Enemies & stage scaling
-    public const int WalkerHp = 1;
-    public const int ShooterHp = 2;
-    public const int BossBaseHp = 10;
-    public const int BossHpPerWorld = 5;
+    // Walker / shooter stats per world (World2 values also apply to later worlds). Speeds in cells/s.
+    public const int Walker1Hp = 2;
+    public const int Walker2Hp = 3;
+    public const float Walker1Speed = 3f;
+    public const float Walker2Speed = 3f;
+    public const int Shooter1Hp = 4;
+    public const int Shooter2Hp = 4;
+    public const float Shooter1Speed = 2f;
+    public const float Shooter2Speed = 3f;
+    public const float Shooter1BoltSpeed = 5f;
+    public const float Shooter2BoltSpeed = 5.5f;
+    public const float Shooter1FireInterval = 2.3f; // + ShooterFireRand -> one shot every 3 s on average
+    public const float Shooter2FireInterval = 3.3f; // -> every 4 s on average
+    public const int BossHp = 50;                  // same in every world
+    public const int EnemyDamage = 2;              // every enemy hit (contact, bolt, missile, laser)
+    public const int PlayerShotDamage = 2;         // player's shot vs enemies, boss and the player
     public const int EnemyBaseCount = 4;
     public const int EnemiesPerStage = 2;
     public const float ShooterRatio = 0.3f;
-    public const float WalkerSpeedBaseMult = 0.75f;   // WalkerSpeed x (WalkerSpeedBaseMult + min(WalkerSpeedStageMax, stage*WalkerSpeedPerStage))
-    public const float WalkerSpeedStageMax = 0.6f;
-    public const float WalkerSpeedPerStage = 0.08f;
-    public const float ShooterSpeedMult = 0.75f;
     public const int ScoreWalker = 100;
     public const int ScoreShooter = 150;
     public const int ScoreLaserDrone = 200;
     public const int ScoreBoss = 1000;
     public const int ScoreStageClear = 300;
-    public const int StageClearHeal = 1;
+    public const int StageClearHeal = 2;
     // Enemy / boss timing
     public const float EnemyBoltLife = 3.4f;
     public const float BossMissileLife = 4.2f;
+    public const float BossMissileSpeed = 7f;   // cells/s
     public const float ShooterFirstShotMin = 1.5f;
     public const float ShooterFirstShotRand = 2.0f;
-    public const float ShooterFireInterval = 2.4f;
     public const float ShooterFireRand = 1.4f;
     public const float ShooterFireRangeArc = 1.3f;  // HTML radians, use via CylMath.Arc
     public const float ShooterFireRangeY = 3.0f;
@@ -89,15 +95,14 @@ public static class GameConstants
     public const float PlayerHalfAng = 0.085f;
 
     public const float ProjRadius = 0.68f;
-    public const float ProjSpeed = PlayerSpeed * 1.05f;   // cells/s
-    public const float EnemyProjSpeed = ProjSpeed * 0.5f; // cells/s
+    public const float ProjSpeed = 14f;   // cells/s
     public const float ProjMaxRev = 1.5f;
     public const float ProjMaxAngle = ProjMaxRev * Mathf.PI * 2f;
     public const float ProjFadeStart = 1.15f * Mathf.PI * 2f;
     public const float ProjArmAngle = 0.42f; // HTML radians, use via CylMath.Arc
     public const float ShootCooldown = 0.55f;
 
-    public const int MaxHp = 5;
+    public const int MaxHp = 10;
     public const float InvulnTime = 1.2f;
     public const float JumpBufferTime = 0.14f;
     public const float FireBufferTime = 0.14f; // fire pressed in the air is kept this long and fires on landing

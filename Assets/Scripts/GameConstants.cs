@@ -48,6 +48,18 @@ public static class GameConstants
     // platform on their tier when they reach an edge with the player at least ChaserGapJumpCells away.
     public const float ChaserGapJumpCells = 2f;
     public const float ChaserJumpCooldown = 1f; // after landing
+    // Power item: once per stage. Normal stages: on an enemy's cell on tiers 2-3 (heights 4/6, "3rd-4th floor" counting
+    // the ground as the 1st) within PowerViewCells of the player. Boss stages: 5-6 cells sideways from the player.
+    public const float PowerSpawnDelay = 5f;       // after the stage starts (play time)
+    public const float PowerBlinkAfter = 5f;       // after spawning
+    public const float PowerVanishAfterBlink = 10f;
+    public const float PowerDuration = 10f;
+    public const int PowerShotMult = 2;            // player's shot damage x2
+    public const int PowerDamageTaken = 1;         // every hit (enemy or own returning shot) deals 1
+    public const int PowerTierMin = 2, PowerTierMax = 3;
+    public const float PowerViewCells = CamVisibleCells / 2f; // cells left/right of the player that are on screen
+    public const int PowerBossMinCells = 5, PowerBossMaxCells = 6;
+    public const float PowerPickupCells = 0.7f, PowerPickupY = 1.0f;
     public const int EnemyBaseCount = 4;
     public const int EnemiesPerStage = 2;
     public const float ShooterRatio = 0.3f;

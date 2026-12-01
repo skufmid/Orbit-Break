@@ -48,6 +48,7 @@ public partial class StageController : MonoBehaviour
         if (World.Instance.Platforms.Count == 0) World.Instance.BuildPlatforms(CurrentStage);
         BuildExit();
         SpawnWave(CurrentStage);
+        ResetPowerItem();
     }
 
     // ---------- Stage building ----------
@@ -125,6 +126,7 @@ public partial class StageController : MonoBehaviour
 
     public void ProjectileHits(PlayerProjectile pr)
     {
+        int dmg = GameConstants.PlayerShotDamage * (PlayerController.Instance.PowerTime > 0f ? GameConstants.PowerShotMult : 1);
         for (int j = enemies.Count - 1; j >= 0; j--)
         {
             var e = enemies[j];
@@ -132,7 +134,7 @@ public partial class StageController : MonoBehaviour
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameConstants.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) < GameConstants.ProjRadius + GameConstants.EnemyHitHalfY)
             {
                 pr.HitTargets.Add(e);
-                e.hp -= GameConstants.PlayerShotDamage;
+                e.hp -= dmg;
                 SoundFX.EnemyHit();
                 SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 16);
                 if (e.hp <= 0)
@@ -148,7 +150,7 @@ public partial class StageController : MonoBehaviour
             && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameConstants.BossHitArc) && pr.Y >= boss.y - GameConstants.BossHitBottom && pr.Y <= boss.y + GameConstants.BossHitTop)
         {
             pr.HitTargets.Add(boss);
-            boss.hp -= GameConstants.PlayerShotDamage;
+            boss.hp -= dmg;
             SoundFX.EnemyHit();
             SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 18);
             if (boss.hp <= 0)
@@ -191,6 +193,9 @@ public partial class StageController : MonoBehaviour
 
         // 5. Enemy bolts & boss missiles
         UpdateShots(player, dt);
+
+        // 5.5 Power item
+        UpdatePowerItem(player, dt);
 
         // 6. Particles
         UpdateParticles(dt);
@@ -252,5 +257,6 @@ public partial class StageController : MonoBehaviour
         World.Instance.BuildPlatforms(stage);
         BuildExit();
         SpawnWave(stage);
+        ResetPowerItem();
     }
 }

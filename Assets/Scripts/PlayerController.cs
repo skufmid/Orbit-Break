@@ -14,6 +14,7 @@ public class PlayerController : MonoBehaviour
     public int Facing = 1; // +1 = +theta (right on screen)
     public int Hp = GameConstants.MaxHp;
     public float Invuln;
+    public float PowerTime; // power item effect left (s): shot x2, every hit taken = 1
     public bool OnGround;
 
     public event Action<string> Damaged;     // reason text (HUD flash)
@@ -95,6 +96,8 @@ public class PlayerController : MonoBehaviour
         OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropTimer > 0f, out _);
         if (OnGround) coyoteTime = GameConstants.CoyoteTime;
 
+        if (PowerTime > 0f) PowerTime -= dt;
+
         // Invulnerability blink
         if (Invuln > 0f)
         {
@@ -129,6 +132,7 @@ public class PlayerController : MonoBehaviour
     public void Damage(string reason, int amount = GameConstants.EnemyDamage)
     {
         if (Invuln > 0f || !GameManager.IsPlaying) return;
+        if (PowerTime > 0f) amount = Mathf.Min(amount, GameConstants.PowerDamageTaken);
         Hp = Mathf.Max(0, Hp - amount);
         Invuln = GameConstants.InvulnTime;
         SoundFX.PlayerHit();

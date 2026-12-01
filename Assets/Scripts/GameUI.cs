@@ -23,6 +23,7 @@ public class GameUI : MonoBehaviour
     GameObject banner, bossHud, startO, pauseO, overO;
     RectTransform bossFill;
     RawImage flash;
+    RectTransform powerArrow, canvasRt;
     float flashT;
     int lastHp = -1, lastScore = -1, lastEnemies = -1; string lastStage, lastExit;
     GameState shown = (GameState)(-1);
@@ -90,6 +91,7 @@ public class GameUI : MonoBehaviour
                 bossHpT.text = $"{sc.BossHp} / {sc.BossMaxHp}";
                 bossFill.anchorMax = new Vector2(Mathf.Clamp01(sc.BossHp / (float)sc.BossMaxHp), 1f);
             }
+            UpdatePowerArrow();
             string b = sc.BannerText;
             if (banner.activeSelf != (b != null)) banner.SetActive(b != null);
             if (b != null && bannerT.text != b) bannerT.text = b;
@@ -99,6 +101,30 @@ public class GameUI : MonoBehaviour
         var fc = flash.color;
         fc.a = flashT > 0f ? 1f : Mathf.MoveTowards(fc.a, 0f, Time.unscaledDeltaTime / 0.12f);
         flash.color = fc;
+    }
+
+    // Power item marker: a down arrow above the item when it is on screen, else an arrow on the screen edge pointing at it.
+    void UpdatePowerArrow()
+    {
+        var cam = Camera.main;
+        bool show = sc.PowerItemActive && cam != null && player != null;
+        if (powerArrow.gameObject.activeSelf != show) powerArrow.gameObject.SetActive(show);
+        if (!show) return;
+
+        Vector2 size = canvasRt.rect.size;
+        const float m = 36f; // edge margin (canvas units)
+        float diff = CylMath.AngleDiff(sc.PowerItemTheta, player.Theta);
+        Vector3 sp = cam.WorldToScreenPoint(sc.PowerItemWorld);
+        Vector2 target = new Vector2(sp.x / Screen.width * size.x, sp.y / Screen.height * size.y);
+        bool behind = Mathf.Abs(diff) > Mathf.PI * 0.5f || sp.z <= 0f; // past the cylinder's silhouette
+        if (behind) target = new Vector2(diff > 0f ? size.x + 100f : -100f, Mathf.Clamp(target.y, m, size.y - m));
+
+        Vector2 pos = new Vector2(Mathf.Clamp(target.x, m, size.x - m), Mathf.Clamp(target.y, m, size.y - m));
+        Vector2 dir;
+        if (pos == target) { pos.y = Mathf.Min(pos.y + 40f, size.y - m); dir = Vector2.down; } // on screen: hover above the item
+        else dir = (target - pos).normalized;
+        powerArrow.anchoredPosition = pos;
+        powerArrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + 90f); // the glyph points down
     }
 
     // ---------- actions ----------
@@ -283,6 +309,10 @@ public class GameUI : MonoBehaviour
         flash.texture = radial; flash.raycastTarget = false; flash.color = new Color(1, 1, 1, 0);
 
         BuildHud(root);
+        canvasRt = (RectTransform)root;
+        powerArrow = Rt("PowerArrow", root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
+        Label(powerArrow, "▼", 30, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
+        powerArrow.gameObject.SetActive(false);
         banner = Pill(root, "StageBanner", -132, C(0x10b981, 0.92f), "", C(0x06281e), 13, out bannerT);
         BuildBossHud(root);
         BuildOverlays(root);

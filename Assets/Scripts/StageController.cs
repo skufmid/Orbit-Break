@@ -190,7 +190,17 @@ public partial class StageController : MonoBehaviour
                 case LevelEnemyType.Breaker: SpawnBreaker(p, theta, dir); break;
                 default: SpawnBasic((int)le.type, theta, p, dir, info.world >= 2); enemies[enemies.Count - 1].y = y; break; // Walker 0, Shooter 1, LaserDrone 2
             }
+            if (le.stationary && LevelEnemy.CanBeStationary(le.type)) MakeStationary(enemies[enemies.Count - 1]);
         }
+    }
+
+    // Level option: no sideways movement (speed 0 stops patrol and drone flight; chasing and the breaker's walk check the flag).
+    static void MakeStationary(Enemy e)
+    {
+        e.stationary = true;
+        e.speed = 0f;
+        var anim = e.t.GetComponentInChildren<Animation>(); // walker spider: idle instead of walking on the spot
+        if (anim != null && anim["Idle"] != null) anim.Play("Idle");
     }
 
     // ---------- Player shot hits (piercing; each shot hits each enemy/boss once) ----------

@@ -81,7 +81,7 @@ public partial class StageController
                 float edge = e.dir > 0 ? e.plat.thetaEnd - CylMath.Rad(0.5f) : e.plat.thetaStart + CylMath.Rad(0.5f);
                 float toEdge = CylMath.AngleDiff(edge, e.theta) * e.dir; // > 0: edge still ahead
                 e.arm.localRotation = Quaternion.Euler(Low, 0f, 0f);
-                if (toEdge > 0f) { e.theta = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(CylMath.Rad(GameConstants.BreakerRushSpeed) * dt, toEdge)); AnimateBreakerLegs(e, dt * 1.6f); }
+                if (toEdge > 0f && !e.stationary) { e.theta = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(CylMath.Rad(GameConstants.BreakerRushSpeed) * dt, toEdge)); AnimateBreakerLegs(e, dt * 1.6f); }
                 else { e.breakPhase = 1; e.breakTimer = GameConstants.BreakerTellTime; }
             }
             else if (e.breakPhase == 1)
@@ -109,7 +109,7 @@ public partial class StageController
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
             if (e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.dir *= -1;
             else e.theta = next;
-            AnimateBreakerLegs(e, dt);
+            if (!e.stationary) AnimateBreakerLegs(e, dt);
             e.arm.localRotation = Quaternion.Euler(50f, 0f, 0f); // hammer carried low in front
 
             int side = 0;

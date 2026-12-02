@@ -4,7 +4,7 @@ public partial class StageController
 {
     class Enemy
     {
-        public bool shooter, drone, world2, chaser, airborne; public float airSpeed, jumpCooldown; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
+        public bool shooter, drone, world2, chaser, airborne, stationary; public float airSpeed, jumpCooldown; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
         public int laserState, laserDir; public bool laserVertical; public float laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a flip
@@ -137,15 +137,16 @@ public partial class StageController
 
     void UpdateWalker(Enemy e, PlayerController player, World world, float dt)
     {
-        if (e.chaser) MoveChaser(e, player, world, dt);
+        if (e.chaser && !e.stationary) MoveChaser(e, player, world, dt);
         else
         {
+            if (e.stationary) e.dir = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; // stands and faces the player
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
             if (e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.dir *= -1;
             else e.theta = next;
             if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, false, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
         }
-        e.walkPhase += dt * 10f;
+        if (!e.stationary) e.walkPhase += dt * 10f;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
         if (e.legL != null) // shooter only; the walker model animates its own legs
         {

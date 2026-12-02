@@ -221,6 +221,11 @@ public class LevelEditorWindow : EditorWindow
                 bool boss = e.type == LevelEnemyType.Boss;
                 string arrow = boss ? "" : e.dir > 0 ? "›" : "‹";
                 var pr = Piece(r, Col(e.cell) - (boss ? 1 : 0), e.tier, boss ? 3 : 1, boss ? 5 : 1, EnemyColor(e.type, a), Short(e.type) + arrow, selected == i);
+                if (e.stationary && LevelEnemy.CanBeStationary(e.type)) // pin: white dot with a dark ring, top-right corner
+                {
+                    EditorGUI.DrawRect(new Rect(pr.xMax - 8, pr.y - 2, 10, 10), C(0x0f172a, a));
+                    EditorGUI.DrawRect(new Rect(pr.xMax - 6, pr.y, 6, 6), C(0xffffff, a));
+                }
                 if (e.type == LevelEnemyType.ShieldIdle || e.type == LevelEnemyType.ShieldSmart) // shield slab on its side
                     EditorGUI.DrawRect(new Rect(e.shieldSide < 0 ? pr.x : pr.xMax - 4, pr.y, 4, pr.height), C(0x3b82f6, a));
             }
@@ -418,6 +423,9 @@ public class LevelEditorWindow : EditorWindow
             if (type == LevelEnemyType.Boss && tier > 0)
                 EditorGUILayout.LabelField("공중 보스", $"높이 {tier * GameConstants.TierSpacing}에 떠서 천천히 따라오며 폭탄을 떨어뜨림. 거울로 위로 꺾인 탄에만 맞음", EditorStyles.wordWrappedMiniLabel);
             int dir = EditorGUILayout.Popup("처음 방향", e.dir > 0 ? 1 : 0, new[] { "‹ 왼쪽 (-1)", "오른쪽 › (+1)" }) == 1 ? 1 : -1;
+            bool still = e.stationary;
+            if (LevelEnemy.CanBeStationary(type))
+                still = EditorGUILayout.Toggle(new GUIContent("이동 안 함", type == LevelEnemyType.Breaker ? "걷지 않고 제자리에서 옆 플랫폼을 내려침" : "옆으로 움직이지 않음(공격·낙하는 그대로)"), e.stationary);
             int side = e.shieldSide;
             if (type == LevelEnemyType.ShieldIdle)
                 side = EditorGUILayout.Popup("방패 쪽", e.shieldSide > 0 ? 1 : 0, new[] { "왼쪽 (-1)", "오른쪽 (+1)" }) == 1 ? 1 : -1;
@@ -426,7 +434,7 @@ public class LevelEditorWindow : EditorWindow
             if (EditorGUI.EndChangeCheck())
             {
                 Record("Edit enemy");
-                e.type = type; e.cell = level.Wrap(cell); e.tier = tier; e.dir = dir; e.shieldSide = side;
+                e.type = type; e.cell = level.Wrap(cell); e.tier = tier; e.dir = dir; e.shieldSide = side; e.stationary = still;
             }
             if (GUILayout.Button("이 적 삭제", GUILayout.Width(90))) { Record("Delete enemy"); level.enemies.RemoveAt(selected); selected = SelNone; }
         }
@@ -538,6 +546,6 @@ public class LevelEditorWindow : EditorWindow
         if (level.exitCell >= 0) Mark(level.exitCell, level.exitTier, C(0x10b981), 1.0f, 1f, "EXIT");
         Mark(level.playerCell, level.playerTier, C(0x38bdf8), 0.7f, 0.5f, "START");
         foreach (var e in level.enemies)
-            Mark(e.cell, e.tier, EnemyColor(e.type), e.type == LevelEnemyType.Boss ? 2.2f : 0.7f, e.type == LevelEnemyType.Boss ? 1.6f : 0.5f, Short(e.type));
+            Mark(e.cell, e.tier, EnemyColor(e.type), e.type == LevelEnemyType.Boss ? 2.2f : 0.7f, e.type == LevelEnemyType.Boss ? 1.6f : 0.5f, Short(e.type) + (e.stationary && LevelEnemy.CanBeStationary(e.type) ? " 고정" : ""));
     }
 }

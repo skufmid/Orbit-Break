@@ -11,6 +11,8 @@ public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmar
     public int cell, tier;
     public int dir = 1;        // walk/facing direction: +1 right (+theta), -1 left
     public int shieldSide = -1; // shield soldiers: side the shield covers at start
+    public bool stationary;     // walker/shooter/drone/breaker: never moves sideways (still attacks, still falls). Shields and bosses ignore it.
+    public static bool CanBeStationary(LevelEnemyType t) => t == LevelEnemyType.Walker || t == LevelEnemyType.Shooter || t == LevelEnemyType.LaserDrone || t == LevelEnemyType.Breaker;
 }
 
 [Serializable] public class LevelMirror { public int cell, tier; public bool slash = true; } // reflects the player's shot; slash: "/" (else "\\")

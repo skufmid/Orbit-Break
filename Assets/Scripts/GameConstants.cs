@@ -136,6 +136,20 @@ public static class GameConstants
     public const float ProjArmAngle = 0.42f; // HTML radians, use via CylMath.Arc; counted again from each mirror bounce
     public const float ShotHeight = 0.78f;   // shot centre above the shooter's feet; a mirror's centre sits this high above its tier
     public const float MirrorCatch = 0.5f;   // cells: a shot within this of a mirror's centre line (across its travel) bounces
+    // Pushable mirrors (those standing on a platform or the ground; floating ones are fixed and pass-through)
+    public const float MirrorPushSpeed = 7f;     // cells/s while the player walks into it (player walks 13)
+    public const float MirrorContact = 0.8f;     // cells between player and mirror centres when touching
+    public const float MirrorSnapSpeed = 4f;     // cells/s: a released mirror slides to the nearest whole cell
+    // Flying boss (a boss placed on tier >= 1 in a LevelData asset, 2-4): hovers, tracks slowly, drops bombs, only
+    // vertical (mirror-reflected) shots hurt it.
+    public const float FlyBossSpeed = 2f;        // cells/s
+    public const float FlyBossBob = 0.2f;        // hover bob amplitude
+    public const float BombSpeed = 6f;           // cells/s straight down
+    public const float BombVolley1Time = 0.45f;  // bombs at -2, 0, +2 cells
+    public const float BombVolley2Time = 1.25f;  // bombs at -1, +1 cells
+    public const float BombSpreadCells = 2f;
+    public const float FlyBossCamCenter = 5f;     // camera frame centre above the player's feet while a flying boss is up
+    public const float FlyBossCamHalfHeight = 6.5f;
     public const float ShootCooldown = 0.55f;
 
     public const int MaxHp = 10;

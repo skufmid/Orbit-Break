@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Shot { public float theta, y, speed, life; public int dir; public bool missile; public Transform t; }
+    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; }
     class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
 
     void AddShot(Shot s)
@@ -33,6 +33,25 @@ public partial class StageController
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             var s = shots[i];
+            if (s.bomb)
+            {
+                float prevY = s.y;
+                s.y -= s.speed * dt;
+                bool burst = s.y <= 0f;
+                foreach (var p in World.Instance.Platforms)
+                    if (!p.broken && prevY >= p.y && s.y <= p.y && CylMath.IsAngleInArc(s.theta, p.thetaStart, p.thetaEnd, p.isFullRing)) { burst = true; s.y = p.y; break; }
+                s.t.position = CylMath.CylToWorld(s.theta, s.y);
+                bool hit = Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameConstants.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameConstants.EnemyShotHitHalfY;
+                if (burst || hit)
+                {
+                    SpawnExplosion(s.theta, s.y + 0.2f, 0xf97316, 12);
+                    SoundFX.Bomb();
+                    Destroy(s.t.gameObject);
+                    shots.RemoveAt(i);
+                    if (hit) player.Damage("보스의 폭탄에 피격되었습니다.");
+                }
+                continue;
+            }
             s.theta = CylMath.WrapAngle(s.theta + s.dir * s.speed * dt);
             s.life -= dt;
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }

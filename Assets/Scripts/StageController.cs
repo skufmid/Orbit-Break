@@ -14,6 +14,7 @@ public partial class StageController : MonoBehaviour
     public int EnemiesRemaining => boss != null ? 1 : enemies.Count;
     public bool ExitOpen { get; private set; }
     public bool BossActive => boss != null;
+    public bool FlyingBossActive => boss != null && boss.flying;
     public int BossHp => boss != null ? boss.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : 0;
     public string BannerText => ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
@@ -159,10 +160,11 @@ public partial class StageController : MonoBehaviour
         enemies.Add(e);
     }
 
+    // y > 0 (a LevelData boss on tier >= 1): flying boss hovering at y.
     void SpawnBoss(float theta, float y, StageInfo info)
     {
         int bossHp = GameConstants.BossBaseHp + GameConstants.BossHpPerWorld * (info.world - 1);
-        boss = new Boss { theta = theta, y = y, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
+        boss = new Boss { theta = theta, y = y, hoverY = y, flying = y > 0f, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
         BuildBossMesh(boss);
     }
 
@@ -177,7 +179,7 @@ public partial class StageController : MonoBehaviour
             if (p == null) // a drone may hover over a gap; anything else falls to the ground
             {
                 p = world.Platforms[0];
-                if (le.type != LevelEnemyType.LaserDrone) y = 0f;
+                if (le.type != LevelEnemyType.LaserDrone && le.type != LevelEnemyType.Boss) y = 0f; // a boss above tier 0 flies
             }
             int dir = le.dir >= 0 ? 1 : -1;
             switch (le.type)
@@ -218,7 +220,7 @@ public partial class StageController : MonoBehaviour
             }
         }
 
-        if (boss != null && !pr.HitTargets.Contains(boss)
+        if (boss != null && !pr.HitTargets.Contains(boss) && (!boss.flying || pr.VDir != 0) // a flying boss is hurt only by mirror-reflected vertical shots
             && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameConstants.BossHitArc) && pr.Y >= boss.y - GameConstants.BossHitBottom && pr.Y <= boss.y + GameConstants.BossHitTop)
         {
             pr.HitTargets.Add(boss);

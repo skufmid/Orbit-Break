@@ -71,6 +71,7 @@ public class PlayerController : MonoBehaviour
         {
             Facing = moveDir;
             Theta = CylMath.WrapAngle(Theta + moveDir * CylMath.Rad(GameConstants.PlayerSpeed) * dt);
+            Theta = World.Instance.PushMirrors(Theta, Y, moveDir);
             walkPhase += dt * 14f;
         }
         else walkPhase = 0f;

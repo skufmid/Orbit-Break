@@ -27,9 +27,10 @@ public class PlayerProjectile : MonoBehaviour
         var go = new GameObject("PlayerProjectile");
         var pr = go.AddComponent<PlayerProjectile>();
         pr.Dir = dir;
-        pr.Theta = CylMath.WrapAngle(playerTheta + dir * CylMath.Arc(0.22f));
+        pr.Theta = playerTheta;
         pr.Y = playerY + GameConstants.ShotHeight;
         pr.armFrom = CylMath.Arc(GameConstants.ProjArmAngle);
+        pr.Move(CylMath.Arc(0.22f)); // spawn offset in front of the gun (not counted as travel); a mirror the player touches still catches it
         pr.Powered = PlayerController.Instance != null && PlayerController.Instance.PowerTime > 0f;
 
         const float R = GameConstants.ProjRadius;

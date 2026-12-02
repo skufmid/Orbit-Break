@@ -414,7 +414,9 @@ public class LevelEditorWindow : EditorWindow
             var e = level.enemies[selected];
             var type = (LevelEnemyType)EditorGUILayout.EnumPopup("적 종류", e.type);
             int cell = EditorGUILayout.IntField("칸", e.cell);
-            int tier = EditorGUILayout.IntSlider("층", e.tier, 0, MaxTier);
+            int tier = EditorGUILayout.IntSlider(e.type == LevelEnemyType.Boss ? "층 (1 이상 = 공중 보스)" : "층", e.tier, 0, MaxTier);
+            if (type == LevelEnemyType.Boss && tier > 0)
+                EditorGUILayout.LabelField("공중 보스", $"높이 {tier * GameConstants.TierSpacing}에 떠서 천천히 따라오며 폭탄을 떨어뜨림. 거울로 위로 꺾인 탄에만 맞음", EditorStyles.wordWrappedMiniLabel);
             int dir = EditorGUILayout.Popup("처음 방향", e.dir > 0 ? 1 : 0, new[] { "‹ 왼쪽 (-1)", "오른쪽 › (+1)" }) == 1 ? 1 : -1;
             int side = e.shieldSide;
             if (type == LevelEnemyType.ShieldIdle)
@@ -449,13 +451,20 @@ public class LevelEditorWindow : EditorWindow
         if (!info.isBoss && hasBoss) m.Add("보스는 보스 스테이지(W-4)에서만 처치 후 다음 스테이지로 넘어갑니다.");
         if (!info.isBoss && d.enemies.Count == 0) m.Add("적이 없어 시작하자마자 출구가 열립니다.");
         foreach (var e in d.enemies)
-            if (e.type != LevelEnemyType.LaserDrone && !d.HasPlatformCell(e.tier, e.cell)) m.Add($"{e.type} {e.cell}칸 {e.tier}층: 밑에 플랫폼이 없어 떨어집니다.");
+            if (e.type != LevelEnemyType.LaserDrone && !(e.type == LevelEnemyType.Boss && e.tier > 0) && !d.HasPlatformCell(e.tier, e.cell)) m.Add($"{e.type} {e.cell}칸 {e.tier}층: 밑에 플랫폼이 없어 떨어집니다.");
         for (int i = 0; i < d.enemies.Count; i++)
             for (int j = i + 1; j < d.enemies.Count; j++)
                 if (d.enemies[i].cell == d.enemies[j].cell && d.enemies[i].tier == d.enemies[j].tier)
                     m.Add($"{d.enemies[i].cell}칸 {d.enemies[i].tier}층에 적이 겹쳐 있습니다 ({d.enemies[i].type}, {d.enemies[j].type}) — 격자에는 하나만 보입니다.");
         int top = 0;
         foreach (var p in d.platforms) top = Mathf.Max(top, p.tier);
+        var flyer = d.enemies.Find(e => e.type == LevelEnemyType.Boss && e.tier > 0);
+        if (flyer != null)
+        {
+            if (top * GameConstants.TierSpacing + GameConstants.ShotHeight + GameConstants.ProjRadius > flyer.tier * GameConstants.TierSpacing - GameConstants.BossHitBottom)
+                m.Add($"공중 보스({flyer.tier}층)가 {top}층에서 쏜 가로 탄 높이와 겹칩니다. 판정상 가로 탄은 막혀 있지만 눈으로는 맞는 것처럼 보입니다.");
+            if (!d.mirrors.Exists(mi => d.HasPlatformCell(mi.tier, mi.cell))) m.Add("공중 보스는 거울로 위로 꺾은 탄에만 맞는데, 밀 수 있는(플랫폼 위) 거울이 없습니다.");
+        }
         for (int t = 1; t < top; t++)
             if (!d.platforms.Exists(p => p.tier == t)) m.Add($"{t}층에 플랫폼이 없어 그 위층으로 올라갈 수 없습니다 (점프는 한 층만).");
         return m;

@@ -11,7 +11,8 @@ public class Platform
 }
 
 // Fixed 45-degree mirror (LevelData only): bounces the player's shot. Slash "/" turns right->up, up->right; "\\" right->down, down->right.
-public class Mirror { public float theta, y; public bool slash; }
+// One standing on a platform (plat != null) can be pushed sideways by the player; a floating one is fixed.
+public class Mirror { public float theta, y; public bool slash; public Platform plat; public Transform t; public int pushFrame = -10; public float fxTime; }
 
 // Cylinder backdrop, fog/ambient (initThree) and curved platforms (buildPlatforms) + vertical platform physics.
 public class World : MonoBehaviour
@@ -89,6 +90,8 @@ public class World : MonoBehaviour
             foreach (var lm in level.mirrors)
             {
                 var m = new Mirror { theta = CylMath.CellToTheta(lm.cell), y = lm.tier * GameConstants.TierSpacing + GameConstants.ShotHeight, slash = lm.slash };
+                foreach (var p in Platforms)
+                    if (Mathf.Abs(p.y - lm.tier * GameConstants.TierSpacing) < 0.01f && CylMath.IsAngleInArc(m.theta, p.thetaStart, p.thetaEnd, p.isFullRing)) { m.plat = p; break; }
                 Mirrors.Add(m);
                 CreateMirrorMesh(m);
             }
@@ -97,12 +100,84 @@ public class World : MonoBehaviour
     // Thin glowing diagonal slab across one cell, facing the camera: "/" or "\\".
     void CreateMirrorMesh(Mirror m)
     {
-        var t = new GameObject(m.slash ? "Mirror /" : "Mirror \\").transform;
-        t.SetParent(platformRoot, false);
+        m.t = new GameObject(m.slash ? "Mirror /" : "Mirror \\").transform;
+        m.t.SetParent(platformRoot, false);
         // forward = inward so local +X is +theta (screen right); +45 deg about Z tilts +X up -> "/"
-        t.SetPositionAndRotation(CylMath.CylToWorld(m.theta, m.y), Quaternion.LookRotation(-CylMath.Outward(m.theta), Vector3.up) * Quaternion.Euler(0f, 0f, m.slash ? 45f : -45f));
-        Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(1.45f, 0.32f, 0.3f), Build.UnlitTransparent(GameConstants.Hex(0x22d3ee, 0.3f)), "Glow");
-        Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(1.4f, 0.1f, 0.5f), CachedMat(0xcffafe, false), "Slab");
+        var slab = new GameObject("Slab").transform;
+        slab.SetParent(m.t, false);
+        slab.localRotation = Quaternion.Euler(0f, 0f, m.slash ? 45f : -45f);
+        Build.Prim(PrimitiveType.Cube, slab, Vector3.zero, new Vector3(1.45f, 0.32f, 0.3f), Build.UnlitTransparent(GameConstants.Hex(0x22d3ee, 0.3f)), "Glow");
+        Build.Prim(PrimitiveType.Cube, slab, Vector3.zero, new Vector3(1.4f, 0.1f, 0.5f), CachedMat(0xcffafe, false), "Slab");
+        if (m.plat != null) // pushable: amber handles on both sides near the floor
+            foreach (int side in new[] { -1, 1 })
+            {
+                var h = Build.Prim(PrimitiveType.Cube, m.t, new Vector3(side * 0.62f, 0.15f - GameConstants.ShotHeight, -0.1f), new Vector3(0.2f, 0.2f, 0.12f), CachedMat(0xf59e0b, false), "Handle");
+                h.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                Build.Prim(PrimitiveType.Cube, m.t, new Vector3(side * 0.45f, 0.15f - GameConstants.ShotHeight, -0.1f), new Vector3(0.3f, 0.07f, 0.1f), CachedMat(0xf59e0b, false), "HandleBar");
+            }
+        PlaceMirror(m);
+    }
+
+    static void PlaceMirror(Mirror m) =>
+        m.t.SetPositionAndRotation(CylMath.CylToWorld(m.theta, m.y), Quaternion.LookRotation(-CylMath.Outward(m.theta), Vector3.up));
+
+    // Player walking (dir) into a pushable mirror on its row pushes it at MirrorPushSpeed and is held against it. A mirror stops
+    // at its platform's end cell or a cell before another mirror on its row, and then blocks the player. Returns the player's theta.
+    public float PushMirrors(float theta, float y, int dir)
+    {
+        float contact = CylMath.Rad(GameConstants.MirrorContact);
+        foreach (var m in Mirrors)
+        {
+            if (m.plat == null || y - m.plat.y < -0.5f || y - m.plat.y > 1.2f) continue; // jumping over it does not push
+            float d = CylMath.AngleDiff(m.theta, theta) * dir; // how far the mirror is ahead of the player
+            if (d <= 0f || d >= contact) continue;
+            float move = Mathf.Min(contact - d, CylMath.Rad(GameConstants.MirrorPushSpeed) * GameManager.Dt, Room(m, dir));
+            if (move > 0f)
+            {
+                m.theta = CylMath.WrapAngle(m.theta + dir * move);
+                m.pushFrame = Time.frameCount;
+                PlaceMirror(m);
+                if (Time.time >= m.fxTime) // dust + scrape while it slides
+                {
+                    m.fxTime = Time.time + 0.15f;
+                    StageController.SpawnExplosion(CylMath.WrapAngle(m.theta - dir * CylMath.Rad(0.5f)), m.plat.y + 0.1f, 0x94a3b8, 3);
+                    SoundFX.Push();
+                }
+            }
+            theta = CylMath.WrapAngle(m.theta - dir * contact);
+        }
+        return theta;
+    }
+
+    // How far (rad) m may still move in dir: to its platform's end cell, and to one cell before the next mirror on its row.
+    float Room(Mirror m, int dir)
+    {
+        float room = float.MaxValue;
+        if (!m.plat.isFullRing)
+        {
+            room = CylMath.WrapAngle((CylMath.CellToTheta(dir > 0 ? m.plat.startCell + m.plat.lengthCells - 1 : m.plat.startCell) - m.theta) * dir);
+            if (room > CylMath.Rad(m.plat.lengthCells)) room = 0f; // a hair past the end cell (float noise)
+        }
+        foreach (var o in Mirrors)
+            if (o != m && Mathf.Abs(o.y - m.y) < 0.1f) room = Mathf.Min(room, CylMath.WrapAngle((o.theta - m.theta) * dir) - CylMath.Rad(1f));
+        return Mathf.Max(0f, room);
+    }
+
+    // Released pushable mirrors slide to the nearest whole cell, so reflected shots stay on the grid columns.
+    void Update()
+    {
+        if (!GameManager.IsPlaying) return;
+        float step = CylMath.Rad(GameConstants.MirrorSnapSpeed) * GameManager.Dt;
+        foreach (var m in Mirrors)
+        {
+            if (m.plat == null || Time.frameCount - m.pushFrame <= 1) continue;
+            // floor(+0.5), not Round: mirrors a cell apart never round onto the same cell
+            float target = CylMath.CellToTheta(Mathf.Floor(m.theta / (Mathf.PI * 2f) * CylMath.Cells + 0.5f));
+            float diff = CylMath.AngleDiff(target, m.theta);
+            if (diff == 0f) continue;
+            m.theta = Mathf.Abs(diff) <= step ? target : CylMath.WrapAngle(m.theta + Mathf.Sign(diff) * step);
+            PlaceMirror(m);
+        }
     }
 
     // Platform data (no mesh) covering cells start..start+len-1 on `tier` (0 = ground ring). Needs CylMath.Cells set.

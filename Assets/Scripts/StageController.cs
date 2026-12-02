@@ -122,6 +122,8 @@ public partial class StageController : MonoBehaviour
         }
         // Extra shield soldier on the first tier-3 platform (index 1 + 4 + 4; unused by the loop above in 1-1/1-2).
         if (info.world == 1 && info.sub <= 2) SpawnShieldSoldier(plats[9], info.sub == 2);
+        // Extra platform breaker on the second tier-1 platform, every normal stage from 1-3.
+        if (wave >= GameConstants.BreakerFirstStage) SpawnBreaker(plats[2]);
     }
 
     // ---------- Player shot hits (piercing; each shot hits each enemy/boss once) ----------
@@ -143,9 +145,10 @@ public partial class StageController : MonoBehaviour
                 SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 16);
                 if (e.hp <= 0)
                 {
+                    CancelBreak(e);
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
-                    AddScore(e.shield ? GameConstants.ScoreShield : e.drone ? GameConstants.ScoreLaserDrone : e.shooter ? GameConstants.ScoreShooter : GameConstants.ScoreWalker); // a laser beam is parented to the drone and dies with it
+                    AddScore(e.breaker ? GameConstants.ScoreBreaker : e.shield ? GameConstants.ScoreShield : e.drone ? GameConstants.ScoreLaserDrone : e.shooter ? GameConstants.ScoreShooter : GameConstants.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
             }
         }
@@ -191,6 +194,7 @@ public partial class StageController : MonoBehaviour
             var e = enemies[i];
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
             if (e.shield) { UpdateShieldSoldier(e, player, dt); continue; }
+            if (e.breaker) { UpdateBreaker(e, player, world, dt); continue; }
             UpdateWalker(e, player, world, dt);
         }
 
@@ -205,6 +209,7 @@ public partial class StageController : MonoBehaviour
 
         // 6. Particles
         UpdateParticles(dt);
+        UpdateSmashedPlatforms(dt);
 
         // 7. Boss clear timer, exit door
         if (bossClearTimer > 0f)
@@ -260,6 +265,7 @@ public partial class StageController : MonoBehaviour
     {
         int stage = GameManager.Instance.Stage;
         PlayerController.Instance.ResetPosition(0.5f);
+        smashed.Clear(); // new Platform objects; old ones die with the rebuild
         World.Instance.BuildPlatforms(stage);
         BuildExit();
         SpawnWave(stage);

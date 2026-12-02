@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Platform breaker: patrols its platform; when the player stands on the neighbouring platform of the same tier it stops,
+// raises its hammer while that platform blinks (BreakerTellTime), then smashes it - even if the player already left.
+// Smashed platforms vanish (not landable, everything on them falls) and come back PlatformRespawnTime later.
+// Platforms are one-way (land from above only), so a platform reappearing can never trap anyone inside it.
+public partial class StageController
+{
+    readonly List<(Platform p, float t)> smashed = new List<(Platform, float)>();
+
+    void SpawnBreaker(Platform p)
+    {
+        var e = new Enemy
+        {
+            breaker = true, theta = CylMath.CellToTheta(p.startCell + p.lengthCells / 2), y = p.y, plat = p, dir = 1,
+            hp = GameConstants.BreakerHp, speed = CylMath.Rad(GameConstants.BreakerSpeed),
+        };
+        BuildBreakerMesh(e);
+        enemies.Add(e);
+    }
+
+    // Stocky brown-amber body, grey helmet with an orange visor, and a big hammer on a shoulder pivot (e.arm).
+    void BuildBreakerMesh(Enemy e)
+    {
+        e.t = new GameObject("PlatformBreaker").transform;
+        e.t.SetParent(entityRoot, false);
+        var body = Build.Lit(GameConstants.Hex(0xb45309), 0.45f, 0.4f);
+        var dark = Build.Lit(GameConstants.Hex(0x1e293b));
+        var steel = Build.Lit(GameConstants.Hex(0x94a3b8), 0.3f, 0.8f);
+        var visor = Build.Unlit(GameConstants.Hex(0xfb923c));
+        e.legL = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.2f, -0.14f), new Vector3(0.24f, 0.4f, 0.22f), dark, "LegL").transform;
+        e.legR = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.2f, 0.14f), new Vector3(0.24f, 0.4f, 0.22f), dark, "LegR").transform;
+        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.78f, 0), new Vector3(0.6f, 0.76f, 0.66f), body, "Body");
+        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.32f, 0), new Vector3(0.42f, 0.34f, 0.44f), steel, "Helmet");
+        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.32f, 0.12f), new Vector3(0.44f, 0.1f, 0.26f), visor, "Visor");
+        e.arm = new GameObject("HammerArm").transform;
+        e.arm.SetParent(e.t, false);
+        e.arm.localPosition = new Vector3(0.38f, 1.0f, 0f); // outward side, shoulder height
+        Build.Prim(PrimitiveType.Cube, e.arm, new Vector3(0, 0, 0.45f), new Vector3(0.08f, 0.08f, 0.9f), dark, "Handle");
+        Build.Prim(PrimitiveType.Cube, e.arm, new Vector3(0, 0, 0.95f), new Vector3(0.34f, 0.34f, 0.24f), steel, "Head");
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
+    }
+
+    // The player's platform if they stand on the next platform left or right of the breaker's, same tier; else null.
+    static Platform BreakTargetFor(Enemy e, PlayerController player, World world)
+    {
+        if (e.plat == null || e.plat.isFullRing || !player.OnGround || Mathf.Abs(player.Y - e.plat.y) > 0.1f) return null;
+        var standing = PlatformAt(world, player.Theta, player.Y);
+        if (standing == null || standing == e.plat || standing.isFullRing) return null;
+        foreach (int d in new[] { 1, -1 })
+        {
+            Platform best = null; float bestAhead = float.MaxValue;
+            foreach (var p in world.Platforms)
+            {
+                if (p == e.plat || p.isFullRing || Mathf.Abs(p.y - e.plat.y) > 0.1f) continue; // broken ones still count as neighbours
+                float ahead = CylMath.WrapAngle(d * ((d > 0 ? p.thetaStart : p.thetaEnd) - (d > 0 ? e.plat.thetaEnd : e.plat.thetaStart)));
+                if (ahead < bestAhead) { bestAhead = ahead; best = p; }
+            }
+            if (best == standing) return standing;
+        }
+        return null;
+    }
+
+    void UpdateBreaker(Enemy e, PlayerController player, World world, float dt)
+    {
+        if (e.breakCooldown > 0f) e.breakCooldown -= dt;
+        if (e.breakTarget != null)
+        {
+            // Tell: stand still, hammer up, target blinks; then smash no matter where the player is.
+            e.breakTimer -= dt;
+            e.arm.localRotation = Quaternion.Euler(-70f, 0f, 0f);
+            e.breakTarget.mesh.SetActive(Mathf.Repeat(Time.time * 10f, 1f) < 0.6f);
+            if (e.breakTimer <= 0f)
+            {
+                SmashPlatform(e.breakTarget);
+                e.breakTarget = null;
+                e.breakCooldown = GameConstants.BreakerCooldown;
+            }
+        }
+        else
+        {
+            float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
+            if (e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.dir *= -1;
+            else e.theta = next;
+            e.walkPhase += dt * 10f;
+            float swing = Mathf.Sin(e.walkPhase) * 0.45f * Mathf.Rad2Deg;
+            e.legL.localRotation = Quaternion.Euler(swing, 0, 0);
+            e.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
+            e.arm.localRotation = Quaternion.Euler(50f, 0f, 0f); // hammer carried low in front
+
+            var target = e.breakCooldown <= 0f ? BreakTargetFor(e, player, world) : null;
+            if (target != null)
+            {
+                e.breakTarget = target;
+                e.breakTimer = GameConstants.BreakerTellTime;
+                e.dir = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; // face the target
+            }
+        }
+
+        if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, false, out var landedOn) && landedOn != null) e.plat = landedOn;
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
+        if (TouchesPlayer(e.theta, e.y, player))
+            player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
+    }
+
+    void SmashPlatform(Platform p)
+    {
+        p.broken = true;
+        p.mesh.SetActive(false);
+        smashed.Add((p, GameConstants.PlatformRespawnTime));
+        for (int k = 0; k < p.lengthCells; k += 2) SpawnExplosion(CylMath.CellToTheta(p.startCell + k), p.y, 0x94a3b8, 8);
+        SoundFX.EnemyHit();
+    }
+
+    void UpdateSmashedPlatforms(float dt)
+    {
+        for (int i = smashed.Count - 1; i >= 0; i--)
+        {
+            var (p, t) = smashed[i];
+            if ((t -= dt) > 0f) { smashed[i] = (p, t); continue; }
+            p.broken = false;
+            p.mesh.SetActive(true);
+            smashed.RemoveAt(i);
+        }
+    }
+
+    // A breaker killed mid-tell must not leave its target hidden by the blink.
+    static void CancelBreak(Enemy e)
+    {
+        if (e.breakTarget != null && !e.breakTarget.broken) e.breakTarget.mesh.SetActive(true);
+    }
+}

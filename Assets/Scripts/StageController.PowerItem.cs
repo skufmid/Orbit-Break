@@ -74,7 +74,7 @@ public partial class StageController
     static int ThetaToCell(float theta) => ((Mathf.RoundToInt(theta / (Mathf.PI * 2f) * CylMath.Cells) % CylMath.Cells) + CylMath.Cells) % CylMath.Cells;
 
     static bool PlatformHasCell(Platform p, int cell) =>
-        p.isFullRing || ((cell - p.startCell) % CylMath.Cells + CylMath.Cells) % CylMath.Cells < p.lengthCells;
+        !p.broken && (p.isFullRing || ((cell - p.startCell) % CylMath.Cells + CylMath.Cells) % CylMath.Cells < p.lengthCells);
 
     bool PickPowerCell(PlayerController player, out int cell, out float y)
     {

@@ -33,6 +33,14 @@ public static class GameConstants
     public const float ShieldTurnDelay = 1f;      // Smart turns the shield this long after a shot comes from the open side
     public const float ShieldThreatCells = 8f;    // a shot within this many cells, moving toward it on its hit band, counts as incoming
     public const int ScoreShield = 200;
+    // Platform breaker (one per normal stage from 1-3): smashes the same-tier neighbour platform the player stands on
+    public const int BreakerHp = 4;
+    public const float BreakerSpeed = 2.5f;       // cells/s, patrols its platform
+    public const float BreakerTellTime = 0.8f;    // hammer raised + target platform blinks; the smash always follows
+    public const float BreakerCooldown = 3f;      // after a smash, before it can start another
+    public const float PlatformRespawnTime = 5f;  // a smashed platform comes back after this
+    public const int BreakerFirstStage = 3;       // 1-3
+    public const int ScoreBreaker = 200;
     // Enemies & stage scaling
     // Walker / shooter stats per world (World2 values also apply to later worlds). Speeds in cells/s.
     public const int Walker1Hp = 2;

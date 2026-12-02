@@ -6,6 +6,8 @@ public class Platform
     public float thetaStart, thetaEnd, y, thickness;
     public bool isFullRing;
     public int startCell, lengthCells; // grid: covers cells startCell .. startCell+lengthCells-1 (cell centres)
+    public bool broken;   // smashed by a platform breaker: invisible and not landable until restored
+    public GameObject mesh;
 }
 
 // Cylinder backdrop, fog/ambient (initThree) and curved platforms (buildPlatforms) + vertical platform physics.
@@ -110,6 +112,7 @@ public class World : MonoBehaviour
         float segWidth = outerR * step * 1.04f, segDepth = outerR - innerR, midR = (innerR + outerR) * 0.5f;
 
         var group = new GameObject("Platform").transform;
+        p.mesh = group.gameObject;
         group.SetParent(platformRoot, false);
         Material block = CachedMat(colorHex, true), strip = CachedMat(rimHex, false);
 
@@ -136,7 +139,7 @@ public class World : MonoBehaviour
         {
             foreach (var p in Platforms)
             {
-                if (allowDrop && !p.isFullRing) continue;
+                if (p.broken || (allowDrop && !p.isFullRing)) continue;
                 if (CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing) && prevY >= p.y - 0.08f && nextY <= p.y)
                 {
                     nextY = p.y; vy = 0f; landed = true; landedPlat = p;

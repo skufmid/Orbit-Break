@@ -9,6 +9,8 @@ public partial class StageController
         public int laserState, laserDir; public bool laserVertical; public float laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); Smart turns to turnTo when turnTimer runs out
         public bool shield, smart; public int shieldSide, turnTo; public float turnTimer, blockMemory; public Transform shieldT; public Material shieldMat;
+        // platform breaker: breakTarget = neighbour platform being smashed (tell running while breakTimer > 0)
+        public bool breaker; public Platform breakTarget; public float breakTimer, breakCooldown; public Transform arm;
     }
 
     const float WalkerModelScale = 0.4f; // 3.2-unit spider -> ~1.3, the old box walker's size
@@ -113,7 +115,7 @@ public partial class StageController
     static Platform PlatformAt(World world, float theta, float y)
     {
         foreach (var p in world.Platforms)
-            if (Mathf.Abs(p.y - y) < 0.1f && CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing)) return p;
+            if (!p.broken && Mathf.Abs(p.y - y) < 0.1f && CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing)) return p;
         return null;
     }
 
@@ -123,7 +125,7 @@ public partial class StageController
         Platform best = null; float bestAhead = float.MaxValue;
         foreach (var p in world.Platforms)
         {
-            if (p == e.plat || p.isFullRing || Mathf.Abs(p.y - e.plat.y) > 0.1f) continue;
+            if (p == e.plat || p.isFullRing || p.broken || Mathf.Abs(p.y - e.plat.y) > 0.1f) continue;
             float ahead = CylMath.WrapAngle(e.dir * ((e.dir > 0 ? p.thetaStart : p.thetaEnd) - e.theta));
             if (ahead < bestAhead) { bestAhead = ahead; best = p; }
         }
@@ -141,7 +143,7 @@ public partial class StageController
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
             if (e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.dir *= -1;
             else e.theta = next;
-            world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, false, out _);
+            if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, false, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
         }
         e.walkPhase += dt * 10f;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));

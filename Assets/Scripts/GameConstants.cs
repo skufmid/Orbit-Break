@@ -122,6 +122,7 @@ public static class GameConstants
 
     public const int MaxHp = 10;
     public const int DebugMaxStage = 40; // start-screen debug stage picker upper bound
+    public const bool ShowTestStagePicker = true; // TEMPORARY test feature: stage picker on the start screen in all builds. Set false for release.
     public const float InvulnTime = 1.2f;
     public const float JumpBufferTime = 0.14f;
     public const float FireBufferTime = 0.14f; // fire pressed in the air is kept this long and fires on landing

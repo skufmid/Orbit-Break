@@ -68,7 +68,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | `StageController.Boss` | 보스: 메시, AI, 미사일 |
 | `StageController.Fx` | 적 탄환·파티클 목록과 갱신, `SpawnExplosion` |
 | `CameraFollow` | 원기둥 둘레를 따라가는 카메라 |
-| `GameUI` | HUD(체력 게이지 포함), 보스 체력바, 배너, 시작(제목·게임 시작 버튼만)·일시정지·게임오버 화면 (uGUI, 코드로 생성). 에디터/Development 빌드 한정: 시작 화면의 "스테이지 − 1-1 +" 선택기로 원하는 스테이지(1~40)에서 바로 시작 (`StageController.JumpToStage`) |
+| `GameUI` | HUD(체력 게이지 포함), 보스 체력바, 배너, 시작(제목·게임 시작 버튼만)·일시정지·게임오버 화면 (uGUI, 코드로 생성). **임시 테스트 기능(모든 빌드, 화면에 "임시 테스트용 · 스테이지 선택" 표기, 출시 전 `GameConstants.ShowTestStagePicker = false`로 끌 것)**: 시작 화면의 "스테이지 − 1-1 +" 선택기로 원하는 스테이지(1~40)에서 바로 시작 (`StageController.JumpToStage`) |
 | `SoundFX` | 효과음을 코드로 합성 (오디오 파일 없음), 음소거 |
 | `Editor/OrbitSceneSetup` | 머티리얼과 Main 씬 재생성 메뉴 |
 

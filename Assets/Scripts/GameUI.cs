@@ -135,7 +135,7 @@ public class GameUI : MonoBehaviour
         else if (gm.State == GameState.Paused) gm.State = GameState.Playing;
     }
 
-    static bool DebugOn => Application.isEditor || Debug.isDebugBuild;
+    static bool DebugOn => GameConstants.ShowTestStagePicker;
     static int debugStage = 1; // static: survives the scene reload on restart
     Text debugStageT;
 
@@ -389,6 +389,10 @@ public class GameUI : MonoBehaviour
         Pad(card, 12);
         if (DebugOn)
         {
+            var cap = Label(card, "임시 테스트용 · 스테이지 선택", 12, C(0x94a3b8), FontStyle.Bold, TextAnchor.MiddleCenter);
+            cap.name = "TestStageCaption";
+            Size(cap.gameObject, -1, 18);
+            Pad(card, 4);
             var row = Node("DebugStage", card);
             Layout<HorizontalLayoutGroup>(row.gameObject, 8, 0, 0, TextAnchor.MiddleCenter);
             Size(row.gameObject, -1, 40);

@@ -183,9 +183,10 @@ public class GameTuning : ScriptableObject
 
     [Header("카메라")]
     [Tooltip("화면에 보이는 칸 수 (카메라 거리·안개)")] public float CamVisibleCells = 16f;
-    [Tooltip("플레이어 깊이에서 화면 위아래 반폭")] public float CamHalfHeight = 5.0f;
+    [Tooltip("플레이어 깊이에서 화면 위아래 반폭")] public float CamHalfHeight = 5.2f;
     [Tooltip("카메라 높이 / 깊이")] public float CamPitch = 0.16f;
     [Tooltip("화면 중심 (발 위)")] public float CamFrameCenter = 1.5f;
+    [Tooltip("평소 화면 중심의 월드 높이 (고정, 0~4층이 다 보이게). 0이면 플레이어를 따라감")] public float CamFixedCenterY = 4.65f;
     [Tooltip("플레이어 위치 안개 농도")] public float FogAtPlayer = 0.248f;
 
     [Header("점수")]

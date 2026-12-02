@@ -41,9 +41,11 @@ public class CameraFollow : MonoBehaviour
         bool fly = StageController.Instance != null && StageController.Instance.FlyingBossActive;
         flyMix += ((fly ? 1f : 0f) - flyMix) * Mathf.Min(1f, Time.unscaledDeltaTime * 3f);
         float center = Mathf.Lerp(GameTuning.I.CamFrameCenter, GameTuning.I.FlyBossCamCenter, flyMix);
+        // Normal framing is fixed so tiers 0-4 stay in view; the flying-boss framing still follows the player.
+        float feetY = GameTuning.I.CamFixedCenterY > 0f ? Mathf.Lerp(GameTuning.I.CamFixedCenterY - GameTuning.I.CamFrameCenter, camY, flyMix) : camY;
         cam.fieldOfView = 2f * Mathf.Atan(Mathf.Lerp(GameTuning.I.CamHalfHeight, GameTuning.I.FlyBossCamHalfHeight, flyMix) / depth) * Mathf.Rad2Deg;
-        transform.position = CylMath.CylToWorld(camTheta, camY + height, dist);
+        transform.position = CylMath.CylToWorld(camTheta, feetY + height, dist);
         // Aim so the line of sight passes `center` above the feet at the player's depth.
-        transform.LookAt(new Vector3(0f, camY + height - (height - center) * dist / depth, 0f));
+        transform.LookAt(new Vector3(0f, feetY + height - (height - center) * dist / depth, 0f));
     }
 }

@@ -143,8 +143,9 @@ MonoBehaviour:
   ExitEnterArc: 0.22
   ExitEnterY: 1.15
   CamVisibleCells: 16
-  CamHalfHeight: 5
+  CamHalfHeight: 5.2
   CamPitch: 0.16
   CamFrameCenter: 1.5
+  CamFixedCenterY: 4.65
   FogAtPlayer: 0.248
   ScoreStageClear: 300

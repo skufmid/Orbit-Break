@@ -5,14 +5,11 @@ using UnityEngine;
 // shielded side is clear, turns the shield there ShieldTurnDelay later (cancelled if both sides become threatened).
 public partial class StageController
 {
-    void SpawnShieldSoldier(Platform p, bool smart)
+    void SpawnShieldSoldier(Platform p, bool smart, float theta, int dir, int side)
     {
-        float theta = CylMath.CellToTheta(p.startCell + p.lengthCells / 2);
-        const int side = GameConstants.ShieldStartSide;
-        RemoveShieldSideNeighbour(p, side);
         var e = new Enemy
         {
-            shield = true, smart = smart, theta = theta, y = p.y, plat = p, dir = side, shieldSide = side,
+            shield = true, smart = smart, theta = theta, y = p.y, plat = p, dir = dir, shieldSide = side,
             hp = GameConstants.ShieldHp, speed = CylMath.Rad(GameConstants.ShieldSmartSpeed),
         };
         BuildShieldSoldierMesh(e);
@@ -23,7 +20,7 @@ public partial class StageController
     // from the open side. Called after the wave's index-based spawns, which never use a tier-3 platform in 1-1/1-2.
     static void RemoveShieldSideNeighbour(Platform own, int side)
     {
-        var best = NeighbourOnTier(World.Instance, own, side);
+        var best = NeighbourOnTier(World.Instance.Platforms, own, side);
         if (best == null) return;
         World.Instance.Platforms.Remove(best);
         Destroy(best.mesh);

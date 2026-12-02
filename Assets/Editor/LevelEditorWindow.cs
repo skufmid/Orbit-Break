@@ -1,0 +1,481 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+// Orbit Breaker/Level Editor: paints a stage's LevelData (Assets/Resources/Levels/Stage_W-N.asset) on the unrolled cylinder,
+// like the Figma template, and draws it as the real cylinder in the Scene view while the window is open.
+public class LevelEditorWindow : EditorWindow
+{
+    const string Dir = "Assets/Resources/Levels";
+    const float Cell = 24f, Left = 54f, Top = 20f;
+    const int WrapCols = 4, MaxTier = 5, Rows = (MaxTier + 1) * 2; // 12 rows like the Figma template
+    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy }
+    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기" };
+    const int SelPlayer = -2, SelExit = -3, SelNone = -1;
+
+    int stage = 1;
+    LevelData level;
+    Tool tool = Tool.Platform;
+    LevelEnemyType enemyType = LevelEnemyType.Walker;
+    int selected = SelNone;
+    bool paintOn; // platform drag: painting (true) or erasing (false), decided by the first cell
+    Vector2 scroll;
+
+    [MenuItem("Orbit Breaker/Level Editor")]
+    static void Open() => GetWindow<LevelEditorWindow>("Level Editor");
+
+    void OnEnable()
+    {
+        SceneView.duringSceneGui += OnScene;
+        Undo.undoRedoPerformed += OnUndo;
+        Load();
+    }
+
+    void OnDisable()
+    {
+        SceneView.duringSceneGui -= OnScene;
+        Undo.undoRedoPerformed -= OnUndo;
+        SceneView.RepaintAll();
+    }
+
+    void OnUndo() { Repaint(); SceneView.RepaintAll(); }
+
+    static string AssetPath(int stage) => $"{Dir}/Stage_{GameManager.GetStageInfo(stage).label}.asset";
+    static StageInfo Info(int stage) => GameManager.GetStageInfo(stage);
+
+    void Load()
+    {
+        level = AssetDatabase.LoadAssetAtPath<LevelData>(AssetPath(stage));
+        selected = SelNone;
+        Repaint();
+        SceneView.RepaintAll();
+    }
+
+    // ---------- Assets ----------
+
+    public static LevelData Export(int stage, bool ask)
+    {
+        string path = AssetPath(stage);
+        var existing = AssetDatabase.LoadAssetAtPath<LevelData>(path);
+        if (existing != null && ask && !EditorUtility.DisplayDialog("수식에서 내보내기", $"{Info(stage).label} 에셋을 지금 수식 배치로 덮어씁니다. (Ctrl+Z로 되돌릴 수 있음)", "덮어쓰기", "취소"))
+            return existing;
+        var d = LevelData.FromFormula(stage);
+        return Save(path, d, existing);
+    }
+
+    static LevelData Save(string path, LevelData d, LevelData existing)
+    {
+        Directory.CreateDirectory(Dir);
+        d.name = Path.GetFileNameWithoutExtension(path);
+        if (existing != null)
+        {
+            Undo.RecordObject(existing, "Export level");
+            EditorUtility.CopySerialized(d, existing);
+            DestroyImmediate(d);
+            EditorUtility.SetDirty(existing);
+            d = existing;
+        }
+        else AssetDatabase.CreateAsset(d, path);
+        AssetDatabase.SaveAssets();
+        return d;
+    }
+
+    LevelData CreateBlank()
+    {
+        var d = CreateInstance<LevelData>();
+        d.cells = GameConstants.StageCells(stage);
+        if (Info(stage).isBoss) d.enemies.Add(new LevelEnemy { type = LevelEnemyType.Boss, cell = d.cells / 2 });
+        return Save(AssetPath(stage), d, null);
+    }
+
+    // ---------- GUI ----------
+
+    void OnGUI()
+    {
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            GUILayout.Label("스테이지", GUILayout.Width(52));
+            if (GUILayout.Button("−", GUILayout.Width(24)) && stage > 1) { stage--; Load(); }
+            var info = Info(stage);
+            GUILayout.Label(info.label + (info.isBoss ? " BOSS" : ""), EditorStyles.boldLabel, GUILayout.Width(70));
+            if (GUILayout.Button("+", GUILayout.Width(24)) && stage < GameConstants.DebugMaxStage) { stage++; Load(); }
+            GUILayout.Space(8);
+            if (level != null)
+            {
+                if (GUILayout.Button("저장", GUILayout.Width(50))) AssetDatabase.SaveAssets();
+                if (GUILayout.Button("▶ 이 스테이지 플레이", GUILayout.Width(130))) PlayStage();
+                if (GUILayout.Button("Scene 뷰로 보기", GUILayout.Width(110))) FrameScene();
+                if (GUILayout.Button("수식에서 다시 내보내기", GUILayout.Width(140))) { level = Export(stage, true); OnUndo(); }
+                if (GUILayout.Button("에셋 삭제(수식으로)", GUILayout.Width(120))
+                    && EditorUtility.DisplayDialog("에셋 삭제", $"{info.label} 에셋을 휴지통으로 옮깁니다. 이 스테이지는 다시 수식으로 만들어집니다.", "삭제", "취소"))
+                { AssetDatabase.MoveAssetToTrash(AssetPath(stage)); Load(); }
+            }
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("1-1~1-4 수식에서 내보내기", GUILayout.Width(170))
+                && EditorUtility.DisplayDialog("수식에서 내보내기", "1-1, 1-2, 1-3, 1-4 에셋을 지금 수식 배치로 만듭니다(있으면 덮어씀).", "만들기", "취소"))
+            { for (int s = 1; s <= 4; s++) Export(s, false); Load(); }
+        }
+
+        if (level == null)
+        {
+            EditorGUILayout.HelpBox($"{Info(stage).label} 에셋이 없습니다. 지금은 수식으로 만들어집니다.\n{AssetPath(stage)}", MessageType.Info);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("수식에서 내보내기 (현재 배치로 시작)")) { level = Export(stage, false); OnUndo(); }
+                if (GUILayout.Button("빈 스테이지 만들기")) { level = CreateBlank(); OnUndo(); }
+            }
+            return;
+        }
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            tool = (Tool)GUILayout.Toolbar((int)tool, ToolNames);
+            if (tool == Tool.Enemy) enemyType = (LevelEnemyType)EditorGUILayout.EnumPopup(enemyType, GUILayout.Width(100));
+            EditorGUI.BeginChangeCheck();
+            GUILayout.Label("둘레(칸)", GUILayout.Width(52));
+            int cells = EditorGUILayout.IntField(level.cells, GUILayout.Width(40));
+            if (EditorGUI.EndChangeCheck()) { Record("Cells"); level.cells = Mathf.Clamp(cells, 12, 120); }
+        }
+        EditorGUILayout.LabelField("왼쪽 클릭: 도구 사용 · 끌기: 칠하기/이동 · 오른쪽 클릭: 그 칸 지우기 · Ctrl+Z 되돌리기. 오른쪽 흐린 띠 = 0번 칸부터 다시(이음매).", EditorStyles.miniLabel);
+
+        scroll = EditorGUILayout.BeginScrollView(scroll, GUILayout.Height(Top + Rows * Cell + 24));
+        var rect = GUILayoutUtility.GetRect(Left + (level.cells + WrapCols) * Cell + 8, Top + Rows * Cell + 6);
+        DrawGrid(rect);
+        HandleMouse(rect);
+        EditorGUILayout.EndScrollView();
+
+        DrawInspector();
+        DrawValidation();
+    }
+
+    void Record(string what)
+    {
+        Undo.RecordObject(level, "Level " + what);
+        EditorUtility.SetDirty(level);
+        SceneView.RepaintAll();
+    }
+
+    static Color C(int hex, float a = 1f) => GameConstants.Hex(hex, a);
+
+    // Grid geometry: column c spans x [c, c+1) cells (its number = cell centre); height h is a line, tier t sits on h = 2t.
+    float X(Rect r, int col) => r.x + Left + col * Cell;
+    float Y(Rect r, float h) => r.y + Top + (Rows - h) * Cell;
+
+    void DrawGrid(Rect r)
+    {
+        int n = level.cells;
+        EditorGUI.DrawRect(new Rect(r.x + Left, Y(r, Rows), (n + WrapCols) * Cell, Rows * Cell), C(0x0b1220));
+        var small = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = C(0x94a3b8) } };
+        for (int c = 0; c < n + WrapCols; c++)
+        {
+            EditorGUI.DrawRect(new Rect(X(r, c), Y(r, Rows), 1, Rows * Cell), C(0x334155, c % 6 == 0 ? 0.9f : 0.35f));
+            GUI.Label(new Rect(X(r, c), r.y, Cell, Top), (c % n).ToString(), small);
+        }
+        for (int h = 0; h <= Rows; h++)
+        {
+            bool tierLine = h % 2 == 0;
+            EditorGUI.DrawRect(new Rect(X(r, 0), Y(r, h), (n + WrapCols) * Cell, 1), C(tierLine ? 0x64748b : 0x334155, tierLine ? 0.9f : 0.35f));
+            if (tierLine) GUI.Label(new Rect(r.x, Y(r, h) - 9, Left - 4, 18), h == 0 ? "바닥 y0" : $"{h / 2}층 y{h}", small);
+        }
+
+        for (int pass = 0; pass < 2; pass++) // 0: the ring, 1: the faded wrap strip (columns 0..WrapCols-1 again)
+        {
+            float a = pass == 0 ? 1f : 0.35f;
+            int Col(int c) => pass == 0 ? c : c + n;
+            bool Show(int c) => pass == 0 || c < WrapCols;
+
+            EditorGUI.DrawRect(new Rect(X(r, pass == 0 ? 0 : n), Y(r, 0), (pass == 0 ? n : WrapCols) * Cell, 5), C(0x0ea5e9, a)); // ground ring
+            foreach (var p in level.platforms)
+                for (int k = 0; k < p.length; k++)
+                {
+                    int c = level.Wrap(p.start + k);
+                    if (!Show(c)) continue;
+                    var pr = new Rect(X(r, Col(c)), Y(r, p.tier * 2), Cell, Cell * 0.4f);
+                    EditorGUI.DrawRect(pr, C(0x1e293b, a));
+                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(0x38bdf8, a));
+                }
+            if (level.exitCell >= 0 && Show(level.exitCell))
+                Piece(r, Col(level.exitCell), level.exitTier, 1, 2, C(0x10b981, a), "EX", selected == SelExit);
+            if (Show(level.playerCell))
+                Piece(r, Col(level.playerCell), level.playerTier, 1, 1, C(0x38bdf8, a), "P", selected == SelPlayer);
+            for (int i = 0; i < level.enemies.Count; i++)
+            {
+                var e = level.enemies[i];
+                if (!Show(e.cell)) continue;
+                bool boss = e.type == LevelEnemyType.Boss;
+                string arrow = boss ? "" : e.dir > 0 ? "›" : "‹";
+                var pr = Piece(r, Col(e.cell) - (boss ? 1 : 0), e.tier, boss ? 3 : 1, boss ? 5 : 1, EnemyColor(e.type, a), Short(e.type) + arrow, selected == i);
+                if (e.type == LevelEnemyType.ShieldIdle || e.type == LevelEnemyType.ShieldSmart) // shield slab on its side
+                    EditorGUI.DrawRect(new Rect(e.shieldSide < 0 ? pr.x : pr.xMax - 4, pr.y, 4, pr.height), C(0x3b82f6, a));
+            }
+        }
+    }
+
+    Rect Piece(Rect r, int col, int tier, int w, int h, Color color, string text, bool sel)
+    {
+        var pr = new Rect(X(r, col) + 2, Y(r, tier * 2 + h) + 2, w * Cell - 4, h * Cell - 4);
+        if (sel) EditorGUI.DrawRect(new Rect(pr.x - 2, pr.y - 2, pr.width + 4, pr.height + 4), Color.white);
+        EditorGUI.DrawRect(pr, color);
+        var st = new GUIStyle(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white }, fontSize = 9 };
+        GUI.Label(pr, text, st);
+        return pr;
+    }
+
+    static Color EnemyColor(LevelEnemyType t, float a = 1f) => C(t switch
+    {
+        LevelEnemyType.Walker => 0xf43f5e,
+        LevelEnemyType.Shooter => 0xc026d3,
+        LevelEnemyType.LaserDrone => 0xea580c,
+        LevelEnemyType.ShieldIdle => 0x64748b,
+        LevelEnemyType.ShieldSmart => 0x0f766e,
+        LevelEnemyType.Breaker => 0xb45309,
+        _ => 0x9f1239,
+    }, a);
+
+    static string Short(LevelEnemyType t) => t switch
+    {
+        LevelEnemyType.Walker => "W", LevelEnemyType.Shooter => "S", LevelEnemyType.LaserDrone => "D",
+        LevelEnemyType.ShieldIdle => "Si", LevelEnemyType.ShieldSmart => "Ss", LevelEnemyType.Breaker => "Br", _ => "BOSS",
+    };
+
+    // ---------- Mouse ----------
+
+    bool CellAt(Rect r, Vector2 m, out int col, out int tier)
+    {
+        float fx = (m.x - r.x - Left) / Cell, fh = Rows - (m.y - r.y - Top) / Cell;
+        col = Mathf.FloorToInt(fx); tier = Mathf.FloorToInt(fh / 2f);
+        if (fx < 0 || col >= level.cells + WrapCols || fh < 0 || fh > Rows) return false;
+        col = level.Wrap(col); tier = Mathf.Clamp(tier, 0, MaxTier);
+        return true;
+    }
+
+    int EnemyAt(int col, int tier) => level.enemies.FindIndex(e => e.tier == tier && (e.type == LevelEnemyType.Boss ? Mathf.Abs(Delta(col, e.cell)) <= 1 : e.cell == col));
+    int Delta(int a, int b) { int d = level.Wrap(a - b); return d > level.cells / 2 ? d - level.cells : d; }
+
+    int ItemAt(int col, int tier)
+    {
+        int i = EnemyAt(col, tier);
+        if (i >= 0) return i;
+        if (level.exitCell == col && level.exitTier == tier) return SelExit;
+        if (level.playerCell == col && level.playerTier == tier) return SelPlayer;
+        return SelNone;
+    }
+
+    void HandleMouse(Rect r) => HandleMouseAt(r, Event.current);
+
+    void HandleMouseAt(Rect r, Event ev)
+    {
+        if (ev.type != EventType.MouseDown && ev.type != EventType.MouseDrag) return;
+        if (!CellAt(r, ev.mousePosition, out int col, out int tier)) return;
+        bool down = ev.type == EventType.MouseDown;
+        if (down) Undo.IncrementCurrentGroup();
+
+        if (ev.button == 1) { if (down) EraseAt(col, tier); }
+        else if (ev.button == 0)
+            switch (tool)
+            {
+                case Tool.Select:
+                    if (down) selected = ItemAt(col, tier);
+                    else MoveSelected(col, tier);
+                    break;
+                case Tool.Platform:
+                    if (tier == 0) break;
+                    if (down) paintOn = !level.HasPlatformCell(tier, col);
+                    if (level.HasPlatformCell(tier, col) != paintOn) { Record("Paint"); SetPlatformCell(tier, col, paintOn); }
+                    break;
+                case Tool.Erase:
+                    if (down) EraseAt(col, tier);
+                    else if (tier > 0 && level.HasPlatformCell(tier, col)) { Record("Erase"); SetPlatformCell(tier, col, false); }
+                    break;
+                case Tool.PlayerStart: Record("Player start"); level.playerCell = col; level.playerTier = tier; selected = SelPlayer; break;
+                case Tool.Exit: Record("Exit"); level.exitCell = col; level.exitTier = tier; selected = SelExit; break;
+                case Tool.Enemy:
+                    if (!down) break;
+                    selected = EnemyAt(col, tier);
+                    if (selected < 0)
+                    {
+                        Record("Add enemy");
+                        level.enemies.Add(new LevelEnemy { type = enemyType, cell = col, tier = tier, dir = 1, shieldSide = -1 });
+                        selected = level.enemies.Count - 1;
+                    }
+                    break;
+            }
+        ev.Use();
+        Repaint();
+    }
+
+    void MoveSelected(int col, int tier)
+    {
+        if (selected == SelNone) return;
+        Record("Move");
+        if (selected == SelPlayer) { level.playerCell = col; level.playerTier = tier; }
+        else if (selected == SelExit) { level.exitCell = col; level.exitTier = tier; }
+        else { level.enemies[selected].cell = col; level.enemies[selected].tier = tier; }
+    }
+
+    void EraseAt(int col, int tier)
+    {
+        int i = EnemyAt(col, tier);
+        Record("Erase");
+        if (i >= 0) { level.enemies.RemoveAt(i); selected = SelNone; }
+        else if (level.exitCell == col && level.exitTier == tier) level.exitCell = -1;
+        else if (tier > 0) SetPlatformCell(tier, col, false);
+    }
+
+    // Rebuilds the tier's platforms from its cell set: consecutive cells = one platform, runs may cross the seam.
+    void SetPlatformCell(int tier, int col, bool on)
+    {
+        int n = level.cells;
+        var set = new bool[n];
+        foreach (var p in level.platforms)
+            if (p.tier == tier) for (int k = 0; k < p.length; k++) set[level.Wrap(p.start + k)] = true;
+        set[col] = on;
+        level.platforms.RemoveAll(p => p.tier == tier);
+        if (System.Array.TrueForAll(set, b => b)) { level.platforms.Add(new LevelPlatform { tier = tier, start = 0, length = n }); return; }
+        for (int c = 0; c < n; c++)
+        {
+            if (!set[c] || set[level.Wrap(c - 1)]) continue;
+            int len = 0;
+            while (set[level.Wrap(c + len)]) len++;
+            level.platforms.Add(new LevelPlatform { tier = tier, start = c, length = len });
+        }
+        level.platforms.Sort((a, b) => a.tier != b.tier ? a.tier.CompareTo(b.tier) : a.start.CompareTo(b.start));
+    }
+
+    // ---------- Inspector & validation ----------
+
+    void DrawInspector()
+    {
+        EditorGUILayout.Space(4);
+        if (selected == SelNone || selected >= level.enemies.Count) { EditorGUILayout.LabelField("선택 없음 (선택·이동 도구로 조각을 클릭)", EditorStyles.miniLabel); return; }
+        using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+        {
+            EditorGUI.BeginChangeCheck();
+            if (selected == SelPlayer || selected == SelExit)
+            {
+                bool p = selected == SelPlayer;
+                EditorGUILayout.LabelField(p ? "플레이어 시작" : "출구 (적을 모두 처치하면 나타남)", EditorStyles.boldLabel);
+                int c = EditorGUILayout.IntField("칸", p ? level.playerCell : level.exitCell);
+                int t = EditorGUILayout.IntSlider("층", p ? level.playerTier : level.exitTier, 0, MaxTier);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    Record("Edit");
+                    if (p) { level.playerCell = level.Wrap(c); level.playerTier = t; }
+                    else { level.exitCell = level.Wrap(c); level.exitTier = t; }
+                }
+                return;
+            }
+            var e = level.enemies[selected];
+            var type = (LevelEnemyType)EditorGUILayout.EnumPopup("적 종류", e.type);
+            int cell = EditorGUILayout.IntField("칸", e.cell);
+            int tier = EditorGUILayout.IntSlider("층", e.tier, 0, MaxTier);
+            int dir = EditorGUILayout.Popup("처음 방향", e.dir > 0 ? 1 : 0, new[] { "‹ 왼쪽 (-1)", "오른쪽 › (+1)" }) == 1 ? 1 : -1;
+            int side = e.shieldSide;
+            if (type == LevelEnemyType.ShieldIdle || type == LevelEnemyType.ShieldSmart)
+                side = EditorGUILayout.Popup("방패 쪽", e.shieldSide > 0 ? 1 : 0, new[] { "왼쪽 (-1)", "오른쪽 (+1)" }) == 1 ? 1 : -1;
+            if (EditorGUI.EndChangeCheck())
+            {
+                Record("Edit enemy");
+                e.type = type; e.cell = level.Wrap(cell); e.tier = tier; e.dir = dir; e.shieldSide = side;
+            }
+            if (GUILayout.Button("이 적 삭제", GUILayout.Width(90))) { Record("Delete enemy"); level.enemies.RemoveAt(selected); selected = SelNone; }
+        }
+    }
+
+    void DrawValidation()
+    {
+        var msgs = Validate(level, Info(stage));
+        if (msgs.Count == 0) EditorGUILayout.HelpBox("문제 없음", MessageType.None);
+        else EditorGUILayout.HelpBox(string.Join("\n", msgs), MessageType.Warning);
+    }
+
+    public static List<string> Validate(LevelData d, StageInfo info)
+    {
+        var m = new List<string>();
+        if (!info.isBoss && d.exitCell < 0) m.Add("출구가 없습니다.");
+        if (d.exitCell >= 0 && !d.HasPlatformCell(d.exitTier, d.exitCell)) m.Add($"출구({d.exitCell}칸 {d.exitTier}층) 밑에 플랫폼이 없습니다.");
+        if (info.isBoss && d.exitCell >= 0) m.Add("보스 스테이지에는 출구가 쓰이지 않습니다.");
+        if (!d.HasPlatformCell(d.playerTier, d.playerCell)) m.Add($"플레이어 시작({d.playerCell}칸 {d.playerTier}층) 밑에 플랫폼이 없습니다.");
+        bool hasBoss = d.enemies.Exists(e => e.type == LevelEnemyType.Boss);
+        if (info.isBoss && !hasBoss) m.Add("보스가 없습니다.");
+        if (!info.isBoss && hasBoss) m.Add("보스는 보스 스테이지(W-4)에서만 처치 후 다음 스테이지로 넘어갑니다.");
+        if (!info.isBoss && d.enemies.Count == 0) m.Add("적이 없어 시작하자마자 출구가 열립니다.");
+        foreach (var e in d.enemies)
+            if (e.type != LevelEnemyType.LaserDrone && !d.HasPlatformCell(e.tier, e.cell)) m.Add($"{e.type} {e.cell}칸 {e.tier}층: 밑에 플랫폼이 없어 떨어집니다.");
+        for (int i = 0; i < d.enemies.Count; i++)
+            for (int j = i + 1; j < d.enemies.Count; j++)
+                if (d.enemies[i].cell == d.enemies[j].cell && d.enemies[i].tier == d.enemies[j].tier)
+                    m.Add($"{d.enemies[i].cell}칸 {d.enemies[i].tier}층에 적이 겹쳐 있습니다 ({d.enemies[i].type}, {d.enemies[j].type}) — 격자에는 하나만 보입니다.");
+        int top = 0;
+        foreach (var p in d.platforms) top = Mathf.Max(top, p.tier);
+        for (int t = 1; t < top; t++)
+            if (!d.platforms.Exists(p => p.tier == t)) m.Add($"{t}층에 플랫폼이 없어 그 위층으로 올라갈 수 없습니다 (점프는 한 층만).");
+        return m;
+    }
+
+    // ---------- Play / Scene preview ----------
+
+    void PlayStage()
+    {
+        AssetDatabase.SaveAssets();
+        SessionState.SetInt("OrbitBreaker.PlayStage", stage); // GameUI presets the test stage picker; press 게임 시작
+        EditorApplication.isPlaying = true;
+    }
+
+    void FrameScene()
+    {
+        var sv = SceneView.lastActiveSceneView;
+        if (sv == null) return;
+        float R = level.cells / (Mathf.PI * 2f);
+        sv.LookAt(new Vector3(0, 5f, 0), Quaternion.Euler(25f, 0f, 0f), R + 7f);
+        sv.Repaint();
+    }
+
+    static Vector3 Cyl(float theta, float y, float r) => new Vector3(Mathf.Sin(theta) * r, y, -Mathf.Cos(theta) * r);
+
+    void OnScene(SceneView sv)
+    {
+        if (level == null || EditorApplication.isPlayingOrWillChangePlaymode || Event.current.type != EventType.Repaint) return;
+        int n = level.cells;
+        float R = n / (Mathf.PI * 2f), cylR = R - GameConstants.WalkOffset, outR = cylR + 1.35f;
+        float Th(float cell) => cell * Mathf.PI * 2f / n;
+        Handles.zTest = UnityEngine.Rendering.CompareFunction.LessEqual;
+
+        Handles.color = C(0x334155, 0.6f);
+        for (int t = 0; t <= MaxTier; t++) Handles.DrawWireDisc(Vector3.up * t * 2f, Vector3.up, cylR);
+        for (int c = 0; c < n; c += 6) Handles.DrawLine(Cyl(Th(c - 0.5f), 0, cylR), Cyl(Th(c - 0.5f), MaxTier * 2f, cylR));
+        Handles.color = C(0x0ea5e9);
+        Handles.DrawWireDisc(Vector3.zero, Vector3.up, outR);
+        var lbl = new GUIStyle(EditorStyles.miniBoldLabel) { normal = { textColor = Color.white } };
+        for (int c = 0; c < n; c += 6) Handles.Label(Cyl(Th(c), 0f, outR + 0.3f), c.ToString(), lbl);
+
+        foreach (var p in level.platforms)
+        {
+            float y = p.tier * GameConstants.TierSpacing;
+            int seg = Mathf.Max(2, p.length * 2);
+            var rim = new Vector3[seg + 1];
+            for (int i = 0; i < seg; i++)
+            {
+                float a0 = Th(p.start - 0.5f + p.length * (float)i / seg), a1 = Th(p.start - 0.5f + p.length * (float)(i + 1) / seg);
+                Handles.color = C(0x1e293b, 0.95f);
+                Handles.DrawAAConvexPolygon(Cyl(a0, y, cylR), Cyl(a0, y, outR), Cyl(a1, y, outR), Cyl(a1, y, cylR));
+                rim[i] = Cyl(a0, y + 0.02f, outR); rim[i + 1] = Cyl(a1, y + 0.02f, outR);
+            }
+            Handles.color = C(0x38bdf8);
+            Handles.DrawAAPolyLine(4f, rim);
+        }
+
+        void Mark(int cell, int tier, Color col, float size, float lift, string text)
+        {
+            var pos = Cyl(Th(cell), tier * GameConstants.TierSpacing + lift, R);
+            Handles.color = col;
+            Handles.CubeHandleCap(0, pos, Quaternion.LookRotation(Cyl(Th(cell), 0, 1)), size, EventType.Repaint);
+            Handles.Label(pos + Vector3.up * (size * 0.5f + 0.4f), text, lbl);
+        }
+        if (level.exitCell >= 0) Mark(level.exitCell, level.exitTier, C(0x10b981), 1.0f, 1f, "EXIT");
+        Mark(level.playerCell, level.playerTier, C(0x38bdf8), 0.7f, 0.5f, "START");
+        foreach (var e in level.enemies)
+            Mark(e.cell, e.tier, EnemyColor(e.type), e.type == LevelEnemyType.Boss ? 2.2f : 0.7f, e.type == LevelEnemyType.Boss ? 1.6f : 0.5f, Short(e.type));
+    }
+}

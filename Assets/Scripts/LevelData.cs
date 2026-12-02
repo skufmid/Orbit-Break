@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss }
+
+[Serializable] public class LevelPlatform { public int tier = 1, start, length = 5; }      // covers cells start..start+length-1 (may wrap)
+[Serializable] public class LevelEnemy
+{
+    public LevelEnemyType type;
+    public int cell, tier;
+    public int dir = 1;        // walk/facing direction: +1 right (+theta), -1 left
+    public int shieldSide = -1; // shield soldiers: side the shield covers at start
+}
+
+// One stage's layout in whole cells (column = cell centre, tier = height / TierSpacing; the ground ring is implicit).
+// Lives at Assets/Resources/Levels/Stage_W-N.asset; a stage without an asset uses the formula (World / StageController).
+// Edited with Orbit Breaker/Level Editor.
+[CreateAssetMenu(menuName = "Orbit Breaker/Level")]
+public class LevelData : ScriptableObject
+{
+    public int cells = GameConstants.DefaultCells;
+    public int playerCell, playerTier;
+    public int exitCell = -1, exitTier; // exitCell < 0: no exit (boss stages never have one)
+    public List<LevelPlatform> platforms = new List<LevelPlatform>();
+    public List<LevelEnemy> enemies = new List<LevelEnemy>();
+
+    public static string ResourcePath(int stage) => "Levels/Stage_" + GameManager.GetStageInfo(stage).label;
+    public static LevelData Load(int stage) => Resources.Load<LevelData>(ResourcePath(stage));
+
+    public int Wrap(int c) => (c % cells + cells) % cells;
+    public bool HasPlatformCell(int tier, int cell)
+    {
+        if (tier == 0) return true;
+        foreach (var p in platforms)
+            if (p.tier == tier && Wrap(cell - p.start) < p.length) return true;
+        return false;
+    }
+
+    // Today's formula layout as whole cells (enemy positions rounded to the nearest cell). Used by the editor's export.
+    public static LevelData FromFormula(int stage)
+    {
+        var d = CreateInstance<LevelData>();
+        d.cells = GameConstants.StageCells(stage);
+        CylMath.SetCells(d.cells);
+        var plats = new List<Platform> { World.MakePlatform(0, 0, d.cells) };
+        foreach (var (tier, start, len) in World.FormulaPlatforms(stage, d.cells)) plats.Add(World.MakePlatform(tier, start, len));
+        int Tier(Platform p) => Mathf.RoundToInt(p.y / GameConstants.TierSpacing);
+        int Mid(Platform p) => d.Wrap(p.startCell + p.lengthCells / 2);
+
+        var info = GameManager.GetStageInfo(stage);
+        if (info.isBoss)
+            d.enemies.Add(new LevelEnemy { type = LevelEnemyType.Boss, cell = d.cells / 2 }); // theta = PI
+        else
+        {
+            foreach (var (pi, theta, kind, dir) in StageController.FormulaEnemies(stage, plats, 0f, 0.5f))
+                d.enemies.Add(new LevelEnemy
+                {
+                    type = kind == 1 ? LevelEnemyType.Shooter : kind == 2 ? LevelEnemyType.LaserDrone : LevelEnemyType.Walker,
+                    cell = d.Wrap(Mathf.RoundToInt(theta / (Mathf.PI * 2f) * d.cells)), tier = Tier(plats[pi]), dir = dir,
+                });
+            if (StageController.FormulaHasShield(info))
+            {
+                var own = plats[9];
+                plats.Remove(StageController.NeighbourOnTier(plats, own, GameConstants.ShieldStartSide));
+                d.enemies.Add(new LevelEnemy { type = info.sub == 2 ? LevelEnemyType.ShieldSmart : LevelEnemyType.ShieldIdle, cell = Mid(own), tier = Tier(own), dir = GameConstants.ShieldStartSide, shieldSide = GameConstants.ShieldStartSide });
+            }
+            if (stage >= GameConstants.BreakerFirstStage)
+                d.enemies.Add(new LevelEnemy { type = LevelEnemyType.Breaker, cell = Mid(plats[2]), tier = Tier(plats[2]), dir = 1 });
+            // Exit: first platform of the top tier (formula order), middle cell.
+            Platform top = null;
+            foreach (var p in plats) if (top == null || p.y > top.y + 0.01f) top = p;
+            d.exitCell = Mid(top); d.exitTier = Tier(top);
+        }
+        for (int i = 1; i < plats.Count; i++) d.platforms.Add(new LevelPlatform { tier = Tier(plats[i]), start = plats[i].startCell, length = plats[i].lengthCells });
+        return d;
+    }
+}

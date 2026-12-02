@@ -46,6 +46,7 @@ public partial class StageController : MonoBehaviour
     void Start()
     {
         if (World.Instance.Platforms.Count == 0) World.Instance.BuildPlatforms(CurrentStage);
+        if (LevelData.Load(CurrentStage) != null) PlacePlayerAtStart();
         BuildExit();
         SpawnWave(CurrentStage);
         ResetPowerItem();
@@ -62,9 +63,19 @@ public partial class StageController : MonoBehaviour
         ExitOpen = false;
         if (IsBossStage) return;
 
-        var plat = World.Instance.TopTierPlatforms[0];
-        exitTheta = CylMath.CellToTheta(plat.startCell + plat.lengthCells / 2);
-        exitY = plat.y;
+        var level = LevelData.Load(CurrentStage);
+        if (level != null)
+        {
+            if (level.exitCell < 0) return;
+            exitTheta = CylMath.CellToTheta(level.exitCell);
+            exitY = level.exitTier * GameConstants.TierSpacing;
+        }
+        else
+        {
+            var plat = World.Instance.TopTierPlatforms[0];
+            exitTheta = CylMath.CellToTheta(plat.startCell + plat.lengthCells / 2);
+            exitY = plat.y;
+        }
         exitDoor = new GameObject("ExitDoor").transform;
         exitDoor.SetParent(stageRoot, false);
         exitDoor.SetPositionAndRotation(CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(exitTheta)));
@@ -86,44 +97,98 @@ public partial class StageController : MonoBehaviour
         bossClearTimer = 0f;
 
         var info = GameManager.GetStageInfo(wave);
+        var level = LevelData.Load(wave);
+        if (level != null) { SpawnFromLevel(level, info); return; }
         if (info.isBoss)
         {
-            int bossHp = GameConstants.BossBaseHp + GameConstants.BossHpPerWorld * (info.world - 1);
-            boss = new Boss { theta = Mathf.PI, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
-            BuildBossMesh(boss);
+            SpawnBoss(Mathf.PI, 0f, info);
             return;
         }
 
         var plats = World.Instance.Platforms;
         var player = PlayerController.Instance;
-        bool w2 = info.world >= 2;
+        foreach (var (pi, theta, kind, dir) in FormulaEnemies(wave, plats, player.Theta, player.Y))
+            SpawnBasic(kind, theta, plats[pi], dir, info.world >= 2);
+        // Extra shield soldier on the first tier-3 platform (index 1 + 4 + 4; unused by the loop above in 1-1/1-2).
+        if (FormulaHasShield(info))
+        {
+            var sp = plats[9];
+            RemoveShieldSideNeighbour(sp, GameConstants.ShieldStartSide);
+            SpawnShieldSoldier(sp, info.sub == 2, CylMath.CellToTheta(sp.startCell + sp.lengthCells / 2), GameConstants.ShieldStartSide, GameConstants.ShieldStartSide);
+        }
+        // Extra platform breaker on the second tier-1 platform, every normal stage from 1-3.
+        if (wave >= GameConstants.BreakerFirstStage) SpawnBreaker(plats[2], CylMath.CellToTheta(plats[2].startCell + plats[2].lengthCells / 2), 1);
+    }
+
+    public static bool FormulaHasShield(StageInfo info) => info.world == 1 && info.sub <= 2;
+
+    // Formula wave of a normal stage: (platform index, theta, kind 0 walker / 1 shooter / 2 laser drone, dir).
+    public static List<(int plat, float theta, int kind, int dir)> FormulaEnemies(int wave, List<Platform> plats, float playerTheta, float playerY)
+    {
+        var list = new List<(int, float, int, int)>();
         int count = GameConstants.EnemyBaseCount + wave * GameConstants.EnemiesPerStage;
         int shooterTarget = Mathf.Max(1, Mathf.FloorToInt(count * GameConstants.ShooterRatio + 0.5f)); // Math.round
         for (int i = 0; i < count; i++)
         {
-            var p = plats[1 + (i % (plats.Count - 1))]; // index 0 is the ground ring
+            int pi = 1 + (i % (plats.Count - 1)); // index 0 is the ground ring
+            var p = plats[pi];
             float arcLen = p.isFullRing ? Mathf.PI * 2f : CylMath.WrapAngle(p.thetaEnd - p.thetaStart);
             float theta = CylMath.WrapAngle(p.thetaStart + arcLen * (0.25f + 0.5f * ((i * 0.618f) % 1f)));
-            if (Mathf.Abs(CylMath.AngleDiff(theta, player.Theta)) < CylMath.Arc(GameConstants.SpawnSafeArc) && Mathf.Abs(p.y - player.Y) < GameConstants.SpawnSafeY)
+            if (Mathf.Abs(CylMath.AngleDiff(theta, playerTheta)) < CylMath.Arc(GameConstants.SpawnSafeArc) && Mathf.Abs(p.y - playerY) < GameConstants.SpawnSafeY)
                 theta = CylMath.WrapAngle(theta + Mathf.PI);
-
             bool shooter = i < shooterTarget;
             bool drone = i == count - 1 && !shooter; // one laser drone per normal stage, replacing the last walker; hovers at its spawn tier
-            var e = new Enemy
-            {
-                shooter = shooter, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = i % 2 == 0 ? 1 : -1,
-                speed = CylMath.Rad(shooter ? (w2 ? GameConstants.Shooter2Speed : GameConstants.Shooter1Speed) : (w2 ? GameConstants.Walker2Speed : GameConstants.Walker1Speed)),
-                hp = drone ? GameConstants.LaserDroneHp : shooter ? (w2 ? GameConstants.Shooter2Hp : GameConstants.Shooter1Hp) : (w2 ? GameConstants.Walker2Hp : GameConstants.Walker1Hp), plat = p,
-                shootTimer = GameConstants.ShooterFirstShotMin + Random.value * GameConstants.ShooterFirstShotRand, walkPhase = Random.value * 6f,
-            };
-            if (drone) { e.speed = CylMath.Rad(GameConstants.LaserDroneSpeed); BuildLaserDroneMesh(e); }
-            else BuildEnemyMesh(e);
-            enemies.Add(e);
+            list.Add((pi, theta, shooter ? 1 : drone ? 2 : 0, i % 2 == 0 ? 1 : -1));
         }
-        // Extra shield soldier on the first tier-3 platform (index 1 + 4 + 4; unused by the loop above in 1-1/1-2).
-        if (info.world == 1 && info.sub <= 2) SpawnShieldSoldier(plats[9], info.sub == 2);
-        // Extra platform breaker on the second tier-1 platform, every normal stage from 1-3.
-        if (wave >= GameConstants.BreakerFirstStage) SpawnBreaker(plats[2]);
+        return list;
+    }
+
+    // Walker (0), shooter (1) or laser drone (2) standing/hovering on p.
+    void SpawnBasic(int kind, float theta, Platform p, int dir, bool w2)
+    {
+        bool shooter = kind == 1, drone = kind == 2;
+        var e = new Enemy
+        {
+            shooter = shooter, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = dir,
+            speed = CylMath.Rad(shooter ? (w2 ? GameConstants.Shooter2Speed : GameConstants.Shooter1Speed) : (w2 ? GameConstants.Walker2Speed : GameConstants.Walker1Speed)),
+            hp = drone ? GameConstants.LaserDroneHp : shooter ? (w2 ? GameConstants.Shooter2Hp : GameConstants.Shooter1Hp) : (w2 ? GameConstants.Walker2Hp : GameConstants.Walker1Hp), plat = p,
+            shootTimer = GameConstants.ShooterFirstShotMin + Random.value * GameConstants.ShooterFirstShotRand, walkPhase = Random.value * 6f,
+        };
+        if (drone) { e.speed = CylMath.Rad(GameConstants.LaserDroneSpeed); BuildLaserDroneMesh(e); }
+        else BuildEnemyMesh(e);
+        enemies.Add(e);
+    }
+
+    void SpawnBoss(float theta, float y, StageInfo info)
+    {
+        int bossHp = GameConstants.BossBaseHp + GameConstants.BossHpPerWorld * (info.world - 1);
+        boss = new Boss { theta = theta, y = y, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
+        BuildBossMesh(boss);
+    }
+
+    // LevelData asset: every enemy as placed. No platform is removed for shields (the asset already leaves it out).
+    void SpawnFromLevel(LevelData level, StageInfo info)
+    {
+        var world = World.Instance;
+        foreach (var le in level.enemies)
+        {
+            float theta = CylMath.CellToTheta(le.cell), y = le.tier * GameConstants.TierSpacing;
+            var p = PlatformAt(world, theta, y);
+            if (p == null) // a drone may hover over a gap; anything else falls to the ground
+            {
+                p = world.Platforms[0];
+                if (le.type != LevelEnemyType.LaserDrone) y = 0f;
+            }
+            int dir = le.dir >= 0 ? 1 : -1;
+            switch (le.type)
+            {
+                case LevelEnemyType.Boss: if (boss == null) SpawnBoss(theta, y, info); break;
+                case LevelEnemyType.ShieldIdle:
+                case LevelEnemyType.ShieldSmart: SpawnShieldSoldier(p, le.type == LevelEnemyType.ShieldSmart, theta, dir, le.shieldSide >= 0 ? 1 : -1); break;
+                case LevelEnemyType.Breaker: SpawnBreaker(p, theta, dir); break;
+                default: SpawnBasic((int)le.type, theta, p, dir, info.world >= 2); enemies[enemies.Count - 1].y = y; break; // Walker 0, Shooter 1, LaserDrone 2
+            }
+        }
     }
 
     // ---------- Player shot hits (piercing; each shot hits each enemy/boss once) ----------
@@ -261,12 +326,20 @@ public partial class StageController : MonoBehaviour
         RebuildStage();
     }
 
+    // Formula stages: theta 0, y 0.5 (as advanceToNextStage); LevelData: its player cell and tier. Needs the stage's CylMath.Cells.
+    void PlacePlayerAtStart()
+    {
+        var level = LevelData.Load(CurrentStage);
+        if (level == null) PlayerController.Instance.ResetPosition(0.5f);
+        else PlayerController.Instance.ResetPosition(level.playerTier * GameConstants.TierSpacing + 0.5f, CylMath.CellToTheta(level.playerCell));
+    }
+
     void RebuildStage()
     {
         int stage = GameManager.Instance.Stage;
-        PlayerController.Instance.ResetPosition(0.5f);
         smashed.Clear(); // new Platform objects; old ones die with the rebuild
         World.Instance.BuildPlatforms(stage);
+        PlacePlayerAtStart();
         BuildExit();
         SpawnWave(stage);
         ResetPowerItem();

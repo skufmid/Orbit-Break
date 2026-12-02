@@ -10,11 +10,11 @@ public partial class StageController
 {
     readonly List<(Platform p, float t)> smashed = new List<(Platform, float)>();
 
-    void SpawnBreaker(Platform p)
+    void SpawnBreaker(Platform p, float theta, int dir)
     {
         var e = new Enemy
         {
-            breaker = true, theta = CylMath.CellToTheta(p.startCell + p.lengthCells / 2), y = p.y, plat = p, dir = 1,
+            breaker = true, theta = theta, y = p.y, plat = p, dir = dir,
             hp = GameConstants.BreakerHp, speed = CylMath.Rad(GameConstants.BreakerSpeed),
         };
         BuildBreakerMesh(e);
@@ -51,15 +51,15 @@ public partial class StageController
         var standing = PlatformAt(world, player.Theta, player.Y);
         if (standing == null || standing == e.plat || standing.isFullRing) return null;
         foreach (int d in new[] { 1, -1 })
-            if (NeighbourOnTier(world, e.plat, d) == standing) { side = d; return standing; }
+            if (NeighbourOnTier(world.Platforms, e.plat, d) == standing) { side = d; return standing; }
         return null;
     }
 
     // Next platform of the same tier beyond `own` in direction `side` (+1/-1); smashed ones still count.
-    static Platform NeighbourOnTier(World world, Platform own, int side)
+    public static Platform NeighbourOnTier(List<Platform> plats, Platform own, int side)
     {
         Platform best = null; float bestAhead = float.MaxValue;
-        foreach (var p in world.Platforms)
+        foreach (var p in plats)
         {
             if (p == own || p.isFullRing || Mathf.Abs(p.y - own.y) > 0.1f) continue;
             float ahead = CylMath.WrapAngle(side * ((side > 0 ? p.thetaStart : p.thetaEnd) - (side > 0 ? own.thetaEnd : own.thetaStart)));

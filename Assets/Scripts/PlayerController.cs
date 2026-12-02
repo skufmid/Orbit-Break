@@ -155,9 +155,9 @@ public class PlayerController : MonoBehaviour
     }
 
     // For stage transitions: advanceToNextStage puts the player at theta 0, y 0.5.
-    public void ResetPosition(float y)
+    public void ResetPosition(float y, float theta = 0f)
     {
-        Theta = 0f; Y = y; Vy = 0f;
+        Theta = theta; Y = y; Vy = 0f;
         CameraFollow.Snap();
         SyncTransform();
     }

@@ -402,6 +402,11 @@ public class GameUI : MonoBehaviour
             Size(debugStageT.gameObject, 200, 40);
             var plus = MakeButton(row, "StagePlus", "+", C(0x0f172a, 0.85f), C(0xe2e8f0), 18, () => ShiftDebugStage(1));
             Size(plus.gameObject, 48, 40);
+#if UNITY_EDITOR
+            // Level Editor's "Play this stage" presets the picker for the next Play.
+            int pick = UnityEditor.SessionState.GetInt("OrbitBreaker.PlayStage", 0);
+            if (pick > 0) { debugStage = pick; UnityEditor.SessionState.EraseInt("OrbitBreaker.PlayStage"); }
+#endif
             ShiftDebugStage(0);
             Pad(card, 10);
         }

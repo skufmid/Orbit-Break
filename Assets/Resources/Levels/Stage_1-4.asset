@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fc7783137a036047ac5e2100e3775a9, type: 3}
+  m_Name: Stage_1-4
+  m_EditorClassIdentifier: Assembly-CSharp::LevelData
+  cells: 36
+  playerCell: 0
+  playerTier: 0
+  exitCell: -1
+  exitTier: 0
+  platforms:
+  - tier: 1
+    start: 2
+    length: 6
+  - tier: 1
+    start: 11
+    length: 6
+  - tier: 1
+    start: 20
+    length: 6
+  - tier: 1
+    start: 29
+    length: 6
+  - tier: 2
+    start: 6
+    length: 5
+  - tier: 2
+    start: 18
+    length: 5
+  - tier: 2
+    start: 30
+    length: 5
+  enemies:
+  - type: 6
+    cell: 18
+    tier: 0
+    dir: 1
+    shieldSide: -1

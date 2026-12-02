@@ -52,7 +52,8 @@ public class World : MonoBehaviour
         TopTierPlatforms.Clear();
 
         // Circumference (cells) is per stage; cylinder and ring are rebuilt to match.
-        int cells = GameConstants.StageCells(stage);
+        var level = LevelData.Load(stage);
+        int cells = level != null ? level.cells : GameConstants.StageCells(stage);
         CylMath.SetCells(cells);
         RenderSettings.fogDensity = GameConstants.FogAtPlayer / CylMath.CamDepth; // same fog at the player as the HTML
         var cyl = Build.MeshObject("Cylinder", platformRoot, Build.CylinderSide(CylMath.CylRadius, GameConstants.CylHeight, 64), cylMat);
@@ -63,35 +64,52 @@ public class World : MonoBehaviour
         var ring = Build.MeshObject("TopRing", platformRoot, Build.Torus(CylMath.CylRadius + 0.05f, 0.08f, 8, 64), ringMat);
         ring.transform.localPosition = Vector3.up * (GameConstants.CylHeight - 2.2f);
 
-        var ground = new Platform { thetaStart = 0, thetaEnd = Mathf.PI * 2f, y = 0, thickness = 0.6f, isFullRing = true, lengthCells = cells };
+        var ground = MakePlatform(0, 0, cells);
         Platforms.Add(ground);
         CreateCurvedPlatformMesh(ground, 0x0f172a, 0x0ea5e9);
 
+        var list = new List<(int tier, int start, int len)>();
+        if (level != null) foreach (var lp in level.platforms) list.Add((lp.tier, lp.start, lp.length));
+        else list = FormulaPlatforms(stage, cells);
+        int topTier = 0;
+        foreach (var t in list) topTier = Mathf.Max(topTier, t.tier);
+        foreach (var (tier, start, len) in list)
+        {
+            var p = MakePlatform(tier, start, len);
+            Platforms.Add(p);
+            CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8);
+            if (tier == topTier) TopTierPlatforms.Add(p);
+        }
+    }
+
+    // Platform data (no mesh) covering cells start..start+len-1 on `tier` (0 = ground ring). Needs CylMath.Cells set.
+    public static Platform MakePlatform(int tier, int start, int len)
+    {
+        bool full = tier == 0 || len >= CylMath.Cells;
+        return new Platform
+        {
+            startCell = start, lengthCells = full ? CylMath.Cells : len, y = tier * GameConstants.TierSpacing, thickness = tier == 0 ? 0.6f : 0.36f, isFullRing = full,
+            thetaStart = full ? 0f : CylMath.CellToTheta(start - 0.5f), thetaEnd = full ? Mathf.PI * 2f : CylMath.CellToTheta(start + len - 0.5f),
+        };
+    }
+
+    // Formula layout (stages without a LevelData asset): (tier, start cell, length) in spawn order, ground excluded.
+    public static List<(int tier, int start, int len)> FormulaPlatforms(int stage, int cells)
+    {
+        var list = new List<(int, int, int)>();
         bool isBoss = GameManager.GetStageInfo(stage).isBoss;
         float stageShift = (stage - 1) * 0.45f / (Mathf.PI * 2f) * cells; // HTML 0.45 rad per stage, in cells
-        float h = GameConstants.TierSpacing;
         // (tier, platform count, length cells, start cell, stage-shift multiplier); HTML radians -> cells at 36/lap, rounded
         var tiers = isBoss
             ? new[] { (1, 4, 6, 2, 0f), (2, 3, 5, 6, 0f) }
             : new[] { (1, 4, 6, 1, 1f), (2, 4, 5, 5, 0.7f), (3, 3, 6, 3, 1.1f), (4, 3, 5, 9, 0.5f) };
-
-        for (int t = 0; t < tiers.Length; t++)
+        foreach (var (tier, count, len, offset, shiftMult) in tiers)
         {
-            var (tier, count, len, offset, shiftMult) = tiers[t];
             int first = offset + Mathf.RoundToInt(stageShift * shiftMult);
             for (int i = 0; i < count; i++)
-            {
-                int start = ((first + Mathf.RoundToInt((float)i * cells / count)) % cells + cells) % cells;
-                var p = new Platform
-                {
-                    startCell = start, lengthCells = len, y = tier * h, thickness = 0.36f, isFullRing = false,
-                    thetaStart = CylMath.CellToTheta(start - 0.5f), thetaEnd = CylMath.CellToTheta(start + len - 0.5f),
-                };
-                Platforms.Add(p);
-                CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8);
-                if (t == tiers.Length - 1) TopTierPlatforms.Add(p);
-            }
+                list.Add((tier, ((first + Mathf.RoundToInt((float)i * cells / count)) % cells + cells) % cells, len));
         }
+        return list;
     }
 
     Material CachedMat(int hex, bool lit)

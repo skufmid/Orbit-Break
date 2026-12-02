@@ -31,6 +31,9 @@ MonoBehaviour:
     start: 33
     length: 6
   - tier: 2
+    start: 0
+    length: 5
+  - tier: 2
     start: 9
     length: 5
   - tier: 2
@@ -38,9 +41,6 @@ MonoBehaviour:
     length: 5
   - tier: 2
     start: 27
-    length: 5
-  - tier: 2
-    start: 0
     length: 5
   - tier: 3
     start: 9
@@ -52,13 +52,13 @@ MonoBehaviour:
     start: 33
     length: 6
   - tier: 4
+    start: 0
+    length: 5
+  - tier: 4
     start: 12
     length: 5
   - tier: 4
     start: 24
-    length: 5
-  - tier: 4
-    start: 0
     length: 5
   enemies:
   - type: 1
@@ -66,53 +66,66 @@ MonoBehaviour:
     tier: 1
     dir: 1
     shieldSide: -1
+    stationary: 0
   - type: 1
     cell: 18
     tier: 1
     dir: -1
     shieldSide: -1
+    stationary: 0
   - type: 1
     cell: 26
     tier: 1
     dir: 1
     shieldSide: -1
+    stationary: 0
   - type: 0
     cell: 1
     tier: 1
     dir: -1
     shieldSide: -1
+    stationary: 0
   - type: 0
     cell: 11
     tier: 2
     dir: 1
     shieldSide: -1
+    stationary: 0
   - type: 0
     cell: 19
     tier: 2
     dir: -1
     shieldSide: -1
+    stationary: 0
   - type: 0
     cell: 30
     tier: 2
     dir: 1
     shieldSide: -1
+    stationary: 0
   - type: 0
     cell: 2
     tier: 2
     dir: -1
     shieldSide: -1
+    stationary: 0
   - type: 0
     cell: 13
     tier: 3
     dir: 1
     shieldSide: -1
+    stationary: 0
   - type: 2
     cell: 24
     tier: 3
     dir: -1
     shieldSide: -1
+    stationary: 0
   - type: 5
     cell: 18
     tier: 1
     dir: 1
     shieldSide: -1
+    stationary: 0
+  mirrors: []
+  walls: []

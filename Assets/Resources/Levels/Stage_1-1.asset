@@ -15,7 +15,7 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: 11
+  exitCell: 34
   exitTier: 4
   platforms:
   - tier: 1
@@ -26,7 +26,7 @@ MonoBehaviour:
     length: 6
   - tier: 1
     start: 19
-    length: 6
+    length: 5
   - tier: 1
     start: 28
     length: 6
@@ -37,7 +37,7 @@ MonoBehaviour:
     start: 14
     length: 5
   - tier: 2
-    start: 23
+    start: 24
     length: 5
   - tier: 2
     start: 32
@@ -46,13 +46,7 @@ MonoBehaviour:
     start: 3
     length: 6
   - tier: 3
-    start: 15
-    length: 6
-  - tier: 4
-    start: 9
-    length: 5
-  - tier: 4
-    start: 21
+    start: 14
     length: 5
   - tier: 4
     start: 33
@@ -60,16 +54,6 @@ MonoBehaviour:
   enemies:
   - type: 1
     cell: 2
-    tier: 1
-    dir: 1
-    shieldSide: -1
-  - type: 1
-    cell: 13
-    tier: 1
-    dir: -1
-    shieldSide: -1
-  - type: 0
-    cell: 21
     tier: 1
     dir: 1
     shieldSide: -1
@@ -83,13 +67,18 @@ MonoBehaviour:
     tier: 2
     dir: 1
     shieldSide: -1
-  - type: 2
-    cell: 15
-    tier: 2
-    dir: -1
-    shieldSide: -1
   - type: 3
-    cell: 6
+    cell: 18
     tier: 3
     dir: -1
+    shieldSide: -1
+  - type: 0
+    cell: 26
+    tier: 2
+    dir: 1
+    shieldSide: -1
+  - type: 1
+    cell: 16
+    tier: 2
+    dir: 1
     shieldSide: -1

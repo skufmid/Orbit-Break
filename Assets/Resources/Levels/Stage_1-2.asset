@@ -37,9 +37,6 @@ MonoBehaviour:
     start: 16
     length: 5
   - tier: 2
-    start: 25
-    length: 5
-  - tier: 2
     start: 34
     length: 5
   - tier: 3
@@ -88,18 +85,13 @@ MonoBehaviour:
     tier: 2
     dir: -1
     shieldSide: -1
-  - type: 0
-    cell: 28
-    tier: 2
-    dir: 1
-    shieldSide: -1
   - type: 2
-    cell: 0
+    cell: 28
     tier: 2
     dir: -1
     shieldSide: -1
   - type: 4
-    cell: 9
+    cell: 23
     tier: 3
     dir: -1
     shieldSide: -1

@@ -23,7 +23,7 @@ MonoBehaviour:
     length: 5
   - tier: 2
     start: 7
-    length: 8
+    length: 6
   - tier: 2
     start: 28
     length: 2
@@ -52,7 +52,7 @@ MonoBehaviour:
     stationary: 0
     tierHop: 0
   - type: 1
-    cell: 10
+    cell: 9
     tier: 2
     dir: 1
     shieldSide: -1
@@ -73,9 +73,6 @@ MonoBehaviour:
     stationary: 1
     tierHop: 0
   mirrors:
-  - cell: 15
-    tier: 1
-    slash: 1
   - cell: 28
     tier: 0
     slash: 0
@@ -85,6 +82,9 @@ MonoBehaviour:
   - cell: 17
     tier: 2
     slash: 0
+  - cell: 16
+    tier: 1
+    slash: 1
   walls:
   - cell: 29
     row: 4

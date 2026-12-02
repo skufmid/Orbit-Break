@@ -45,3 +45,15 @@ MonoBehaviour:
     tier: 0
     dir: 1
     shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 0
+    cell: 14
+    tier: 1
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  mirrors: []
+  walls: []
+  hearts: []

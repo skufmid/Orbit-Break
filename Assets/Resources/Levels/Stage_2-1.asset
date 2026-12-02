@@ -43,35 +43,42 @@ MonoBehaviour:
     dir: 1
     shieldSide: -1
     stationary: 0
+    tierHop: 0
   - type: 1
     cell: 26
     tier: 1
     dir: -1
     shieldSide: -1
     stationary: 0
+    tierHop: 0
   - type: 0
     cell: 6
     tier: 0
     dir: 1
     shieldSide: -1
     stationary: 0
+    tierHop: 0
   - type: 1
     cell: 31
     tier: 2
     dir: 1
     shieldSide: -1
     stationary: 0
+    tierHop: 0
   - type: 1
     cell: 14
     tier: 2
     dir: 1
     shieldSide: -1
     stationary: 0
+    tierHop: 0
   mirrors:
   - cell: 16
     tier: 0
     slash: 1
   walls:
   - cell: 5
-    tier: 3
+    row: 6
+    tier: 0
     height: 2
+  hearts: []

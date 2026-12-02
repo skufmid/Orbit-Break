@@ -161,6 +161,7 @@ public class World : MonoBehaviour
         h.t = new GameObject("Heart").transform;
         h.t.SetParent(platformRoot, false);
         h.t.SetPositionAndRotation(CylMath.CylToWorld(h.theta, h.y), Quaternion.LookRotation(-CylMath.Outward(h.theta), Vector3.up));
+        h.t.localScale = Vector3.one * GameConstants.HeartScale;
         Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(0f, 0.02f, 0.05f), Vector3.one * 1.05f, Build.UnlitTransparent(GameConstants.Hex(0xf472b6, 0.22f)), "Glow");
         var mat = CachedMat(0xec4899, false);
         var d = Build.Prim(PrimitiveType.Cube, h.t, new Vector3(0f, -0.08f, 0f), new Vector3(0.5f, 0.5f, 0.3f), mat, "Point");
@@ -170,11 +171,16 @@ public class World : MonoBehaviour
         Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(-0.17f, 0.17f, -0.14f), Vector3.one * 0.12f, CachedMat(0xfce7f3, false), "Shine");
     }
 
-    // Does a shot centred here hit a heart? Returns it (else null).
+    // Does a shot centred here overlap a heart (round shot core vs round crystal, any direction)? Returns it (else null).
     public Heart HeartAt(float theta, float y)
     {
+        const float reach = GameConstants.HeartRadius + GameConstants.HeartShotRadius;
         foreach (var h in Hearts)
-            if (h.t != null && Mathf.Abs(y - h.y) < GameConstants.HeartHitY && Mathf.Abs(CylMath.AngleDiff(theta, h.theta)) < CylMath.Rad(GameConstants.HeartHitCells)) return h;
+        {
+            if (h.t == null) continue;
+            float dx = CylMath.AngleDiff(theta, h.theta) * CylMath.PlayRadius, dy = y - h.y;
+            if (dx * dx + dy * dy < reach * reach) return h;
+        }
         return null;
     }
 

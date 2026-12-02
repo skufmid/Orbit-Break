@@ -689,7 +689,7 @@ public class LevelEditorWindow : EditorWindow
             float y = m.tier * GameConstants.TierSpacing + GameConstants.ShotHeight;
             Handles.DrawAAPolyLine(6f, Cyl(Th(m.cell - 0.5f), y + (m.slash ? -0.5f : 0.5f), R), Cyl(Th(m.cell + 0.5f), y + (m.slash ? 0.5f : -0.5f), R));
         }
-        foreach (var h in level.hearts) Mark(h.cell, h.tier, C(0xec4899), 0.6f, GameConstants.ShotHeight, "♥");
+        foreach (var h in level.hearts) Mark(h.cell, h.tier, C(0xec4899), 0.6f * GameConstants.HeartScale, GameConstants.ShotHeight, "♥");
         if (level.exitCell >= 0) Mark(level.exitCell, level.exitTier, C(0x10b981), 1.0f, 1f, "EXIT");
         Mark(level.playerCell, level.playerTier, C(0x38bdf8), 0.7f, 0.5f, "START");
         foreach (var e in level.enemies)

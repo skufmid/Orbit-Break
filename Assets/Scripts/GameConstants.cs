@@ -139,7 +139,9 @@ public static class GameConstants
     // laser, and bodies sideways; its top can be stood on and it bumps heads from below.
     public const float BodyHalfCells = 0.3f;    // half width of a player/enemy body against a wall
     public const float BodyHeight = 1.35f;      // head height for bumping a wall from below
-    public const float HeartHitCells = 0.45f, HeartHitY = 0.7f; // heart crystal vs the player's shot centre
+    public const float HeartScale = 1.3f;                 // heart crystal size (mesh and hit)
+    public const float HeartRadius = 0.4f * HeartScale;   // cells, crystal body around its centre
+    public const float HeartShotRadius = 0.35f;           // player shot's core; centres closer than both radii hit (< 1 cell, so a shot in the next column misses)
     public const int HeartBreakDamage = 1;          // HP lost when a heart breaks (kept through the restart)
     public const float HeartRestartDelay = 1.5f; // banner time between a broken heart and the stage restart
     public const float MirrorCatch = 0.5f;   // cells: a shot within this of a mirror's centre line (across its travel) bounces

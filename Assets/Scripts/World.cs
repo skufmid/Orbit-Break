@@ -336,7 +336,7 @@ public class World : MonoBehaviour
     }
 
     // Port of resolveVerticalPlatform: applies gravity, lands on platforms when falling. Returns landed.
-    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, bool allowDrop, out Platform landedPlat)
+    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, Platform skip, out Platform landedPlat)
     {
         vy += (vy < 0f ? GameTuning.I.FallGravity : GameTuning.I.Gravity) * dt;
         float nextY = y + vy * dt;
@@ -347,7 +347,7 @@ public class World : MonoBehaviour
         {
             foreach (var p in Platforms)
             {
-                if (p.broken || (allowDrop && !p.isFullRing)) continue;
+                if (p.broken || p == skip) continue;
                 if (CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing) && prevY >= p.y - 0.08f && nextY <= p.y)
                 {
                     nextY = p.y; vy = 0f; landed = true; landedPlat = p;

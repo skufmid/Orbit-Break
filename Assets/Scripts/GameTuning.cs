@@ -33,7 +33,6 @@ public class GameTuning : ScriptableObject
     [Tooltip("하강 중 중력 (음수)")] public float FallGravity = -124.0f;
     [Tooltip("점프 입력 버퍼 (초)")] public float JumpBufferTime = 0.14f;
     [Tooltip("발판을 떠난 뒤에도 점프되는 유예 (초)")] public float CoyoteTime = 0.11f;
-    [Tooltip("아래+점프로 발판을 뚫고 내려가는 시간 (초)")] public float DropTime = 0.22f;
     [Tooltip("발사 쿨다운 (초)")] public float ShootCooldown = 0.55f;
     [Tooltip("공중에서 누른 발사를 기억했다가 착지 때 쏘는 시간 (초)")] public float FireBufferTime = 0.14f;
     [Tooltip("판정 키 (레이저 판정)")] public float PlayerHeight = 1.35f;

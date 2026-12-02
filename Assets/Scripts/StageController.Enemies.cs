@@ -85,7 +85,7 @@ public partial class StageController
             }
         }
 
-        bool landed = world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, false, out var plat);
+        bool landed = world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, null, out var plat);
         if (landed)
         {
             if (e.airborne) { e.airborne = false; e.airSpeed = 0f; e.jumpCooldown = GameTuning.I.ChaserJumpCooldown; }
@@ -135,7 +135,7 @@ public partial class StageController
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
             if ((e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) || (e.speed > 0f && world.WallBlocks(next, e.y))) e.dir *= -1; // turns at edges and walls
             else e.theta = next;
-            if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, false, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
+            if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, null, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
         }
         if (!e.stationary) e.walkPhase += dt * 10f;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));

@@ -73,7 +73,7 @@ public partial class StageController
             }
         }
 
-        b.onGround = world.ResolveVertical(b.theta, ref b.y, ref b.vy, b.y, dt, false, out _);
+        b.onGround = world.ResolveVertical(b.theta, ref b.y, ref b.vy, b.y, dt, null, out _);
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
         float swing = Mathf.Sin(b.walkPhase) * 0.4f * Mathf.Rad2Deg;
         b.legL.localRotation = Quaternion.Euler(swing, 0, 0);

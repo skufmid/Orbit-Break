@@ -19,7 +19,8 @@ public class PlayerController : MonoBehaviour
 
     public event Action<string> Damaged;     // reason text (HUD flash)
 
-    float dropTimer, walkPhase, jumpBuffer, coyoteTime, shootCooldown, fireBuffer;
+    Platform standPlat, dropPlat; // standing platform / the one being dropped through (ignored until the next landing)
+    float walkPhase, jumpBuffer, coyoteTime, shootCooldown, fireBuffer;
     bool shootHeld;
     Transform model, legL, legR, powerAura;
     Vector3 auraScale;
@@ -52,7 +53,7 @@ public class PlayerController : MonoBehaviour
 
         bool left = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed);
         bool right = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
-        bool down = kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed);
+        bool down = kb != null && (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame); // press edge: holding the key never chains drops
         bool jumpPressed = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
         bool shoot = (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()));
         if (jumpPressed) jumpBuffer = GameTuning.I.JumpBufferTime;
@@ -73,13 +74,12 @@ public class PlayerController : MonoBehaviour
         else walkPhase = 0f;
 
         // 2. Drop-through & jump (buffer + coyote)
-        if (down && OnGround && Y > 0.2f)
+        if (down && OnGround && standPlat != null && !standPlat.isFullRing)
         {
-            dropTimer = GameTuning.I.DropTime;
+            dropPlat = standPlat;
             OnGround = false;
             Y -= 0.1f;
         }
-        if (dropTimer > 0f) dropTimer -= dt;
         if (jumpBuffer > 0f) jumpBuffer -= dt;
         if (coyoteTime > 0f) coyoteTime -= dt;
 
@@ -93,7 +93,8 @@ public class PlayerController : MonoBehaviour
         }
 
         float prevY = Y;
-        OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropTimer > 0f, out _);
+        OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropPlat, out standPlat);
+        if (OnGround) dropPlat = null;
         if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
 
         if (PowerTime > 0f) PowerTime -= dt;

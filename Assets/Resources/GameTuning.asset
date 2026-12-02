@@ -21,7 +21,6 @@ MonoBehaviour:
   FallGravity: -124
   JumpBufferTime: 0.14
   CoyoteTime: 0.11
-  DropTime: 0.22
   ShootCooldown: 0.55
   FireBufferTime: 0.14
   PlayerHeight: 1.35

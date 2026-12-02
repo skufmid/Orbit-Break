@@ -10,6 +10,9 @@ public class Platform
     public GameObject mesh;
 }
 
+// Fixed 45-degree mirror (LevelData only): bounces the player's shot. Slash "/" turns right->up, up->right; "\\" right->down, down->right.
+public class Mirror { public float theta, y; public bool slash; }
+
 // Cylinder backdrop, fog/ambient (initThree) and curved platforms (buildPlatforms) + vertical platform physics.
 public class World : MonoBehaviour
 {
@@ -17,6 +20,7 @@ public class World : MonoBehaviour
 
     public readonly List<Platform> Platforms = new List<Platform>();
     public readonly List<Platform> TopTierPlatforms = new List<Platform>(); // exit door goes on TopTierPlatforms[0]
+    public readonly List<Mirror> Mirrors = new List<Mirror>();
 
     Transform platformRoot;
     Material cylMat, ringMat;
@@ -50,6 +54,7 @@ public class World : MonoBehaviour
         foreach (Transform child in platformRoot) Destroy(child.gameObject);
         Platforms.Clear();
         TopTierPlatforms.Clear();
+        Mirrors.Clear();
 
         // Circumference (cells) is per stage; cylinder and ring are rebuilt to match.
         var level = LevelData.Load(stage);
@@ -80,6 +85,24 @@ public class World : MonoBehaviour
             CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8);
             if (tier == topTier) TopTierPlatforms.Add(p);
         }
+        if (level != null)
+            foreach (var lm in level.mirrors)
+            {
+                var m = new Mirror { theta = CylMath.CellToTheta(lm.cell), y = lm.tier * GameConstants.TierSpacing + GameConstants.ShotHeight, slash = lm.slash };
+                Mirrors.Add(m);
+                CreateMirrorMesh(m);
+            }
+    }
+
+    // Thin glowing diagonal slab across one cell, facing the camera: "/" or "\\".
+    void CreateMirrorMesh(Mirror m)
+    {
+        var t = new GameObject(m.slash ? "Mirror /" : "Mirror \\").transform;
+        t.SetParent(platformRoot, false);
+        // forward = inward so local +X is +theta (screen right); +45 deg about Z tilts +X up -> "/"
+        t.SetPositionAndRotation(CylMath.CylToWorld(m.theta, m.y), Quaternion.LookRotation(-CylMath.Outward(m.theta), Vector3.up) * Quaternion.Euler(0f, 0f, m.slash ? 45f : -45f));
+        Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(1.45f, 0.32f, 0.3f), Build.UnlitTransparent(GameConstants.Hex(0x22d3ee, 0.3f)), "Glow");
+        Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(1.4f, 0.1f, 0.5f), CachedMat(0xcffafe, false), "Slab");
     }
 
     // Platform data (no mesh) covering cells start..start+len-1 on `tier` (0 = ground ring). Needs CylMath.Cells set.

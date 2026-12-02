@@ -51,6 +51,7 @@ public partial class StageController
     }
 
     // A shot moving +theta arrives on the soldier's -theta side.
+    // A vertical shot (Dir 0, after a mirror) comes from above/below and is never blocked.
     static bool ShieldBlocks(Enemy e, PlayerProjectile pr) => e.shield && -pr.Dir == e.shieldSide;
 
     // Seconds until the soonest player shot on the soldier's hit band reaches it from each theta side
@@ -61,7 +62,7 @@ public partial class StageController
         float speed = CylMath.Rad(GameConstants.ProjSpeed);
         foreach (var pr in PlayerProjectile.All)
         {
-            if (pr.HitTargets.Contains(e)) continue; // already hit it; piercing shots never hit twice
+            if (pr.HitTargets.Contains(e) || pr.Dir == 0) continue; // already hit it (piercing shots never hit twice) / vertical: shields ignore it
             if (Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) >= GameConstants.ProjRadius + GameConstants.EnemyHitHalfY) continue;
             float t = Mathf.Repeat(CylMath.AngleDiff(e.theta, pr.Theta) * pr.Dir, Mathf.PI * 2f) / speed;
             if (pr.Dir > 0) minus = Mathf.Min(minus, t); else plus = Mathf.Min(plus, t);

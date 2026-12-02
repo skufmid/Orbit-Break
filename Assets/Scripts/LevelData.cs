@@ -13,6 +13,8 @@ public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmar
     public int shieldSide = -1; // shield soldiers: side the shield covers at start
 }
 
+[Serializable] public class LevelMirror { public int cell, tier; public bool slash = true; } // reflects the player's shot; slash: "/" (else "\\")
+
 // One stage's layout in whole cells (column = cell centre, tier = height / TierSpacing; the ground ring is implicit).
 // Lives at Assets/Resources/Levels/Stage_W-N.asset; a stage without an asset uses the formula (World / StageController).
 // Edited with Orbit Breaker/Level Editor.
@@ -24,6 +26,7 @@ public class LevelData : ScriptableObject
     public int exitCell = -1, exitTier; // exitCell < 0: no exit (boss stages never have one)
     public List<LevelPlatform> platforms = new List<LevelPlatform>();
     public List<LevelEnemy> enemies = new List<LevelEnemy>();
+    public List<LevelMirror> mirrors = new List<LevelMirror>();
 
     public static string ResourcePath(int stage) => "Levels/Stage_" + GameManager.GetStageInfo(stage).label;
     public static LevelData Load(int stage) => Resources.Load<LevelData>(ResourcePath(stage));

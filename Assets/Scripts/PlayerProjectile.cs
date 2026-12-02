@@ -2,14 +2,17 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Giant slow projectile: orbits the cylinder, fades from 1.15 rev, vanishes at 1.5 rev,
-// and hurts the player when it comes back around.
+// and hurts the player when it comes back around. Level mirrors (World.Mirrors) turn it 90 degrees: horizontal (Dir) <->
+// vertical (VDir). Its life is total distance travelled, counted as ring angle (1.5 laps = 54 cells at 36).
 public class PlayerProjectile : MonoBehaviour
 {
     public static readonly List<PlayerProjectile> All = new List<PlayerProjectile>(); // live shots; cleared on stage change
 
     public float Theta, Y, TraveledAngle, Alpha = 1f;
-    public int Dir;
+    public int Dir;      // +1/-1 moving along theta, 0 while vertical
+    public int VDir;     // +1 up / -1 down while vertical, 0 while horizontal
     public bool Armed;
+    float armFrom;       // TraveledAngle at which it can hit the player (re-set by each mirror bounce)
     public bool Powered; // fired during power: x2 damage and a red look for its whole life
     public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
 
@@ -25,7 +28,8 @@ public class PlayerProjectile : MonoBehaviour
         var pr = go.AddComponent<PlayerProjectile>();
         pr.Dir = dir;
         pr.Theta = CylMath.WrapAngle(playerTheta + dir * CylMath.Arc(0.22f));
-        pr.Y = playerY + 0.78f;
+        pr.Y = playerY + GameConstants.ShotHeight;
+        pr.armFrom = CylMath.Arc(GameConstants.ProjArmAngle);
         pr.Powered = PlayerController.Instance != null && PlayerController.Instance.PowerTime > 0f;
 
         const float R = GameConstants.ProjRadius;
@@ -53,9 +57,15 @@ public class PlayerProjectile : MonoBehaviour
         float dt = GameManager.Dt;
 
         float dTheta = CylMath.Rad(GameConstants.ProjSpeed) * dt;
-        Theta = CylMath.WrapAngle(Theta + Dir * dTheta);
         TraveledAngle += dTheta;
-        if (!Armed && TraveledAngle >= CylMath.Arc(GameConstants.ProjArmAngle)) Armed = true;
+        Move(dTheta);
+        if (Y < 0f || Y > GameConstants.CylHeight - 2.2f) // a vertical shot hit the ground or left the top of the cylinder
+        {
+            StageController.SpawnExplosion(Theta, Mathf.Clamp(Y, 0.2f, GameConstants.CylHeight), 0xfbbf24, 10);
+            Destroy(gameObject);
+            return;
+        }
+        if (!Armed && TraveledAngle >= armFrom) Armed = true;
 
         Alpha = 1f;
         if (TraveledAngle >= GameConstants.ProjFadeStart)
@@ -90,6 +100,35 @@ public class PlayerProjectile : MonoBehaviour
                 Destroy(gameObject);
                 player.Damage("원기둥을 돌아온 내 투사체에 피격되었습니다!", GameConstants.PlayerShotDamage);
             }
+        }
+    }
+
+    // Moves `step` (ring angle; vertical moves cover the same arc length), bouncing off each mirror whose centre it passes.
+    void Move(float step)
+    {
+        var mirrors = World.Instance != null ? World.Instance.Mirrors : null;
+        for (int bounces = 0; bounces < 4; bounces++)
+        {
+            Mirror hit = null;
+            float best = step;
+            if (mirrors != null)
+                foreach (var m in mirrors)
+                {
+                    float ahead = VDir == 0 ? CylMath.AngleDiff(m.theta, Theta) * Dir : CylMath.Rad((m.y - Y) * VDir);
+                    float off = VDir == 0 ? Mathf.Abs(m.y - Y) : CylMath.PlayRadius * Mathf.Abs(CylMath.AngleDiff(m.theta, Theta));
+                    if (ahead > 0f && ahead <= best && off < GameConstants.MirrorCatch) { hit = m; best = ahead; } // > 0: not the one it sits on
+                }
+            if (VDir == 0) Theta = CylMath.WrapAngle(Theta + Dir * best);
+            else Y += VDir * best * CylMath.PlayRadius;
+            step -= best;
+            if (hit == null) return;
+
+            Theta = hit.theta; Y = hit.y; // snap to the centre so chained mirrors on the same column/height line up
+            int s = hit.slash ? 1 : -1;
+            if (VDir == 0) { VDir = s * Dir; Dir = 0; } else { Dir = s * VDir; VDir = 0; }
+            Armed = false; // a bounce next to the player must not hit it at once
+            armFrom = TraveledAngle - step + CylMath.Arc(GameConstants.ProjArmAngle);
+            StageController.SpawnExplosion(Theta, Y, 0x67e8f9, 8);
         }
     }
 

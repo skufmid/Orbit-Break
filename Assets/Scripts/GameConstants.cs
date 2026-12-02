@@ -133,7 +133,9 @@ public static class GameConstants
     public const float ProjMaxRev = 1.5f;
     public const float ProjMaxAngle = ProjMaxRev * Mathf.PI * 2f;
     public const float ProjFadeStart = 1.15f * Mathf.PI * 2f;
-    public const float ProjArmAngle = 0.42f; // HTML radians, use via CylMath.Arc
+    public const float ProjArmAngle = 0.42f; // HTML radians, use via CylMath.Arc; counted again from each mirror bounce
+    public const float ShotHeight = 0.78f;   // shot centre above the shooter's feet; a mirror's centre sits this high above its tier
+    public const float MirrorCatch = 0.5f;   // cells: a shot within this of a mirror's centre line (across its travel) bounces
     public const float ShootCooldown = 0.55f;
 
     public const int MaxHp = 10;

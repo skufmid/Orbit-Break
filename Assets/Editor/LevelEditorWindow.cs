@@ -10,14 +10,17 @@ public class LevelEditorWindow : EditorWindow
     const string Dir = "Assets/Resources/Levels";
     const float Cell = 24f, Left = 54f, Top = 20f;
     const int WrapCols = 4, MaxTier = 5, Rows = (MaxTier + 1) * 2; // 12 rows like the Figma template
-    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy }
-    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기" };
-    const int SelPlayer = -2, SelExit = -3, SelNone = -1;
+    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy, Mirror }
+    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기", "거울" };
+    const int SelPlayer = -2, SelExit = -3, SelNone = -1, SelMirror0 = -100; // mirror i is selected as SelMirror0 - i
+    static int SelMirror(int i) => SelMirror0 - i;
+    int MirrorSel => selected <= SelMirror0 ? SelMirror0 - selected : -1;
 
     int stage = 1;
     LevelData level;
     Tool tool = Tool.Platform;
     LevelEnemyType enemyType = LevelEnemyType.Walker;
+    bool mirrorSlash = true; // orientation for new mirrors
     int selected = SelNone;
     bool paintOn; // platform drag: painting (true) or erasing (false), decided by the first cell
     Vector2 scroll;
@@ -132,12 +135,13 @@ public class LevelEditorWindow : EditorWindow
         {
             tool = (Tool)GUILayout.Toolbar((int)tool, ToolNames);
             if (tool == Tool.Enemy) enemyType = (LevelEnemyType)EditorGUILayout.EnumPopup(enemyType, GUILayout.Width(100));
+            if (tool == Tool.Mirror && GUILayout.Button(mirrorSlash ? "새 거울: /" : "새 거울: \\", GUILayout.Width(80))) mirrorSlash = !mirrorSlash;
             EditorGUI.BeginChangeCheck();
             GUILayout.Label("둘레(칸)", GUILayout.Width(52));
             int cells = EditorGUILayout.IntField(level.cells, GUILayout.Width(40));
             if (EditorGUI.EndChangeCheck()) { Record("Cells"); level.cells = Mathf.Clamp(cells, 12, 120); }
         }
-        EditorGUILayout.LabelField("왼쪽 클릭: 도구 사용 · 끌기: 칠하기/이동 · 오른쪽 클릭: 그 칸 지우기 · Ctrl+Z 되돌리기. 오른쪽 흐린 띠 = 0번 칸부터 다시(이음매).", EditorStyles.miniLabel);
+        EditorGUILayout.LabelField("왼쪽 클릭: 도구 사용 · 끌기: 칠하기/이동 · 오른쪽 클릭: 그 칸 지우기 · Ctrl+Z 되돌리기. 오른쪽 흐린 띠 = 0번 칸부터 다시(이음매). 거울: 빈 칸 클릭 = 놓기, 거울 클릭 = / ↔ \\ 바꾸기.", EditorStyles.miniLabel);
 
         scroll = EditorGUILayout.BeginScrollView(scroll, GUILayout.Height(Top + Rows * Cell + 24));
         var rect = GUILayoutUtility.GetRect(Left + (level.cells + WrapCols) * Cell + 8, Top + Rows * Cell + 6);
@@ -195,6 +199,17 @@ public class LevelEditorWindow : EditorWindow
                     EditorGUI.DrawRect(pr, C(0x1e293b, a));
                     EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(0x38bdf8, a));
                 }
+            for (int i = 0; i < level.mirrors.Count; i++)
+            {
+                var m = level.mirrors[i];
+                if (!Show(m.cell)) continue;
+                var mr = Piece(r, Col(m.cell), m.tier, 1, 1, C(0x164e63, a), "", selected == SelMirror(i));
+                if (Event.current.type == EventType.Repaint)
+                {
+                    Handles.color = C(0x67e8f9, a);
+                    Handles.DrawAAPolyLine(4f, new Vector3(mr.x, m.slash ? mr.yMax : mr.y), new Vector3(mr.xMax, m.slash ? mr.y : mr.yMax));
+                }
+            }
             if (level.exitCell >= 0 && Show(level.exitCell))
                 Piece(r, Col(level.exitCell), level.exitTier, 1, 2, C(0x10b981, a), "EX", selected == SelExit);
             if (Show(level.playerCell))
@@ -253,10 +268,14 @@ public class LevelEditorWindow : EditorWindow
     int EnemyAt(int col, int tier) => level.enemies.FindIndex(e => e.tier == tier && (e.type == LevelEnemyType.Boss ? Mathf.Abs(Delta(col, e.cell)) <= 1 : e.cell == col));
     int Delta(int a, int b) { int d = level.Wrap(a - b); return d > level.cells / 2 ? d - level.cells : d; }
 
+    int MirrorAt(int col, int tier) => level.mirrors.FindIndex(m => m.cell == col && m.tier == tier);
+
     int ItemAt(int col, int tier)
     {
         int i = EnemyAt(col, tier);
         if (i >= 0) return i;
+        int mi = MirrorAt(col, tier);
+        if (mi >= 0) return SelMirror(mi);
         if (level.exitCell == col && level.exitTier == tier) return SelExit;
         if (level.playerCell == col && level.playerTier == tier) return SelPlayer;
         return SelNone;
@@ -290,6 +309,13 @@ public class LevelEditorWindow : EditorWindow
                     break;
                 case Tool.PlayerStart: Record("Player start"); level.playerCell = col; level.playerTier = tier; selected = SelPlayer; break;
                 case Tool.Exit: Record("Exit"); level.exitCell = col; level.exitTier = tier; selected = SelExit; break;
+                case Tool.Mirror:
+                    if (!down) break;
+                    int mi = MirrorAt(col, tier);
+                    if (mi >= 0) { Record("Flip mirror"); level.mirrors[mi].slash = !level.mirrors[mi].slash; }
+                    else { Record("Add mirror"); level.mirrors.Add(new LevelMirror { cell = col, tier = tier, slash = mirrorSlash }); mi = level.mirrors.Count - 1; }
+                    selected = SelMirror(mi);
+                    break;
                 case Tool.Enemy:
                     if (!down) break;
                     selected = EnemyAt(col, tier);
@@ -311,6 +337,7 @@ public class LevelEditorWindow : EditorWindow
         Record("Move");
         if (selected == SelPlayer) { level.playerCell = col; level.playerTier = tier; }
         else if (selected == SelExit) { level.exitCell = col; level.exitTier = tier; }
+        else if (MirrorSel >= 0) { level.mirrors[MirrorSel].cell = col; level.mirrors[MirrorSel].tier = tier; }
         else { level.enemies[selected].cell = col; level.enemies[selected].tier = tier; }
     }
 
@@ -318,7 +345,9 @@ public class LevelEditorWindow : EditorWindow
     {
         int i = EnemyAt(col, tier);
         Record("Erase");
+        int mi = MirrorAt(col, tier);
         if (i >= 0) { level.enemies.RemoveAt(i); selected = SelNone; }
+        else if (mi >= 0) { level.mirrors.RemoveAt(mi); selected = SelNone; }
         else if (level.exitCell == col && level.exitTier == tier) level.exitCell = -1;
         else if (tier > 0) SetPlatformCell(tier, col, false);
     }
@@ -348,6 +377,22 @@ public class LevelEditorWindow : EditorWindow
     void DrawInspector()
     {
         EditorGUILayout.Space(4);
+        if (MirrorSel >= level.mirrors.Count) selected = SelNone; // undo removed it
+        if (MirrorSel >= 0)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                var m = level.mirrors[MirrorSel];
+                EditorGUILayout.LabelField("거울 (내 탄만 45°로 반사, 통과 가능·파괴 불가)", EditorStyles.boldLabel);
+                EditorGUI.BeginChangeCheck();
+                int c = EditorGUILayout.IntField("칸", m.cell);
+                int t = EditorGUILayout.IntSlider("층", m.tier, 0, MaxTier);
+                bool sl = EditorGUILayout.Popup("방향", m.slash ? 0 : 1, new[] { "/  (오른쪽→위, 왼쪽→아래)", "\\  (오른쪽→아래, 왼쪽→위)" }) == 0;
+                if (EditorGUI.EndChangeCheck()) { Record("Edit mirror"); m.cell = level.Wrap(c); m.tier = t; m.slash = sl; }
+                if (GUILayout.Button("이 거울 삭제", GUILayout.Width(90))) { Record("Delete mirror"); level.mirrors.RemoveAt(MirrorSel); selected = SelNone; }
+            }
+            return;
+        }
         if (selected == SelNone || selected >= level.enemies.Count) { EditorGUILayout.LabelField("선택 없음 (선택·이동 도구로 조각을 클릭)", EditorStyles.miniLabel); return; }
         using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
         {
@@ -474,6 +519,12 @@ public class LevelEditorWindow : EditorWindow
             Handles.color = col;
             Handles.CubeHandleCap(0, pos, Quaternion.LookRotation(Cyl(Th(cell), 0, 1)), size, EventType.Repaint);
             Handles.Label(pos + Vector3.up * (size * 0.5f + 0.4f), text, lbl);
+        }
+        Handles.color = C(0x67e8f9);
+        foreach (var m in level.mirrors) // diagonal across its cell, centred at shot height
+        {
+            float y = m.tier * GameConstants.TierSpacing + GameConstants.ShotHeight;
+            Handles.DrawAAPolyLine(6f, Cyl(Th(m.cell - 0.5f), y + (m.slash ? -0.5f : 0.5f), R), Cyl(Th(m.cell + 0.5f), y + (m.slash ? 0.5f : -0.5f), R));
         }
         if (level.exitCell >= 0) Mark(level.exitCell, level.exitTier, C(0x10b981), 1.0f, 1f, "EXIT");
         Mark(level.playerCell, level.playerTier, C(0x38bdf8), 0.7f, 0.5f, "START");

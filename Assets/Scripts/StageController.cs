@@ -19,7 +19,7 @@ public partial class StageController : MonoBehaviour
     public int BossMaxHp => boss != null ? boss.maxHp : 0;
     public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
-    int stageStartHp, stageStartScore; // restored by a heart restart
+    int stageStartScore; // restored by a heart restart
 
     readonly List<Enemy> enemies = new List<Enemy>();
     readonly List<Shot> shots = new List<Shot>();
@@ -59,11 +59,11 @@ public partial class StageController : MonoBehaviour
     void RememberStageStart()
     {
         heartTimer = 0f;
-        stageStartHp = PlayerController.Instance != null ? PlayerController.Instance.Hp : GameConstants.MaxHp;
         stageStartScore = GameManager.Instance != null ? GameManager.Instance.Score : 0;
     }
 
-    // A heart was hit by the player's shot: shatter it, freeze the stage behind a banner, then restart it (HeartRestartUpdate).
+    // A heart was hit by the player's shot: shatter it, cost the player 1 HP (0 = game over), freeze the stage behind a banner,
+    // then restart it (HeartRestartUpdate).
     public void BreakHeart(Heart h)
     {
         if (heartTimer > 0f) return;
@@ -75,14 +75,17 @@ public partial class StageController : MonoBehaviour
         foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
         foreach (var s in shots) Destroy(s.t.gameObject);
         shots.Clear();
+        var player = PlayerController.Instance;
+        player.Invuln = 0f; // the heart always costs its 1 HP, even right after another hit
+        player.Damage("하트가 부서졌습니다!", GameConstants.HeartBreakDamage);
+        if (player.Hp <= 0) heartTimer = 0f; // game over instead of a restart
     }
 
     void HeartRestartUpdate(float dt)
     {
-        var player = PlayerController.Instance; // enemies, shots and contact damage are all paused here
+        // enemies, shots and contact damage are all paused while the banner is up
         heartTimer -= dt;
         if (heartTimer > 0f) return;
-        player.Hp = stageStartHp;
         GameManager.Instance.Score = stageStartScore;
         foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
         RebuildStage();

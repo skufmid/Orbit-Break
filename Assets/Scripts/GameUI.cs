@@ -69,7 +69,7 @@ public class GameUI : MonoBehaviour
         if (player != null && player.Hp != lastHp)
         {
             lastHp = player.Hp;
-            hpFill.anchorMax = new Vector2(Mathf.Clamp01(lastHp / (float)GameConstants.MaxHp), 1f);
+            hpFill.anchorMax = new Vector2(Mathf.Clamp01(lastHp / (float)GameTuning.I.MaxHp), 1f);
         }
         if (gm.Score != lastScore) scoreT.text = (lastScore = gm.Score).ToString();
         if (sc != null)

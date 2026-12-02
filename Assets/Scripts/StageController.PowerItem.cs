@@ -19,7 +19,7 @@ public partial class StageController
         if (powerItem != null) Destroy(powerItem.gameObject);
         powerItem = null;
         powerSpawned = false;
-        powerSpawnTimer = GameConstants.PowerSpawnDelay;
+        powerSpawnTimer = GameTuning.I.PowerSpawnDelay;
         if (PlayerController.Instance != null) PlayerController.Instance.PowerTime = 0f;
     }
 
@@ -34,20 +34,20 @@ public partial class StageController
         if (powerItem == null) return;
 
         powerAge += dt;
-        if (powerAge >= GameConstants.PowerBlinkAfter + GameConstants.PowerVanishAfterBlink)
+        if (powerAge >= GameTuning.I.PowerBlinkAfter + GameTuning.I.PowerVanishAfterBlink)
         {
             Destroy(powerItem.gameObject); powerItem = null;
-            powerSpawned = false; powerSpawnTimer = GameConstants.PowerRespawnDelay; // missed: try again
+            powerSpawned = false; powerSpawnTimer = GameTuning.I.PowerRespawnDelay; // missed: try again
             return;
         }
-        bool blinking = powerAge >= GameConstants.PowerBlinkAfter;
+        bool blinking = powerAge >= GameTuning.I.PowerBlinkAfter;
         powerItem.GetChild(0).gameObject.SetActive(!blinking || Mathf.FloorToInt(powerAge * 8f) % 2 == 0);
         powerItem.Rotate(0f, 120f * dt, 0f, Space.World);
 
-        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, powerTheta)) < CylMath.Rad(GameConstants.PowerPickupCells)
-            && Mathf.Abs(player.Y - powerY) < GameConstants.PowerPickupY)
+        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, powerTheta)) < CylMath.Rad(GameTuning.I.PowerPickupCells)
+            && Mathf.Abs(player.Y - powerY) < GameTuning.I.PowerPickupY)
         {
-            player.PowerTime = GameConstants.PowerDuration;
+            player.PowerTime = GameTuning.I.PowerDuration;
             SpawnExplosion(powerTheta, powerY + 0.7f, 0xfbbf24, 20);
             SoundFX.ExitOpened();
             Destroy(powerItem.gameObject);
@@ -85,7 +85,7 @@ public partial class StageController
         if (IsBossStage)
         {
             // Any standable cell (ground or platform) 5-6 cells left or right of the player.
-            for (int d = GameConstants.PowerBossMinCells; d <= GameConstants.PowerBossMaxCells; d++)
+            for (int d = GameTuning.I.PowerBossMinCells; d <= GameTuning.I.PowerBossMaxCells; d++)
                 foreach (int s in new[] { -1, 1 })
                 {
                     int c = ((pc + s * d) % CylMath.Cells + CylMath.Cells) % CylMath.Cells;
@@ -94,9 +94,9 @@ public partial class StageController
             return Pick(cands, out cell, out y);
         }
 
-        float yMin = GameConstants.PowerTierMin * GameConstants.TierSpacing, yMax = GameConstants.PowerTierMax * GameConstants.TierSpacing;
+        float yMin = GameTuning.I.PowerTierMin * GameConstants.TierSpacing, yMax = GameTuning.I.PowerTierMax * GameConstants.TierSpacing;
         bool OnTier(float h) => h >= yMin - 0.01f && h <= yMax + 0.01f;
-        bool InView(int c) => Mathf.Abs(CylMath.AngleDiff(CylMath.CellToTheta(c), player.Theta)) <= CylMath.Rad(GameConstants.PowerViewCells);
+        bool InView(int c) => Mathf.Abs(CylMath.AngleDiff(CylMath.CellToTheta(c), player.Theta)) <= CylMath.Rad(GameTuning.I.PowerViewCells);
 
         // Enemy cells on tiers 2-3 that lie on a platform (a drone may hover over a gap).
         var enemyCells = new List<(int cell, float y)>();

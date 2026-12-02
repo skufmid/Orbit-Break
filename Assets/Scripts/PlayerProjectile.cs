@@ -29,11 +29,11 @@ public class PlayerProjectile : MonoBehaviour
         pr.Dir = dir;
         pr.Theta = playerTheta;
         pr.Y = playerY + GameConstants.ShotHeight;
-        pr.armFrom = CylMath.Arc(GameConstants.ProjArmAngle);
+        pr.armFrom = CylMath.Arc(GameTuning.I.ProjArmAngle);
         pr.Move(CylMath.Arc(0.22f)); // spawn offset in front of the gun (not counted as travel); a mirror the player touches still catches it
         pr.Powered = PlayerController.Instance != null && PlayerController.Instance.PowerTime > 0f;
 
-        const float R = GameConstants.ProjRadius;
+        float R = GameTuning.I.ProjRadius;
         bool pw = pr.Powered;
         pr.coreMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xfff7ed : 0xfef08a, 1f));
         pr.auraMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xef4444 : 0xf59e0b, 0.45f));
@@ -57,7 +57,7 @@ public class PlayerProjectile : MonoBehaviour
         if (!GameManager.IsPlaying) return;
         float dt = GameManager.Dt;
 
-        float dTheta = CylMath.Rad(GameConstants.ProjSpeed) * dt;
+        float dTheta = CylMath.Rad(GameTuning.I.ProjSpeed) * dt;
         TraveledAngle += dTheta;
         Move(dTheta);
         if (Y < 0f || Y > GameConstants.CylHeight - 2.2f) // a vertical shot hit the ground or left the top of the cylinder
@@ -82,10 +82,10 @@ public class PlayerProjectile : MonoBehaviour
         if (!Armed && TraveledAngle >= armFrom) Armed = true;
 
         Alpha = 1f;
-        if (TraveledAngle >= GameConstants.ProjFadeStart)
-            Alpha = Mathf.Max(0f, 1f - (TraveledAngle - GameConstants.ProjFadeStart) / (GameConstants.ProjMaxAngle - GameConstants.ProjFadeStart));
+        if (TraveledAngle >= GameTuning.I.ProjFadeStart)
+            Alpha = Mathf.Max(0f, 1f - (TraveledAngle - GameTuning.I.ProjFadeStart) / (GameTuning.I.ProjMaxAngle - GameTuning.I.ProjFadeStart));
 
-        if (TraveledAngle >= GameConstants.ProjMaxAngle)
+        if (TraveledAngle >= GameTuning.I.ProjMaxAngle)
         {
             Destroy(gameObject);
             return;
@@ -108,11 +108,11 @@ public class PlayerProjectile : MonoBehaviour
         {
             float angDist = Mathf.Abs(CylMath.AngleDiff(Theta, player.Theta));
             float yDist = Mathf.Abs(Y - (player.Y + 0.68f));
-            if (angDist < CylMath.Arc(0.17f) && yDist < GameConstants.ProjRadius + 0.5f)
+            if (angDist < CylMath.Arc(0.17f) && yDist < GameTuning.I.ProjRadius + 0.5f)
             {
                 StageController.SpawnExplosion(Theta, Y, 0xfbbf24, 18);
                 Destroy(gameObject);
-                player.Damage("원기둥을 돌아온 내 투사체에 피격되었습니다!", GameConstants.PlayerShotDamage);
+                player.Damage("원기둥을 돌아온 내 투사체에 피격되었습니다!", GameTuning.I.PlayerShotDamage);
             }
         }
     }
@@ -141,7 +141,7 @@ public class PlayerProjectile : MonoBehaviour
             int s = hit.slash ? 1 : -1;
             if (VDir == 0) { VDir = s * Dir; Dir = 0; } else { Dir = s * VDir; VDir = 0; }
             Armed = false; // a bounce next to the player must not hit it at once
-            armFrom = TraveledAngle - step + CylMath.Arc(GameConstants.ProjArmAngle);
+            armFrom = TraveledAngle - step + CylMath.Arc(GameTuning.I.ProjArmAngle);
             StageController.SpawnExplosion(Theta, Y, 0x67e8f9, 8);
         }
     }

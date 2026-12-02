@@ -14,7 +14,6 @@ public partial class StageController
     }
 
     const float WalkerModelScale = 0.4f; // 3.2-unit spider -> ~1.3, the old box walker's size
-    const float WalkerAnimSpeed = 1.5f;
 
     // createEnemyMesh.Three local (x=facing, y, z=outward) -> Unity local (z, y, x), as in PlayerController.
     void BuildEnemyMesh(Enemy e)
@@ -33,7 +32,7 @@ public partial class StageController
             foreach (var r in spider.GetComponentsInChildren<Renderer>())
                 r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m.name.Contains("Glow") ? eye : m.name.Contains("Void") ? dark : body);
             var anim = spider.GetComponent<Animation>();
-            anim["Walk"].speed = WalkerAnimSpeed;
+            anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
             anim.Play("Walk");
             anim["Walk"].time = e.walkPhase; // desync walkers
             e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
@@ -51,7 +50,7 @@ public partial class StageController
     {
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
         var t = Build.Prim(PrimitiveType.Sphere, entityRoot, Vector3.zero, Vector3.one * 0.36f, boltMat, "EnemyBolt").transform;
-        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(e.world2 ? GameConstants.Shooter2BoltSpeed : GameConstants.Shooter1BoltSpeed), life = GameConstants.EnemyBoltLife, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(e.world2 ? GameTuning.I.Shooter2BoltSpeed : GameTuning.I.Shooter1BoltSpeed), life = GameTuning.I.EnemyBoltLife, t = t });
     }
 
     // World 2+ walker: chase the player, hop one tier up/down toward them, jump gaps on its own tier.
@@ -83,7 +82,7 @@ public partial class StageController
                 float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
                 if (world.WallBlocks(next, e.y)) { } // waits at a wall
                 else if (e.plat.isFullRing || CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.theta = next;
-                else if (e.jumpCooldown <= 0f && Mathf.Abs(dx) >= GameConstants.ChaserGapJumpCells)
+                else if (e.jumpCooldown <= 0f && Mathf.Abs(dx) >= GameTuning.I.ChaserGapJumpCells)
                 {
                     var target = NextPlatformOnTier(world, e);
                     if (target != null)
@@ -101,19 +100,19 @@ public partial class StageController
         bool landed = world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, false, out var plat);
         if (landed)
         {
-            if (e.airborne) { e.airborne = false; e.airSpeed = 0f; e.jumpCooldown = GameConstants.ChaserJumpCooldown; }
+            if (e.airborne) { e.airborne = false; e.airSpeed = 0f; e.jumpCooldown = GameTuning.I.ChaserJumpCooldown; }
             e.plat = plat;
         }
         else e.airborne = true;
     }
 
     // Time in the air for a JumpVel jump that lands at its take-off height.
-    static readonly float JumpAirTime = GameConstants.JumpVel / -GameConstants.Gravity
-        + Mathf.Sqrt(GameConstants.JumpVel * GameConstants.JumpVel / -GameConstants.Gravity / -GameConstants.FallGravity);
+    static float JumpAirTime => GameTuning.I.JumpVel / -GameTuning.I.Gravity
+        + Mathf.Sqrt(GameTuning.I.JumpVel * GameTuning.I.JumpVel / -GameTuning.I.Gravity / -GameTuning.I.FallGravity);
 
     static void Jump(Enemy e, float airSpeed)
     {
-        e.vy = GameConstants.JumpVel; e.airSpeed = airSpeed; e.airborne = true;
+        e.vy = GameTuning.I.JumpVel; e.airSpeed = airSpeed; e.airborne = true;
     }
 
     static Platform PlatformAt(World world, float theta, float y)
@@ -137,7 +136,7 @@ public partial class StageController
     }
 
     static bool TouchesPlayer(float theta, float y, PlayerController p) =>
-        Mathf.Abs(CylMath.AngleDiff(p.Theta, theta)) < CylMath.Arc(GameConstants.EnemyContactArc) && Mathf.Abs(p.Y - y) < GameConstants.EnemyContactY;
+        Mathf.Abs(CylMath.AngleDiff(p.Theta, theta)) < CylMath.Arc(GameTuning.I.EnemyContactArc) && Mathf.Abs(p.Y - y) < GameTuning.I.EnemyContactY;
 
     void UpdateWalker(Enemy e, PlayerController player, World world, float dt)
     {
@@ -164,8 +163,8 @@ public partial class StageController
             e.shootTimer -= dt;
             if (e.shootTimer <= 0f)
             {
-                e.shootTimer = (e.world2 ? GameConstants.Shooter2FireInterval : GameConstants.Shooter1FireInterval) + Random.value * GameConstants.ShooterFireRand;
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameConstants.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameConstants.ShooterFireRangeY) FireEnemyBolt(e);
+                e.shootTimer = (e.world2 ? GameTuning.I.Shooter2FireInterval : GameTuning.I.Shooter1FireInterval) + Random.value * GameTuning.I.ShooterFireRand;
+                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameTuning.I.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameTuning.I.ShooterFireRangeY) FireEnemyBolt(e);
             }
         }
 

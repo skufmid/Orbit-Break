@@ -15,7 +15,7 @@ public partial class StageController
         var e = new Enemy
         {
             breaker = true, theta = theta, y = p.y, plat = p, dir = dir,
-            hp = GameConstants.BreakerHp, speed = CylMath.Rad(GameConstants.BreakerSpeed),
+            hp = GameTuning.I.BreakerHp, speed = CylMath.Rad(GameTuning.I.BreakerSpeed),
         };
         BuildBreakerMesh(e);
         enemies.Add(e);
@@ -81,26 +81,26 @@ public partial class StageController
                 float edge = e.dir > 0 ? e.plat.thetaEnd - CylMath.Rad(0.5f) : e.plat.thetaStart + CylMath.Rad(0.5f);
                 float toEdge = CylMath.AngleDiff(edge, e.theta) * e.dir; // > 0: edge still ahead
                 e.arm.localRotation = Quaternion.Euler(Low, 0f, 0f);
-                if (toEdge > 0f && !e.stationary && !world.WallBlocks(CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(0.1f)), e.y)) { e.theta = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(CylMath.Rad(GameConstants.BreakerRushSpeed) * dt, toEdge)); AnimateBreakerLegs(e, dt * 1.6f); }
-                else { e.breakPhase = 1; e.breakTimer = GameConstants.BreakerTellTime; }
+                if (toEdge > 0f && !e.stationary && !world.WallBlocks(CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(0.1f)), e.y)) { e.theta = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(CylMath.Rad(GameTuning.I.BreakerRushSpeed) * dt, toEdge)); AnimateBreakerLegs(e, dt * 1.6f); }
+                else { e.breakPhase = 1; e.breakTimer = GameTuning.I.BreakerTellTime; }
             }
             else if (e.breakPhase == 1)
             {
                 e.breakTimer -= dt;
-                e.arm.localRotation = Quaternion.Euler(Mathf.Lerp(Up, Low, e.breakTimer / GameConstants.BreakerTellTime), 0f, 0f);
-                if (e.breakTimer <= 0f) { e.breakPhase = 2; e.breakTimer = GameConstants.BreakerSwingTime; }
+                e.arm.localRotation = Quaternion.Euler(Mathf.Lerp(Up, Low, e.breakTimer / GameTuning.I.BreakerTellTime), 0f, 0f);
+                if (e.breakTimer <= 0f) { e.breakPhase = 2; e.breakTimer = GameTuning.I.BreakerSwingTime; }
             }
             else
             {
                 e.breakTimer -= dt;
-                e.arm.localRotation = Quaternion.Euler(Mathf.Lerp(Down, Up, e.breakTimer / GameConstants.BreakerSwingTime), 0f, 0f);
+                e.arm.localRotation = Quaternion.Euler(Mathf.Lerp(Down, Up, e.breakTimer / GameTuning.I.BreakerSwingTime), 0f, 0f);
                 if (e.breakTimer <= 0f)
                 {
                     float hit = e.dir > 0 ? e.breakTarget.thetaStart : e.breakTarget.thetaEnd; // target's near edge
                     SpawnExplosion(hit, e.y + 0.2f, 0xfbbf24, 12);
                     SmashPlatform(e.breakTarget);
                     e.breakTarget = null;
-                    e.breakCooldown = GameConstants.BreakerCooldown;
+                    e.breakCooldown = GameTuning.I.BreakerCooldown;
                 }
             }
         }
@@ -140,7 +140,7 @@ public partial class StageController
     {
         p.broken = true;
         p.mesh.SetActive(false);
-        smashed.Add((p, GameConstants.PlatformRespawnTime));
+        smashed.Add((p, GameTuning.I.PlatformRespawnTime));
         for (int k = 0; k < p.lengthCells; k += 2) SpawnExplosion(CylMath.CellToTheta(p.startCell + k), p.y, 0x94a3b8, 8);
         SoundFX.EnemyHit();
     }

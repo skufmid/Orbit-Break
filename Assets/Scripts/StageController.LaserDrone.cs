@@ -10,7 +10,7 @@ public partial class StageController
         e.t.SetParent(entityRoot, false);
         e.hull = new GameObject("Hull").transform;
         e.hull.SetParent(e.t, false);
-        e.hull.localPosition = Vector3.up * GameConstants.LaserEmitY;
+        e.hull.localPosition = Vector3.up * GameTuning.I.LaserEmitY;
         var body = Build.Lit(GameConstants.Hex(0xea580c), 0.35f, 0.55f);
         var dark = Build.Lit(GameConstants.Hex(0x1e293b));
         var lens = Build.Unlit(GameConstants.Hex(0xef4444));
@@ -31,7 +31,7 @@ public partial class StageController
     // other tier -> follow horizontally and fire up/down when on the player's column and within range.
     void UpdateLaserDrone(Enemy e, PlayerController player, float dt)
     {
-        const float R = GameConstants.LaserRange;
+        float R = GameTuning.I.LaserRange;
         float dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius; // cells, + = player to the right
         float dy = player.Y - e.y;
         bool sameTier = Mathf.Abs(dy) < GameConstants.TierSpacing * 0.5f;
@@ -44,22 +44,22 @@ public partial class StageController
             if (Mathf.Abs(dx) > stopAt)
             {
                 float next = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(e.speed * dt, CylMath.Rad(Mathf.Abs(dx) - stopAt)));
-                if (!World.Instance.WallBlocks(next, e.y + GameConstants.LaserEmitY - 0.4f, 0.8f)) e.theta = next; // hovers at a wall
+                if (!World.Instance.WallBlocks(next, e.y + GameTuning.I.LaserEmitY - 0.4f, 0.8f)) e.theta = next; // hovers at a wall
             }
             dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius;
             bool inRange = sameTier
                 ? Mathf.Abs(dx) <= R - 2f + 0.05f
-                : Mathf.Abs(dx) <= GameConstants.LaserAlignCells && Mathf.Abs(dy) <= R;
+                : Mathf.Abs(dx) <= GameTuning.I.LaserAlignCells && Mathf.Abs(dy) <= R;
             if (inRange && e.laserCooldown <= 0f)
             {
                 e.laserState = 1;
-                e.laserTimer = GameConstants.LaserWarnTime;
+                e.laserTimer = GameTuning.I.LaserWarnTime;
                 e.laserVertical = !sameTier;
                 e.laserDir = sameTier ? e.dir : (dy >= 0f ? 1 : -1);
                 e.laserTheta = e.theta;
-                e.laserY = e.y + GameConstants.LaserEmitY;
+                e.laserY = e.y + GameTuning.I.LaserEmitY;
                 // A wall cuts the line (warning and beam); it still fires into the wall.
-                e.laserLen = Mathf.Max(0.05f, World.Instance.RayToWall(e.laserTheta, e.laserY, e.laserDir, e.laserVertical, GameConstants.LaserRange));
+                e.laserLen = Mathf.Max(0.05f, World.Instance.RayToWall(e.laserTheta, e.laserY, e.laserDir, e.laserVertical, GameTuning.I.LaserRange));
                 e.beam = BuildBeam(e, 0.06f, warnMat);
             }
         }
@@ -69,9 +69,9 @@ public partial class StageController
             if (e.laserState == 1 && e.laserTimer <= 0f)
             {
                 Destroy(e.beam.gameObject);
-                e.beam = BuildBeam(e, GameConstants.LaserThickness, beamMat);
+                e.beam = BuildBeam(e, GameTuning.I.LaserThickness, beamMat);
                 e.laserState = 2;
-                e.laserTimer = GameConstants.LaserActiveTime;
+                e.laserTimer = GameTuning.I.LaserActiveTime;
                 SoundFX.Shoot();
             }
             else if (e.laserState == 2)
@@ -82,13 +82,13 @@ public partial class StageController
                     Destroy(e.beam.gameObject);
                     e.beam = null;
                     e.laserState = 0;
-                    e.laserCooldown = GameConstants.LaserCooldown;
+                    e.laserCooldown = GameTuning.I.LaserCooldown;
                 }
             }
         }
 
         e.walkPhase += dt;
-        e.hull.localPosition = Vector3.up * (GameConstants.LaserEmitY + Mathf.Sin(e.walkPhase * 4f) * 0.06f);
+        e.hull.localPosition = Vector3.up * (GameTuning.I.LaserEmitY + Mathf.Sin(e.walkPhase * 4f) * 0.06f);
         e.legL.Rotate(0f, 1440f * dt, 0f, Space.Self);
         e.legR.Rotate(0f, -1440f * dt, 0f, Space.Self);
         // Holds position while attacking (the beam is parented to it).
@@ -124,9 +124,9 @@ public partial class StageController
     static bool LaserHitsPlayer(Enemy e, PlayerController p)
     {
         float R = e.laserLen;
-        float half = GameConstants.LaserThickness * 0.5f;
-        float bodyLo = p.Y, bodyHi = p.Y + GameConstants.PlayerHeight;
-        float playerHalf = CylMath.Arc(GameConstants.PlayerHalfAng);
+        float half = GameTuning.I.LaserThickness * 0.5f;
+        float bodyLo = p.Y, bodyHi = p.Y + GameTuning.I.PlayerHeight;
+        float playerHalf = CylMath.Arc(GameTuning.I.PlayerHalfAng);
         if (e.laserVertical)
         {
             float lo = Mathf.Min(e.laserY, e.laserY + e.laserDir * R), hi = Mathf.Max(e.laserY, e.laserY + e.laserDir * R);

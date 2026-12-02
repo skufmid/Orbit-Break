@@ -69,7 +69,7 @@ public class World : MonoBehaviour
         var level = LevelData.Load(stage);
         int cells = level != null ? level.cells : GameConstants.StageCells(stage);
         CylMath.SetCells(cells);
-        RenderSettings.fogDensity = GameConstants.FogAtPlayer / CylMath.CamDepth; // same fog at the player as the HTML
+        RenderSettings.fogDensity = GameTuning.I.FogAtPlayer / CylMath.CamDepth; // same fog at the player as the HTML
         var cyl = Build.MeshObject("Cylinder", platformRoot, Build.CylinderSide(CylMath.CylRadius, GameConstants.CylHeight, 64), cylMat);
         cyl.transform.localPosition = Vector3.up * (GameConstants.CylHeight / 2f - 2f);
         // Show the grid: texture has 32 panels x 16 rings -> one panel per cell (edges at half cells), one ring per unit.
@@ -161,7 +161,7 @@ public class World : MonoBehaviour
         h.t = new GameObject("Heart").transform;
         h.t.SetParent(platformRoot, false);
         h.t.SetPositionAndRotation(CylMath.CylToWorld(h.theta, h.y), Quaternion.LookRotation(-CylMath.Outward(h.theta), Vector3.up));
-        h.t.localScale = Vector3.one * GameConstants.HeartScale;
+        h.t.localScale = Vector3.one * GameTuning.I.HeartScale;
         Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(0f, 0.02f, 0.05f), Vector3.one * 1.05f, Build.UnlitTransparent(GameConstants.Hex(0xf472b6, 0.22f)), "Glow");
         var mat = CachedMat(0xec4899, false);
         var d = Build.Prim(PrimitiveType.Cube, h.t, new Vector3(0f, -0.08f, 0f), new Vector3(0.5f, 0.5f, 0.3f), mat, "Point");
@@ -174,7 +174,7 @@ public class World : MonoBehaviour
     // Does a shot centred here overlap a heart (round shot core vs round crystal, any direction)? Returns it (else null).
     public Heart HeartAt(float theta, float y)
     {
-        const float reach = GameConstants.HeartRadius + GameConstants.HeartShotRadius;
+        float reach = GameTuning.I.HeartRadius + GameTuning.I.HeartShotRadius;
         foreach (var h in Hearts)
         {
             if (h.t == null) continue;
@@ -242,13 +242,13 @@ public class World : MonoBehaviour
     // at its platform's end cell or a cell before another mirror on its row, and then blocks the player. Returns the player's theta.
     public float PushMirrors(float theta, float y, int dir)
     {
-        float contact = CylMath.Rad(GameConstants.MirrorContact);
+        float contact = CylMath.Rad(GameTuning.I.MirrorContact);
         foreach (var m in Mirrors)
         {
             if (m.plat == null || y - m.plat.y < -0.5f || y - m.plat.y > 1.2f) continue; // jumping over it does not push
             float d = CylMath.AngleDiff(m.theta, theta) * dir; // how far the mirror is ahead of the player
             if (d <= 0f || d >= contact) continue;
-            float move = Mathf.Min(contact - d, CylMath.Rad(GameConstants.MirrorPushSpeed) * GameManager.Dt, Room(m, dir));
+            float move = Mathf.Min(contact - d, CylMath.Rad(GameTuning.I.MirrorPushSpeed) * GameManager.Dt, Room(m, dir));
             if (move > 0f)
             {
                 m.theta = CylMath.WrapAngle(m.theta + dir * move);
@@ -286,7 +286,7 @@ public class World : MonoBehaviour
     void Update()
     {
         if (!GameManager.IsPlaying) return;
-        float step = CylMath.Rad(GameConstants.MirrorSnapSpeed) * GameManager.Dt;
+        float step = CylMath.Rad(GameTuning.I.MirrorSnapSpeed) * GameManager.Dt;
         foreach (var m in Mirrors)
         {
             if (m.plat == null || Time.frameCount - m.pushFrame <= 1) continue;
@@ -365,7 +365,7 @@ public class World : MonoBehaviour
     // Port of resolveVerticalPlatform: applies gravity, lands on platforms when falling. Returns landed.
     public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, bool allowDrop, out Platform landedPlat)
     {
-        vy += (vy < 0f ? GameConstants.FallGravity : GameConstants.Gravity) * dt;
+        vy += (vy < 0f ? GameTuning.I.FallGravity : GameTuning.I.Gravity) * dt;
         float nextY = y + vy * dt;
         bool landed = false;
         landedPlat = null;

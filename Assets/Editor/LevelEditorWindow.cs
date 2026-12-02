@@ -607,7 +607,7 @@ public class LevelEditorWindow : EditorWindow
         var flyer = d.enemies.Find(e => e.type == LevelEnemyType.Boss && e.tier > 0);
         if (flyer != null)
         {
-            if (top * GameConstants.TierSpacing + GameConstants.ShotHeight + GameConstants.ProjRadius > flyer.tier * GameConstants.TierSpacing - GameConstants.BossHitBottom)
+            if (top * GameConstants.TierSpacing + GameConstants.ShotHeight + GameTuning.I.ProjRadius > flyer.tier * GameConstants.TierSpacing - GameTuning.I.BossHitBottom)
                 m.Add($"공중 보스({flyer.tier}층)가 {top}층에서 쏜 가로 탄 높이와 겹칩니다. 판정상 가로 탄은 막혀 있지만 눈으로는 맞는 것처럼 보입니다.");
             if (!d.mirrors.Exists(mi => d.HasPlatformCell(mi.tier, mi.cell))) m.Add("공중 보스는 거울로 위로 꺾은 탄에만 맞는데, 밀 수 있는(플랫폼 위) 거울이 없습니다.");
         }
@@ -689,7 +689,7 @@ public class LevelEditorWindow : EditorWindow
             float y = m.tier * GameConstants.TierSpacing + GameConstants.ShotHeight;
             Handles.DrawAAPolyLine(6f, Cyl(Th(m.cell - 0.5f), y + (m.slash ? -0.5f : 0.5f), R), Cyl(Th(m.cell + 0.5f), y + (m.slash ? 0.5f : -0.5f), R));
         }
-        foreach (var h in level.hearts) Mark(h.cell, h.tier, C(0xec4899), 0.6f * GameConstants.HeartScale, GameConstants.ShotHeight, "♥");
+        foreach (var h in level.hearts) Mark(h.cell, h.tier, C(0xec4899), 0.6f * GameTuning.I.HeartScale, GameConstants.ShotHeight, "♥");
         if (level.exitCell >= 0) Mark(level.exitCell, level.exitTier, C(0x10b981), 1.0f, 1f, "EXIT");
         Mark(level.playerCell, level.playerTier, C(0x38bdf8), 0.7f, 0.5f, "START");
         foreach (var e in level.enemies)

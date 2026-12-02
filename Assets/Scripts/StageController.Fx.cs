@@ -41,7 +41,7 @@ public partial class StageController
                 foreach (var p in World.Instance.Platforms)
                     if (!p.broken && prevY >= p.y && s.y <= p.y && CylMath.IsAngleInArc(s.theta, p.thetaStart, p.thetaEnd, p.isFullRing)) { burst = true; s.y = p.y; break; }
                 s.t.position = CylMath.CylToWorld(s.theta, s.y);
-                bool hit = Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameConstants.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameConstants.EnemyShotHitHalfY;
+                bool hit = Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY;
                 if (burst || hit)
                 {
                     SpawnExplosion(s.theta, s.y + 0.2f, 0xf97316, 12);
@@ -58,7 +58,7 @@ public partial class StageController
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
             if (World.Instance.InWall(s.theta, s.y, 0.1f)) { SpawnExplosion(s.theta, s.y, 0xa78bfa, 8); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             if (s.missile) s.t.rotation = CylMath.Facing(s.theta, s.dir);
-            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameConstants.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameConstants.EnemyShotHitHalfY)
+            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY)
             {
                 Destroy(s.t.gameObject);
                 shots.RemoveAt(i);

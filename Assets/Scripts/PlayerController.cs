@@ -12,7 +12,7 @@ public class PlayerController : MonoBehaviour
     public float Y;
     public float Vy;
     public int Facing = 1; // +1 = +theta (right on screen)
-    public int Hp = GameConstants.MaxHp;
+    public int Hp = 10; // set to GameTuning.MaxHp in Awake
     public float Invuln;
     public float PowerTime; // power item effect left (s): shot x2, every hit taken = 1
     public bool OnGround;
@@ -26,6 +26,7 @@ public class PlayerController : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        Hp = GameTuning.I.MaxHp;
         BuildModel();
     }
 
@@ -61,8 +62,8 @@ public class PlayerController : MonoBehaviour
         bool down = kb != null && (kb.sKey.isPressed || kb.downArrowKey.isPressed);
         bool jumpPressed = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
         bool shoot = (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()));
-        if (jumpPressed) jumpBuffer = GameConstants.JumpBufferTime;
-        if (shoot && !shootHeld) fireBuffer = GameConstants.FireBufferTime; // press edge (keyboard, mouse or touch)
+        if (jumpPressed) jumpBuffer = GameTuning.I.JumpBufferTime;
+        if (shoot && !shootHeld) fireBuffer = GameTuning.I.FireBufferTime; // press edge (keyboard, mouse or touch)
         shootHeld = shoot;
 
         // 1. Horizontal movement
@@ -71,7 +72,7 @@ public class PlayerController : MonoBehaviour
         {
             Facing = moveDir;
             float prevTheta = Theta;
-            Theta = CylMath.WrapAngle(Theta + moveDir * CylMath.Rad(GameConstants.PlayerSpeed) * dt);
+            Theta = CylMath.WrapAngle(Theta + moveDir * CylMath.Rad(GameTuning.I.PlayerSpeed) * dt);
             Theta = World.Instance.PushMirrors(Theta, Y, moveDir);
             Theta = World.Instance.BlockByWalls(Theta, prevTheta, Y);
             walkPhase += dt * 14f;
@@ -81,7 +82,7 @@ public class PlayerController : MonoBehaviour
         // 2. Drop-through & jump (buffer + coyote)
         if (down && OnGround && Y > 0.2f)
         {
-            dropTimer = GameConstants.DropTime;
+            dropTimer = GameTuning.I.DropTime;
             OnGround = false;
             Y -= 0.1f;
         }
@@ -91,7 +92,7 @@ public class PlayerController : MonoBehaviour
 
         if (jumpBuffer > 0f && coyoteTime > 0f)
         {
-            Vy = GameConstants.JumpVel;
+            Vy = GameTuning.I.JumpVel;
             SoundFX.Jump();
             OnGround = false;
             jumpBuffer = 0f;
@@ -100,7 +101,7 @@ public class PlayerController : MonoBehaviour
 
         float prevY = Y;
         OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropTimer > 0f, out _);
-        if (OnGround) coyoteTime = GameConstants.CoyoteTime;
+        if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
 
         if (PowerTime > 0f) PowerTime -= dt;
         UpdatePowerAura();
@@ -119,7 +120,7 @@ public class PlayerController : MonoBehaviour
         if (OnGround && (shoot || fireBuffer > 0f) && shootCooldown <= 0f)
         {
             PlayerProjectile.Fire(Theta, Y, Facing);
-            shootCooldown = GameConstants.ShootCooldown;
+            shootCooldown = GameTuning.I.ShootCooldown;
             fireBuffer = 0f;
         }
 
@@ -129,7 +130,7 @@ public class PlayerController : MonoBehaviour
     // Pulses while powered, blinks for the last PowerEndBlink seconds, off otherwise.
     void UpdatePowerAura()
     {
-        bool on = PowerTime > 0f && (PowerTime > GameConstants.PowerEndBlink || Mathf.FloorToInt(PowerTime * 8f) % 2 == 0);
+        bool on = PowerTime > 0f && (PowerTime > GameTuning.I.PowerEndBlink || Mathf.FloorToInt(PowerTime * 8f) % 2 == 0);
         powerAura.gameObject.SetActive(on);
         if (on) powerAura.localScale = new Vector3(1.3f, 1.8f, 1.3f) * (1f + 0.08f * Mathf.Sin(Time.time * 10f));
     }
@@ -144,12 +145,14 @@ public class PlayerController : MonoBehaviour
 
     void Start() => SyncTransform();
 
-    public void Damage(string reason, int amount = GameConstants.EnemyDamage)
+    public void Damage(string reason) => Damage(reason, GameTuning.I.EnemyDamage);
+
+    public void Damage(string reason, int amount)
     {
         if (Invuln > 0f || !GameManager.IsPlaying) return;
-        if (PowerTime > 0f) amount = Mathf.Min(amount, GameConstants.PowerDamageTaken);
+        if (PowerTime > 0f) amount = Mathf.Min(amount, GameTuning.I.PowerDamageTaken);
         Hp = Mathf.Max(0, Hp - amount);
-        Invuln = GameConstants.InvulnTime;
+        Invuln = GameTuning.I.InvulnTime;
         SoundFX.PlayerHit();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
         Damaged?.Invoke(reason);
@@ -167,6 +170,6 @@ public class PlayerController : MonoBehaviour
 
     public void Heal(int amount)
     {
-        Hp = Mathf.Min(GameConstants.MaxHp, Hp + amount);
+        Hp = Mathf.Min(GameTuning.I.MaxHp, Hp + amount);
     }
 }

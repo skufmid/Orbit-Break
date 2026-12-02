@@ -43,15 +43,15 @@ public partial class StageController
         {
             b.dir = CylMath.AngleDiff(player.Theta, b.theta) >= 0f ? 1 : -1;
             float nextB = CylMath.WrapAngle(b.theta + b.dir * b.speed * dt);
-            if (!world.WallBlocks(nextB, b.y, GameConstants.BossContactTop)) b.theta = nextB;
+            if (!world.WallBlocks(nextB, b.y, GameTuning.I.BossContactTop)) b.theta = nextB;
             b.walkPhase += dt * 8f;
 
             b.jumpTimer -= dt;
             if (b.jumpTimer <= 0f && b.onGround)
             {
-                b.vy = GameConstants.BossJumpVel;
+                b.vy = GameTuning.I.BossJumpVel;
                 b.onGround = false;
-                b.jumpTimer = GameConstants.BossJumpInterval + Random.value * GameConstants.BossJumpRand;
+                b.jumpTimer = GameTuning.I.BossJumpInterval + Random.value * GameTuning.I.BossJumpRand;
                 SoundFX.Jump();
             }
 
@@ -70,27 +70,27 @@ public partial class StageController
             b.walkPhase = 0f;
             b.attackElapsed += dt;
             // Upper missile flies one tier above the lower one (HTML 3.55 = 1.15 + its 2.4 gap, now TierSpacing).
-            float upper = GameConstants.BossMissileLowY + GameConstants.TierSpacing;
-            float y1 = b.y + (b.firstFloor == 1 ? GameConstants.BossMissileLowY : upper);
-            float y2 = b.y + (b.firstFloor == 1 ? upper : GameConstants.BossMissileLowY);
-            if (b.attackFired == 0 && b.attackElapsed >= GameConstants.BossVolley1Time)
+            float upper = GameTuning.I.BossMissileLowY + GameConstants.TierSpacing;
+            float y1 = b.y + (b.firstFloor == 1 ? GameTuning.I.BossMissileLowY : upper);
+            float y2 = b.y + (b.firstFloor == 1 ? upper : GameTuning.I.BossMissileLowY);
+            if (b.attackFired == 0 && b.attackElapsed >= GameTuning.I.BossVolley1Time)
             {
                 b.attackFired = 1;
                 FireBossMissile(b.theta, y1, -1);
                 FireBossMissile(b.theta, y1, 1);
                 SoundFX.Shoot();
             }
-            else if (b.attackFired == 1 && b.attackElapsed >= GameConstants.BossVolley2Time)
+            else if (b.attackFired == 1 && b.attackElapsed >= GameTuning.I.BossVolley2Time)
             {
                 b.attackFired = 2;
                 FireBossMissile(b.theta, y2, -1);
                 FireBossMissile(b.theta, y2, 1);
                 SoundFX.Shoot();
             }
-            if (b.attackElapsed >= GameConstants.BossAttackEnd)
+            if (b.attackElapsed >= GameTuning.I.BossAttackEnd)
             {
                 b.attacking = false;
-                b.stateTimer = GameConstants.BossAttackInterval + Random.value * GameConstants.BossAttackRand;
+                b.stateTimer = GameTuning.I.BossAttackInterval + Random.value * GameTuning.I.BossAttackRand;
             }
         }
 
@@ -101,7 +101,7 @@ public partial class StageController
         b.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
         b.core.color = GameConstants.Hex(b.attacking ? 0xf43f5e : 0xfef08a);
 
-        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameConstants.BossContactArc) && player.Y >= b.y - GameConstants.BossContactBottom && player.Y <= b.y + GameConstants.BossContactTop)
+        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameTuning.I.BossContactArc) && player.Y >= b.y - GameTuning.I.BossContactBottom && player.Y <= b.y + GameTuning.I.BossContactTop)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
     }
 
@@ -110,39 +110,39 @@ public partial class StageController
     {
         if (!b.attacking)
         {
-            float step = CylMath.Rad(GameConstants.FlyBossSpeed) * dt;
+            float step = CylMath.Rad(GameTuning.I.FlyBossSpeed) * dt;
             float nextF = CylMath.WrapAngle(b.theta + Mathf.Clamp(CylMath.AngleDiff(player.Theta, b.theta), -step, step));
-            if (!World.Instance.WallBlocks(nextF, b.y, GameConstants.BossContactTop)) b.theta = nextF;
+            if (!World.Instance.WallBlocks(nextF, b.y, GameTuning.I.BossContactTop)) b.theta = nextF;
             b.stateTimer -= dt;
             if (b.stateTimer <= 0f) { b.attacking = true; b.attackElapsed = 0f; b.attackFired = 0; }
         }
         else
         {
             b.attackElapsed += dt;
-            float spread = GameConstants.BombSpreadCells;
-            if (b.attackFired == 0 && b.attackElapsed >= GameConstants.BombVolley1Time)
+            float spread = GameTuning.I.BombSpreadCells;
+            if (b.attackFired == 0 && b.attackElapsed >= GameTuning.I.BombVolley1Time)
             {
                 b.attackFired = 1;
                 foreach (float c in new[] { -spread, 0f, spread }) DropBomb(b.theta + CylMath.Rad(c), b.y);
                 SoundFX.Shoot();
             }
-            else if (b.attackFired == 1 && b.attackElapsed >= GameConstants.BombVolley2Time)
+            else if (b.attackFired == 1 && b.attackElapsed >= GameTuning.I.BombVolley2Time)
             {
                 b.attackFired = 2;
                 foreach (float c in new[] { -spread / 2f, spread / 2f }) DropBomb(b.theta + CylMath.Rad(c), b.y);
                 SoundFX.Shoot();
             }
-            if (b.attackElapsed >= GameConstants.BossAttackEnd)
+            if (b.attackElapsed >= GameTuning.I.BossAttackEnd)
             {
                 b.attacking = false;
-                b.stateTimer = GameConstants.BossAttackInterval + Random.value * GameConstants.BossAttackRand;
+                b.stateTimer = GameTuning.I.BossAttackInterval + Random.value * GameTuning.I.BossAttackRand;
             }
         }
         b.walkPhase += dt * 3f;
-        b.y = b.hoverY + Mathf.Sin(b.walkPhase) * GameConstants.FlyBossBob;
+        b.y = b.hoverY + Mathf.Sin(b.walkPhase) * GameTuning.I.FlyBossBob;
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
         b.core.color = GameConstants.Hex(b.attacking ? 0xf43f5e : 0xfef08a);
-        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameConstants.BossContactArc) && player.Y >= b.y - GameConstants.BossContactBottom && player.Y <= b.y + GameConstants.BossContactTop)
+        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameTuning.I.BossContactArc) && player.Y >= b.y - GameTuning.I.BossContactBottom && player.Y <= b.y + GameTuning.I.BossContactTop)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
     }
 
@@ -153,7 +153,7 @@ public partial class StageController
         t.SetParent(entityRoot, false);
         Build.Prim(PrimitiveType.Sphere, t, Vector3.zero, Vector3.one * 0.42f, missileMat, "Body");
         Build.Prim(PrimitiveType.Cube, t, new Vector3(0, 0.26f, 0), new Vector3(0.14f, 0.16f, 0.14f), tipMat, "Fuse");
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta), y = y - 0.3f, dir = 1, speed = GameConstants.BombSpeed, life = 10f, bomb = true, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(theta), y = y - 0.3f, dir = 1, speed = GameTuning.I.BombSpeed, life = 10f, bomb = true, t = t });
     }
 
     void FireBossMissile(float theta, float y, int dir)
@@ -162,6 +162,6 @@ public partial class StageController
         t.SetParent(entityRoot, false);
         Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.24f, 0.24f, 0.55f), missileMat, "Body");
         Build.Prim(PrimitiveType.Cube, t, new Vector3(0, 0, 0.32f), new Vector3(0.18f, 0.18f, 0.2f), tipMat, "Tip");
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameConstants.BossMissileSpeed), life = GameConstants.BossMissileLife, missile = true, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameTuning.I.BossMissileSpeed), life = GameTuning.I.BossMissileLife, missile = true, t = t });
     }
 }

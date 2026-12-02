@@ -10,7 +10,7 @@ public partial class StageController
         var e = new Enemy
         {
             shield = true, smart = smart, theta = theta, y = p.y, plat = p, dir = dir, shieldSide = side,
-            hp = GameConstants.ShieldHp,
+            hp = GameTuning.I.ShieldHp,
         };
         BuildShieldSoldierMesh(e);
         enemies.Add(e);
@@ -59,11 +59,11 @@ public partial class StageController
     static void ShieldArrivals(Enemy e, out float minus, out float plus)
     {
         minus = plus = float.MaxValue;
-        float speed = CylMath.Rad(GameConstants.ProjSpeed);
+        float speed = CylMath.Rad(GameTuning.I.ProjSpeed);
         foreach (var pr in PlayerProjectile.All)
         {
             if (pr.HitTargets.Contains(e) || pr.Dir == 0) continue; // already hit it (piercing shots never hit twice) / vertical: shields ignore it
-            if (Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) >= GameConstants.ProjRadius + GameConstants.EnemyHitHalfY) continue;
+            if (Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY)) >= GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY) continue;
             float t = Mathf.Repeat(CylMath.AngleDiff(e.theta, pr.Theta) * pr.Dir, Mathf.PI * 2f) / speed;
             if (pr.Dir > 0) minus = Mathf.Min(minus, t); else plus = Mathf.Min(plus, t);
         }
@@ -76,12 +76,12 @@ public partial class StageController
             // Stands still. Covers a side a shot will reach within ShieldSmartTurnLead; with shots due from both sides it
             // keeps its side; otherwise it covers the player's side (shortest way round).
             ShieldArrivals(e, out float minus, out float plus);
-            bool m = minus <= GameConstants.ShieldSmartTurnLead, pl = plus <= GameConstants.ShieldSmartTurnLead;
+            bool m = minus <= GameTuning.I.ShieldSmartTurnLead, pl = plus <= GameTuning.I.ShieldSmartTurnLead;
             float toPlayer = CylMath.AngleDiff(player.Theta, e.theta);
             // Once shots were due from both sides, hold until the open side is clear, so blocking the first one never turns it.
             if (m && pl) e.shieldHold = true; else if (!(e.shieldSide < 0 ? pl : m)) e.shieldHold = false;
             int want = e.shieldHold ? e.shieldSide : m ? -1 : pl ? 1 : Mathf.Abs(toPlayer) > 0.01f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide;
-            if (want != e.shieldSide) { e.shieldSide = want; e.turnTimer = GameConstants.ShieldTurnFlash; }
+            if (want != e.shieldSide) { e.shieldSide = want; e.turnTimer = GameTuning.I.ShieldTurnFlash; }
             e.dir = e.shieldSide; // faces its shield
             e.turnTimer -= dt;
         }

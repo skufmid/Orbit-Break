@@ -37,11 +37,11 @@ public class CameraFollow : MonoBehaviour
         }
         // Derived from the cell count each frame (stages may change it): distance, height, aim and FOV.
         float dist = CylMath.CamDistance, depth = CylMath.CamDepth;
-        float height = GameConstants.CamPitch * depth;
+        float height = GameTuning.I.CamPitch * depth;
         bool fly = StageController.Instance != null && StageController.Instance.FlyingBossActive;
         flyMix += ((fly ? 1f : 0f) - flyMix) * Mathf.Min(1f, Time.unscaledDeltaTime * 3f);
-        float center = Mathf.Lerp(GameConstants.CamFrameCenter, GameConstants.FlyBossCamCenter, flyMix);
-        cam.fieldOfView = 2f * Mathf.Atan(Mathf.Lerp(GameConstants.CamHalfHeight, GameConstants.FlyBossCamHalfHeight, flyMix) / depth) * Mathf.Rad2Deg;
+        float center = Mathf.Lerp(GameTuning.I.CamFrameCenter, GameTuning.I.FlyBossCamCenter, flyMix);
+        cam.fieldOfView = 2f * Mathf.Atan(Mathf.Lerp(GameTuning.I.CamHalfHeight, GameTuning.I.FlyBossCamHalfHeight, flyMix) / depth) * Mathf.Rad2Deg;
         transform.position = CylMath.CylToWorld(camTheta, camY + height, dist);
         // Aim so the line of sight passes `center` above the feet at the player's depth.
         transform.LookAt(new Vector3(0f, camY + height - (height - center) * dist / depth, 0f));

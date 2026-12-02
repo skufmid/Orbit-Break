@@ -71,13 +71,13 @@ public partial class StageController : MonoBehaviour
         SoundFX.WaveClear();
         Destroy(h.t.gameObject);
         h.t = null;
-        heartTimer = GameConstants.HeartRestartDelay;
+        heartTimer = GameTuning.I.HeartRestartDelay;
         foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
         foreach (var s in shots) Destroy(s.t.gameObject);
         shots.Clear();
         var player = PlayerController.Instance;
         player.Invuln = 0f; // the heart always costs its 1 HP, even right after another hit
-        player.Damage("하트가 부서졌습니다!", GameConstants.HeartBreakDamage);
+        player.Damage("하트가 부서졌습니다!", GameTuning.I.HeartBreakDamage);
         if (player.Hp <= 0) heartTimer = 0f; // game over instead of a restart
     }
 
@@ -189,11 +189,11 @@ public partial class StageController : MonoBehaviour
         var e = new Enemy
         {
             shooter = shooter, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = dir,
-            speed = CylMath.Rad(shooter ? (w2 ? GameConstants.Shooter2Speed : GameConstants.Shooter1Speed) : (w2 ? GameConstants.Walker2Speed : GameConstants.Walker1Speed)),
-            hp = drone ? GameConstants.LaserDroneHp : shooter ? (w2 ? GameConstants.Shooter2Hp : GameConstants.Shooter1Hp) : (w2 ? GameConstants.Walker2Hp : GameConstants.Walker1Hp), plat = p,
-            shootTimer = GameConstants.ShooterFirstShotMin + Random.value * GameConstants.ShooterFirstShotRand, walkPhase = Random.value * 6f,
+            speed = CylMath.Rad(shooter ? (w2 ? GameTuning.I.Shooter2Speed : GameTuning.I.Shooter1Speed) : (w2 ? GameTuning.I.Walker2Speed : GameTuning.I.Walker1Speed)),
+            hp = drone ? GameTuning.I.LaserDroneHp : shooter ? (w2 ? GameTuning.I.Shooter2Hp : GameTuning.I.Shooter1Hp) : (w2 ? GameTuning.I.Walker2Hp : GameTuning.I.Walker1Hp), plat = p,
+            shootTimer = GameTuning.I.ShooterFirstShotMin + Random.value * GameTuning.I.ShooterFirstShotRand, walkPhase = Random.value * 6f,
         };
-        if (drone) { e.speed = CylMath.Rad(GameConstants.LaserDroneSpeed); BuildLaserDroneMesh(e); }
+        if (drone) { e.speed = CylMath.Rad(GameTuning.I.LaserDroneSpeed); BuildLaserDroneMesh(e); }
         else BuildEnemyMesh(e);
         enemies.Add(e);
     }
@@ -201,8 +201,8 @@ public partial class StageController : MonoBehaviour
     // y > 0 (a LevelData boss on tier >= 1): flying boss hovering at y.
     void SpawnBoss(float theta, float y, StageInfo info)
     {
-        int bossHp = GameConstants.BossBaseHp + GameConstants.BossHpPerWorld * (info.world - 1);
-        boss = new Boss { theta = theta, y = y, hoverY = y, flying = y > 0f, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameConstants.BossSpeed), stateTimer = GameConstants.BossFirstAttackDelay, jumpTimer = GameConstants.BossFirstJumpDelay };
+        int bossHp = GameTuning.I.BossBaseHp + GameTuning.I.BossHpPerWorld * (info.world - 1);
+        boss = new Boss { theta = theta, y = y, hoverY = y, flying = y > 0f, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameTuning.I.BossSpeed), stateTimer = GameTuning.I.BossFirstAttackDelay, jumpTimer = GameTuning.I.BossFirstJumpDelay };
         BuildBossMesh(boss);
     }
 
@@ -251,12 +251,12 @@ public partial class StageController : MonoBehaviour
     // Returns true when a shield blocked the shot; the caller destroys it.
     public bool ProjectileHits(PlayerProjectile pr)
     {
-        int dmg = GameConstants.PlayerShotDamage * (pr.Powered ? GameConstants.PowerShotMult : 1); // decided when fired
+        int dmg = GameTuning.I.PlayerShotDamage * (pr.Powered ? GameTuning.I.PowerShotMult : 1); // decided when fired
         for (int j = enemies.Count - 1; j >= 0; j--)
         {
             var e = enemies[j];
             if (pr.HitTargets.Contains(e)) continue;
-            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameConstants.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) < GameConstants.ProjRadius + GameConstants.EnemyHitHalfY)
+            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY)
             {
                 if (ShieldBlocks(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0x93c5fd, 14); return true; }
                 pr.HitTargets.Add(e);
@@ -268,13 +268,13 @@ public partial class StageController : MonoBehaviour
                     CancelBreak(e);
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
-                    AddScore(e.breaker ? GameConstants.ScoreBreaker : e.shield ? GameConstants.ScoreShield : e.drone ? GameConstants.ScoreLaserDrone : e.shooter ? GameConstants.ScoreShooter : GameConstants.ScoreWalker); // a laser beam is parented to the drone and dies with it
+                    AddScore(e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
             }
         }
 
         if (boss != null && !pr.HitTargets.Contains(boss) && (!boss.flying || pr.VDir != 0) // a flying boss is hurt only by mirror-reflected vertical shots
-            && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameConstants.BossHitArc) && pr.Y >= boss.y - GameConstants.BossHitBottom && pr.Y <= boss.y + GameConstants.BossHitTop)
+            && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameTuning.I.BossHitArc) && pr.Y >= boss.y - GameTuning.I.BossHitBottom && pr.Y <= boss.y + GameTuning.I.BossHitTop)
         {
             pr.HitTargets.Add(boss);
             boss.hp -= dmg;
@@ -286,9 +286,9 @@ public partial class StageController : MonoBehaviour
                 SpawnExplosion(boss.theta, boss.y + 3.5f, 0xf43f5e, 28);
                 Destroy(boss.t.gameObject);
                 boss = null;
-                AddScore(GameConstants.ScoreBoss);
+                AddScore(GameTuning.I.ScoreBoss);
                 SoundFX.WaveClear();
-                bossClearTimer = GameConstants.BossClearDelay;
+                bossClearTimer = GameTuning.I.BossClearDelay;
             }
         }
         return false;
@@ -351,7 +351,7 @@ public partial class StageController : MonoBehaviour
             if (ExitOpen)
             {
                 doorPortal.color = GameConstants.Hex(0x34d399, 0.65f + 0.3f * Mathf.Sin(Time.time * 6f));
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameConstants.ExitEnterArc) && Mathf.Abs(player.Y - exitY) < GameConstants.ExitEnterY) { AdvanceToNextStage(); return; }
+                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameTuning.I.ExitEnterArc) && Mathf.Abs(player.Y - exitY) < GameTuning.I.ExitEnterY) { AdvanceToNextStage(); return; }
             }
         }
     }
@@ -363,8 +363,8 @@ public partial class StageController : MonoBehaviour
         var gm = GameManager.Instance;
         var player = PlayerController.Instance;
         gm.Stage += 1;
-        gm.Score += GameConstants.ScoreStageClear;
-        if (player.Hp < GameConstants.MaxHp) player.Heal(GameConstants.StageClearHeal);
+        gm.Score += GameTuning.I.ScoreStageClear;
+        if (player.Hp < GameTuning.I.MaxHp) player.Heal(GameTuning.I.StageClearHeal);
         SoundFX.WaveClear();
         if (exitDoor != null) SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 22);
 

@@ -1,0 +1,197 @@
+using UnityEngine;
+
+// Gameplay numbers the designer edits in the Inspector: Assets/Resources/GameTuning.asset. Code reads GameTuning.I.X every time,
+// so most edits apply at once in Play (values copied when something spawns - enemy HP/speed, boss HP - apply from its next spawn).
+// Play-mode edits to an asset are NOT undone when Play stops. The defaults below are the original GameConstants values.
+// Grid/level geometry stays in GameConstants (changing it would break the level assets).
+[CreateAssetMenu(menuName = "Orbit Breaker/Game Tuning")]
+public class GameTuning : ScriptableObject
+{
+    static GameTuning instance, fallback;
+    public static GameTuning I
+    {
+        get
+        {
+            if (instance == null) instance = Resources.Load<GameTuning>("GameTuning");
+            if (instance != null) return instance;
+            if (fallback == null) // not cached as `instance`, so the asset is picked up once it exists
+            {
+                Debug.LogError("[OrbitBreaker] Assets/Resources/GameTuning.asset 이 없습니다. 기본값으로 실행합니다.");
+                fallback = CreateInstance<GameTuning>();
+            }
+            return fallback;
+        }
+    }
+
+    [Header("플레이어")]
+    [Tooltip("최대 체력 (게임 시작 체력)")] public int MaxHp = 10;
+    [Tooltip("피격 후 무적 시간 (초)")] public float InvulnTime = 1.2f;
+    [Tooltip("스테이지 클리어 시 회복량")] public int StageClearHeal = 2;
+    [Tooltip("이동 속도 (칸/초)")] public float PlayerSpeed = 13f;
+    [Tooltip("점프 초속. 최고점 = v²/(2×중력) ≈ 2.61: 한 층(2칸)만 오른다. 많이 올리면 두 층을 넘는다")] public float JumpVel = 18.0f;
+    [Tooltip("상승 중 중력 (음수). 플레이어·적·보스 공통")] public float Gravity = -62.0f;
+    [Tooltip("하강 중 중력 (음수)")] public float FallGravity = -124.0f;
+    [Tooltip("점프 입력 버퍼 (초)")] public float JumpBufferTime = 0.14f;
+    [Tooltip("발판을 떠난 뒤에도 점프되는 유예 (초)")] public float CoyoteTime = 0.11f;
+    [Tooltip("아래+점프로 발판을 뚫고 내려가는 시간 (초)")] public float DropTime = 0.22f;
+    [Tooltip("발사 쿨다운 (초)")] public float ShootCooldown = 0.55f;
+    [Tooltip("공중에서 누른 발사를 기억했다가 착지 때 쏘는 시간 (초)")] public float FireBufferTime = 0.14f;
+    [Tooltip("판정 키 (레이저 판정)")] public float PlayerHeight = 1.35f;
+    [Tooltip("판정 반폭 (HTML 라디안, 레이저 판정)")] public float PlayerHalfAng = 0.085f;
+
+    [Header("내 탄")]
+    [Tooltip("속도 (칸/초). 거울로 꺾인 세로 탄도 같다")] public float ProjSpeed = 14f;
+    [Tooltip("이 바퀴 수만큼 가면 사라진다 (36칸 기준 1.5 = 54칸)")] public float ProjMaxRev = 1.5f;
+    [Tooltip("이 바퀴 수부터 흐려진다")] public float ProjFadeRev = 1.15f;
+    [Tooltip("판정 반지름 (적·보스·나 세로 판정에 더함)")] public float ProjRadius = 0.68f;
+    [Tooltip("이만큼 가야 나를 맞힐 수 있다 (HTML 라디안, 거울 반사마다 다시 셈)")] public float ProjArmAngle = 0.42f;
+    [Tooltip("피해 (적·보스, 돌아와 나를 맞혀도 같음)")] public int PlayerShotDamage = 2;
+
+    [Header("적 공통")]
+    [Tooltip("적의 모든 공격 피해 (접촉, 탄, 미사일, 레이저, 폭탄)")] public int EnemyDamage = 2;
+    [Tooltip("내 탄이 적을 맞히는 가로 폭 (HTML 라디안)")] public float EnemyHitArc = 0.19f;
+    [Tooltip("내 탄 판정 중심 높이 (발 위)")] public float EnemyHitCenterY = 0.65f;
+    [Tooltip("내 탄 판정 세로 반폭")] public float EnemyHitHalfY = 0.55f;
+    [Tooltip("몸 접촉 가로 폭 (HTML 라디안)")] public float EnemyContactArc = 0.13f;
+    [Tooltip("몸 접촉 세로 거리")] public float EnemyContactY = 0.95f;
+    [Tooltip("적 탄·미사일·폭탄이 나를 맞히는 가로 폭 (HTML 라디안)")] public float EnemyShotHitArc = 0.12f;
+    [Tooltip("적 탄이 나를 맞히는 세로 반폭")] public float EnemyShotHitHalfY = 0.65f;
+
+    [Header("걷는 적 (월드 1 / 2+)")]
+    public int Walker1Hp = 2;
+    public int Walker2Hp = 3;
+    [Tooltip("칸/초")] public float Walker1Speed = 3f;
+    [Tooltip("칸/초")] public float Walker2Speed = 3f;
+    [Tooltip("추적형: 플레이어가 가로로 이만큼(칸) 이상 떨어져 있으면 다음 발판으로 점프")] public float ChaserGapJumpCells = 2f;
+    [Tooltip("추적형: 착지 후 다시 점프하기까지 (초)")] public float ChaserJumpCooldown = 1f;
+    [Tooltip("거미 Walk 애니메이션 배속")] public float WalkerAnimSpeed = 1.5f;
+    public int ScoreWalker = 100;
+
+    [Header("사격형 (월드 1 / 2+)")]
+    public int Shooter1Hp = 4;
+    public int Shooter2Hp = 4;
+    [Tooltip("칸/초")] public float Shooter1Speed = 2f;
+    [Tooltip("칸/초")] public float Shooter2Speed = 3f;
+    [Tooltip("탄 속도 (칸/초)")] public float Shooter1BoltSpeed = 5f;
+    [Tooltip("탄 속도 (칸/초)")] public float Shooter2BoltSpeed = 5.5f;
+    [Tooltip("사격 간격 (초) + 랜덤(아래)")] public float Shooter1FireInterval = 2.3f;
+    [Tooltip("사격 간격 (초) + 랜덤(아래)")] public float Shooter2FireInterval = 3.3f;
+    [Tooltip("사격 간격에 더하는 랜덤 최대 (초)")] public float ShooterFireRand = 1.4f;
+    [Tooltip("첫 발 최소 (초)")] public float ShooterFirstShotMin = 1.5f;
+    [Tooltip("첫 발에 더하는 랜덤 최대 (초)")] public float ShooterFirstShotRand = 2.0f;
+    [Tooltip("플레이어가 이 가로 거리 안이어야 쏜다 (HTML 라디안)")] public float ShooterFireRangeArc = 1.3f;
+    [Tooltip("플레이어가 이 높이 차 안이어야 쏜다")] public float ShooterFireRangeY = 3.0f;
+    [Tooltip("탄 수명 (초)")] public float EnemyBoltLife = 3.4f;
+    public int ScoreShooter = 150;
+
+    [Header("레이저 드론")]
+    public int LaserDroneHp = 4;
+    [Tooltip("칸/초")] public float LaserDroneSpeed = 5f;
+    [Tooltip("레이저 길이 (칸, 가로·세로). 같은 층에서는 (사거리-2)칸까지 다가간다")] public float LaserRange = 5f;
+    [Tooltip("빨간 경고선 (초)")] public float LaserWarnTime = 0.6f;
+    [Tooltip("레이저가 피해를 주는 시간 (초)")] public float LaserActiveTime = 0.25f;
+    [Tooltip("공격 뒤 쿨다운 (초)")] public float LaserCooldown = 1.65f;
+    [Tooltip("레이저 굵기 (보이는 굵기와 판정)")] public float LaserThickness = 0.3f;
+    [Tooltip("세로 레이저: 같은 열로 보는 가로 오차 (칸)")] public float LaserAlignCells = 0.25f;
+    [Tooltip("떠 있는 높이 = 몸통 중심·레이저 높이 (층 위)")] public float LaserEmitY = 0.7f;
+    public int ScoreLaserDrone = 200;
+
+    [Header("방패병")]
+    public int ShieldHp = 4;
+    [Tooltip("Smart: 내 탄이 이 시간(초) 안에 닿을 쪽으로 방패를 돌린다")] public float ShieldSmartTurnLead = 2f;
+    [Tooltip("방패가 돌 때 노랗게 번쩍이는 시간 (초)")] public float ShieldTurnFlash = 0.25f;
+    public int ScoreShield = 200;
+
+    [Header("지면 파괴병")]
+    public int BreakerHp = 6;
+    [Tooltip("순찰 (칸/초)")] public float BreakerSpeed = 2.5f;
+    [Tooltip("내려치러 끝으로 갈 때 (칸/초)")] public float BreakerRushSpeed = 4f;
+    [Tooltip("망치 들기 = 예고 (초)")] public float BreakerTellTime = 0.8f;
+    [Tooltip("내려치기 (초)")] public float BreakerSwingTime = 0.15f;
+    [Tooltip("파괴 후 다음 파괴까지 (초)")] public float BreakerCooldown = 3f;
+    [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 5f;
+    public int ScoreBreaker = 200;
+
+    [Header("보스 (지상)")]
+    [Tooltip("체력 = 기본 + 월드당 × (월드-1)")] public int BossBaseHp = 30;
+    public int BossHpPerWorld = 10;
+    [Tooltip("칸/초")] public float BossSpeed = 6f;
+    [Tooltip("점프 초속 (최고점 ≈ 1.77, 첫 층 아래)")] public float BossJumpVel = 14.8f;
+    [Tooltip("첫 공격까지 (초, 공중 보스도)")] public float BossFirstAttackDelay = 3.0f;
+    public float BossFirstJumpDelay = 0.8f;
+    public float BossJumpInterval = 1.1f;
+    public float BossJumpRand = 0.6f;
+    [Tooltip("공격 시작 후 첫 미사일 (초)")] public float BossVolley1Time = 0.25f;
+    [Tooltip("공격 시작 후 두 번째 미사일 (초)")] public float BossVolley2Time = 1.45f;
+    [Tooltip("공격 길이 (초, 공중 보스도)")] public float BossAttackEnd = 1.85f;
+    [Tooltip("공격 사이 쉬는 시간 (초) + 랜덤 (공중 보스도)")] public float BossAttackInterval = 3.0f;
+    public float BossAttackRand = 1.0f;
+    [Tooltip("아래 미사일 높이 (발 위). 위 미사일은 + 층 간격")] public float BossMissileLowY = 1.15f;
+    [Tooltip("칸/초")] public float BossMissileSpeed = 7f;
+    [Tooltip("초")] public float BossMissileLife = 4.2f;
+    [Tooltip("처치 후 다음 스테이지까지 (초)")] public float BossClearDelay = 1.3f;
+    [Tooltip("내 탄 판정 가로 폭 (HTML 라디안)")] public float BossHitArc = 0.28f;
+    public float BossHitBottom = 0.4f;
+    public float BossHitTop = 5.2f;
+    [Tooltip("몸 접촉 가로 폭 (HTML 라디안)")] public float BossContactArc = 0.22f;
+    public float BossContactBottom = 0.5f;
+    public float BossContactTop = 4.9f;
+    public int ScoreBoss = 1000;
+
+    [Header("보스 (공중)")]
+    [Tooltip("칸/초")] public float FlyBossSpeed = 2f;
+    [Tooltip("위아래 흔들림 크기")] public float FlyBossBob = 0.2f;
+    [Tooltip("폭탄 낙하 (칸/초)")] public float BombSpeed = 6f;
+    [Tooltip("-2·0·+2칸 폭탄 (초)")] public float BombVolley1Time = 0.45f;
+    [Tooltip("-1·+1칸 폭탄 (초)")] public float BombVolley2Time = 1.25f;
+    [Tooltip("폭탄 간격 (칸)")] public float BombSpreadCells = 2f;
+    [Tooltip("공중 보스 중 카메라 화면 중심 (발 위)")] public float FlyBossCamCenter = 5f;
+    [Tooltip("공중 보스 중 화면 위아래 반폭")] public float FlyBossCamHalfHeight = 6.5f;
+
+    [Header("파워 아이템")]
+    [Tooltip("스테이지 시작 후 생성 (초)")] public float PowerSpawnDelay = 5f;
+    [Tooltip("생성 후 깜박임 시작 (초)")] public float PowerBlinkAfter = 5f;
+    [Tooltip("깜박임 시작 후 사라짐 (초)")] public float PowerVanishAfterBlink = 10f;
+    [Tooltip("놓친 뒤 다시 생성 (초)")] public float PowerRespawnDelay = 5f;
+    [Tooltip("효과 시간 (초)")] public float PowerDuration = 10f;
+    [Tooltip("마지막 몇 초 오라가 깜박")] public float PowerEndBlink = 2f;
+    [Tooltip("내 탄 피해 배수")] public int PowerShotMult = 2;
+    [Tooltip("파워 중 받는 피해 (모든 피격)")] public int PowerDamageTaken = 1;
+    [Tooltip("일반 스테이지 생성 층 (최소, 바닥 = 0)")] public int PowerTierMin = 2;
+    [Tooltip("일반 스테이지 생성 층 (최대)")] public int PowerTierMax = 3;
+    [Tooltip("보스 스테이지: 플레이어에서 이만큼 칸 떨어진 곳 (최소)")] public int PowerBossMinCells = 5;
+    public int PowerBossMaxCells = 6;
+    [Tooltip("먹는 가로 거리 (칸)")] public float PowerPickupCells = 0.7f;
+    [Tooltip("먹는 세로 거리")] public float PowerPickupY = 1.0f;
+
+    [Header("하트")]
+    [Tooltip("크기 배수 (판정 반지름 = 0.4 × 배수). 보이는 크기는 프리팹")] public float HeartScale = 1.3f;
+    [Tooltip("하트를 맞히는 내 탄 심 반지름 (칸)")] public float HeartShotRadius = 0.35f;
+    [Tooltip("부서질 때 잃는 체력")] public int HeartBreakDamage = 1;
+    [Tooltip("부서진 뒤 재시작까지 배너 (초)")] public float HeartRestartDelay = 1.5f;
+
+    [Header("거울")]
+    [Tooltip("밀리는 속도 (칸/초)")] public float MirrorPushSpeed = 7f;
+    [Tooltip("플레이어와 거울 중심이 닿는 거리 (칸)")] public float MirrorContact = 0.8f;
+    [Tooltip("놓은 거울이 칸 중심으로 미끄러지는 속도 (칸/초)")] public float MirrorSnapSpeed = 4f;
+
+    [Header("출구")]
+    [Tooltip("들어가는 가로 폭 (HTML 라디안)")] public float ExitEnterArc = 0.22f;
+    [Tooltip("들어가는 세로 거리")] public float ExitEnterY = 1.15f;
+
+    [Header("카메라")]
+    [Tooltip("화면에 보이는 칸 수 (카메라 거리·안개)")] public float CamVisibleCells = 16f;
+    [Tooltip("플레이어 깊이에서 화면 위아래 반폭")] public float CamHalfHeight = 5.0f;
+    [Tooltip("카메라 높이 / 깊이")] public float CamPitch = 0.16f;
+    [Tooltip("화면 중심 (발 위)")] public float CamFrameCenter = 1.5f;
+    [Tooltip("플레이어 위치 안개 농도")] public float FogAtPlayer = 0.248f;
+
+    [Header("점수")]
+    public int ScoreStageClear = 300;
+
+    // Derived values
+    public float ProjMaxAngle => ProjMaxRev * Mathf.PI * 2f;
+    public float ProjFadeStart => ProjFadeRev * Mathf.PI * 2f;
+    public float PowerViewCells => CamVisibleCells / 2f; // cells left/right of the player that are on screen
+    public float HeartRadius => 0.4f * HeartScale;       // cells, crystal body around its centre
+}

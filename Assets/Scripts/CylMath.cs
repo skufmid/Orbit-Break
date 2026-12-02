@@ -12,7 +12,7 @@ public static class CylMath
     public static float PlayRadius => Cells / TwoPi;                        // walk circle = Cells units long
     public static float CylRadius => PlayRadius - GameConstants.WalkOffset;
     // +0.5 cell so the outermost counted cells are not exactly on the silhouette.
-    public static float CamDistance => PlayRadius / Mathf.Max(0.05f, Mathf.Cos(Mathf.PI * (GameConstants.CamVisibleCells + 0.5f) / Cells));
+    public static float CamDistance => PlayRadius / Mathf.Max(0.05f, Mathf.Cos(Mathf.PI * (GameTuning.I.CamVisibleCells + 0.5f) / Cells));
     public static float CamDepth => CamDistance - PlayRadius; // camera to walk ring (player)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

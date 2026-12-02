@@ -28,13 +28,23 @@ public class GameManager : MonoBehaviour
     }
 
     public static float Dt => Mathf.Min(GameConstants.MaxDt, Time.deltaTime);
-    public static bool IsPlaying => Instance == null || Instance.State == GameState.Playing;
+    public static bool IsPlaying => Instance != null && Instance.State == GameState.Playing;
 
     void Awake()
     {
         Instance = this;
         State = GameState.Start;
     }
+
+#if UNITY_EDITOR
+    // Scripts recompiled during Play (hot reload) wipe every static Instance and Awake never reruns, so the game can't go on.
+    void OnEnable()
+    {
+        if (Instance != null) return;
+        Debug.LogWarning("[OrbitBreaker] 플레이 중에 스크립트가 다시 컴파일되어 플레이를 멈춥니다. 다시 Play 하세요.");
+        UnityEditor.EditorApplication.isPlaying = false;
+    }
+#endif
 
     public void EndGame(string reason)
     {

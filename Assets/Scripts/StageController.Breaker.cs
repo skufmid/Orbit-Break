@@ -21,25 +21,13 @@ public partial class StageController
         enemies.Add(e);
     }
 
-    // Stocky brown-amber body, grey helmet with an orange visor, and a big hammer on a shoulder pivot (e.arm).
+    // Look: Prefabs/PlatformBreaker. LegL/LegR swing; HammerArm (shoulder pivot) is pitched by the code.
     void BuildBreakerMesh(Enemy e)
     {
-        e.t = new GameObject("PlatformBreaker").transform;
-        e.t.SetParent(entityRoot, false);
-        var body = Build.Lit(GameConstants.Hex(0xb45309), 0.45f, 0.4f);
-        var dark = Build.Lit(GameConstants.Hex(0x1e293b));
-        var steel = Build.Lit(GameConstants.Hex(0x94a3b8), 0.3f, 0.8f);
-        var visor = Build.Unlit(GameConstants.Hex(0xfb923c));
-        e.legL = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.2f, -0.14f), new Vector3(0.24f, 0.4f, 0.22f), dark, "LegL").transform;
-        e.legR = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.2f, 0.14f), new Vector3(0.24f, 0.4f, 0.22f), dark, "LegR").transform;
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.78f, 0), new Vector3(0.6f, 0.76f, 0.66f), body, "Body");
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.32f, 0), new Vector3(0.42f, 0.34f, 0.44f), steel, "Helmet");
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.32f, 0.12f), new Vector3(0.44f, 0.1f, 0.26f), visor, "Visor");
-        e.arm = new GameObject("HammerArm").transform;
-        e.arm.SetParent(e.t, false);
-        e.arm.localPosition = new Vector3(0.38f, 1.0f, 0f); // outward side, shoulder height
-        Build.Prim(PrimitiveType.Cube, e.arm, new Vector3(0, 0, 0.45f), new Vector3(0.08f, 0.08f, 0.9f), dark, "Handle");
-        Build.Prim(PrimitiveType.Cube, e.arm, new Vector3(0, 0, 0.95f), new Vector3(0.34f, 0.34f, 0.24f), steel, "Head");
+        e.t = Build.Spawn("PlatformBreaker", entityRoot);
+        e.legL = Build.Child(e.t, "LegL");
+        e.legR = Build.Child(e.t, "LegR");
+        e.arm = Build.Child(e.t, "HammerArm");
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 

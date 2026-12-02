@@ -2,37 +2,16 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Boss { public float theta, y, vy, speed, stateTimer, jumpTimer, attackElapsed, walkPhase, hoverY; public bool onGround = true, attacking, flying; public int dir = -1, hp, maxHp, attackFired, firstFloor = 1; public Transform t, legL, legR; public Material core; }
+    class Boss { public float theta, y, vy, speed, stateTimer, jumpTimer, attackElapsed, walkPhase, hoverY; public bool onGround = true, attacking, flying; public int dir = -1, hp, maxHp, attackFired, firstFloor = 1; public Transform t, legL, legR; public Material core; public Color coreIdle; }
 
-    // createBossMesh. Boss always uses rotation.y = theta (no flip) -> Facing(theta, +1); same axis mapping.
+    // Looks: Prefabs/Boss or Prefabs/BossFlying (jets). LegL/LegR swing; the Visor glows red while attacking.
     void BuildBossMesh(Boss b)
     {
-        b.t = new GameObject("Boss").transform;
-        b.t.SetParent(entityRoot, false);
-        var armor = Build.Lit(GameConstants.Hex(0x9f1239), 0.3f, 0.65f);
-        var dark = Build.Lit(GameConstants.Hex(0x0f172a), 0.45f, 0.7f);
-        var pod = Build.Lit(GameConstants.Hex(0xf43f5e), 0.35f, 0.6f);
-        b.core = Build.Unlit(GameConstants.Hex(0xfef08a));
-        b.legL = Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 0.5f, -0.42f), new Vector3(0.52f, 1.0f, 0.46f), dark, "LegL").transform;
-        b.legR = Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 0.5f, 0.42f), new Vector3(0.52f, 1.0f, 0.46f), dark, "LegR").transform;
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.8f, 0), new Vector3(0.95f, 1.6f, 1.45f), armor, "LowerBody");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f, -0.92f), new Vector3(0.5f, 0.45f, 0.42f), pod, "Pod1L");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f, 0.92f), new Vector3(0.5f, 0.45f, 0.42f), pod, "Pod1R");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 3.45f, 0), new Vector3(1.0f, 1.7f, 1.65f), dark, "UpperBody");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f + GameConstants.TierSpacing, -1.02f), new Vector3(0.52f, 0.48f, 0.46f), pod, "Pod2L");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 1.15f + GameConstants.TierSpacing, 1.02f), new Vector3(0.52f, 0.48f, 0.46f), pod, "Pod2R");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 4.64f, 0), new Vector3(0.85f, 0.72f, 1.0f), armor, "Head");
-        Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, 4.66f, 0), new Vector3(0.88f, 0.22f, 0.75f), b.core, "Visor");
-        if (b.flying) // jet flames under both feet
-        {
-            var flame = Build.Unlit(GameConstants.Hex(0xf97316));
-            var glow = Build.UnlitTransparent(GameConstants.Hex(0xfbbf24, 0.45f));
-            foreach (float z in new[] { -0.42f, 0.42f })
-            {
-                Build.Prim(PrimitiveType.Cube, b.t, new Vector3(0, -0.15f, z), new Vector3(0.34f, 0.3f, 0.3f), flame, "Jet");
-                Build.Prim(PrimitiveType.Sphere, b.t, new Vector3(0, -0.4f, z), new Vector3(0.45f, 0.7f, 0.45f), glow, "JetGlow");
-            }
-        }
+        b.t = Build.Spawn(b.flying ? "BossFlying" : "Boss", entityRoot);
+        b.legL = Build.Child(b.t, "LegL");
+        b.legR = Build.Child(b.t, "LegR");
+        b.core = Build.OwnMaterial(b.t, "Visor");
+        b.coreIdle = b.core.color;
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
     }
 
@@ -99,7 +78,7 @@ public partial class StageController
         float swing = Mathf.Sin(b.walkPhase) * 0.4f * Mathf.Rad2Deg;
         b.legL.localRotation = Quaternion.Euler(swing, 0, 0);
         b.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
-        b.core.color = GameConstants.Hex(b.attacking ? 0xf43f5e : 0xfef08a);
+        b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;
 
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameTuning.I.BossContactArc) && player.Y >= b.y - GameTuning.I.BossContactBottom && player.Y <= b.y + GameTuning.I.BossContactTop)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
@@ -141,7 +120,7 @@ public partial class StageController
         b.walkPhase += dt * 3f;
         b.y = b.hoverY + Mathf.Sin(b.walkPhase) * GameTuning.I.FlyBossBob;
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
-        b.core.color = GameConstants.Hex(b.attacking ? 0xf43f5e : 0xfef08a);
+        b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameTuning.I.BossContactArc) && player.Y >= b.y - GameTuning.I.BossContactBottom && player.Y <= b.y + GameTuning.I.BossContactTop)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
     }
@@ -149,19 +128,13 @@ public partial class StageController
     // Falls straight down from under the boss; bursts on the first platform (or the ground) it reaches.
     void DropBomb(float theta, float y)
     {
-        var t = new GameObject("BossBomb").transform;
-        t.SetParent(entityRoot, false);
-        Build.Prim(PrimitiveType.Sphere, t, Vector3.zero, Vector3.one * 0.42f, missileMat, "Body");
-        Build.Prim(PrimitiveType.Cube, t, new Vector3(0, 0.26f, 0), new Vector3(0.14f, 0.16f, 0.14f), tipMat, "Fuse");
+        var t = Build.Spawn("BossBomb", entityRoot);
         AddShot(new Shot { theta = CylMath.WrapAngle(theta), y = y - 0.3f, dir = 1, speed = GameTuning.I.BombSpeed, life = 10f, bomb = true, t = t });
     }
 
     void FireBossMissile(float theta, float y, int dir)
     {
-        var t = new GameObject("BossMissile").transform;
-        t.SetParent(entityRoot, false);
-        Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.24f, 0.24f, 0.55f), missileMat, "Body");
-        Build.Prim(PrimitiveType.Cube, t, new Vector3(0, 0, 0.32f), new Vector3(0.18f, 0.18f, 0.2f), tipMat, "Tip");
+        var t = Build.Spawn("BossMissile", entityRoot);
         AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameTuning.I.BossMissileSpeed), life = GameTuning.I.BossMissileLife, missile = true, t = t });
     }
 }

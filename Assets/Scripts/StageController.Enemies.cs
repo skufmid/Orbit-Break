@@ -8,48 +8,36 @@ public partial class StageController
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
         public int laserState, laserDir; public bool laserVertical; public float laserLen, laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a flip
-        public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat;
+        public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor; public Vector3 shieldPos;
         // platform breaker: breakTarget = neighbour platform being smashed (tell running while breakTimer > 0)
         public bool breaker; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; public Transform arm; // phase 0 rush to edge, 1 wind-up, 2 swing
     }
 
-    const float WalkerModelScale = 0.4f; // 3.2-unit spider -> ~1.3, the old box walker's size
 
-    // createEnemyMesh.Three local (x=facing, y, z=outward) -> Unity local (z, y, x), as in PlayerController.
+    // Looks: Prefabs/Walker (AI Spider model; legs come from its Walk clip) and Prefabs/Shooter (LegL/LegR swing in code).
     void BuildEnemyMesh(Enemy e)
     {
-        e.t = new GameObject(e.shooter ? "Shooter" : "Walker").transform;
-        e.t.SetParent(entityRoot, false);
-        var body = Build.Lit(GameConstants.Hex(e.shooter ? 0xc026d3 : 0xf43f5e), 0.35f, 0.5f);
-        var eye = Build.Unlit(GameConstants.Hex(0xfef08a));
-        var dark = Build.Lit(GameConstants.Hex(0x1e293b));
-        if (!e.shooter)
+        e.t = Build.Spawn(e.shooter ? "Shooter" : "Walker", entityRoot);
+        if (e.shooter)
         {
-            // Walker = AI Spider model (monster.blend), recoloured to the walker palette; its legs come from the Walk clip.
-            var spider = Instantiate(Resources.Load<GameObject>("Models/Monster/Mon_AISpider"), e.t, false).transform;
-            spider.localScale = Vector3.one * WalkerModelScale;
-            spider.localRotation = Quaternion.Euler(0f, 180f, 0f); // model's face (Blender -Y) imports as -Z; the walker faces +Z
-            foreach (var r in spider.GetComponentsInChildren<Renderer>())
-                r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m.name.Contains("Glow") ? eye : m.name.Contains("Void") ? dark : body);
-            var anim = spider.GetComponent<Animation>();
+            e.legL = Build.Child(e.t, "LegL");
+            e.legR = Build.Child(e.t, "LegR");
+        }
+        else
+        {
+            var anim = e.t.GetComponentInChildren<Animation>();
+            if (anim == null || anim["Walk"] == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Walker'에 Walk 클립이 있는 Animation이 없습니다.");
             anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
             anim.Play("Walk");
             anim["Walk"].time = e.walkPhase; // desync walkers
-            e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
-            return;
         }
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.65f, 0), new Vector3(0.5f, 0.75f, 0.62f), body, "Body");
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.18f, 0), new Vector3(0.46f, 0.4f, 0.5f), body, "Head");
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.18f, 0.18f), new Vector3(0.36f, 0.14f, 0.26f), eye, "Eye");
-        e.legL = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0.12f, 0.16f, -0.12f), new Vector3(0.22f, 0.32f, 0.22f), dark, "LegL").transform;
-        e.legR = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(-0.12f, 0.16f, 0.12f), new Vector3(0.22f, 0.32f, 0.22f), dark, "LegR").transform;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 
     void FireEnemyBolt(Enemy e)
     {
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
-        var t = Build.Prim(PrimitiveType.Sphere, entityRoot, Vector3.zero, Vector3.one * 0.36f, boltMat, "EnemyBolt").transform;
+        var t = Build.Spawn("EnemyBolt", entityRoot);
         AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(e.world2 ? GameTuning.I.Shooter2BoltSpeed : GameTuning.I.Shooter1BoltSpeed), life = GameTuning.I.EnemyBoltLife, t = t });
     }
 

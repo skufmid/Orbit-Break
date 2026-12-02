@@ -22,6 +22,7 @@ public class PlayerController : MonoBehaviour
     float dropTimer, walkPhase, jumpBuffer, coyoteTime, shootCooldown, fireBuffer;
     bool shootHeld;
     Transform model, legL, legR, powerAura;
+    Vector3 auraScale;
 
     void Awake()
     {
@@ -30,23 +31,15 @@ public class PlayerController : MonoBehaviour
         BuildModel();
     }
 
-    // Port of createPlayerMesh. Three local (x=facing, y, z=outward) -> Unity local (z, y, x).
+    // Look: Prefabs/Player (Model with LegL/LegR, PowerAura outside Model so the invulnerability blink doesn't hide it).
     void BuildModel()
     {
-        model = new GameObject("Model").transform;
-        model.SetParent(transform, false);
-        var bodyMat = Build.Lit(GameConstants.Hex(0x38bdf8), 0.3f, 0.5f);
-        var darkMat = Build.Lit(GameConstants.Hex(0x0f172a), 0.5f, 0.6f);
-        var visorMat = Build.Unlit(GameConstants.Hex(0xfef08a));
-
-        Build.Prim(PrimitiveType.Cube, model, new Vector3(0, 0.72f, 0), new Vector3(0.42f, 0.62f, 0.55f), bodyMat, "Torso");
-        Build.Prim(PrimitiveType.Cube, model, new Vector3(0, 1.24f, 0), new Vector3(0.44f, 0.44f, 0.46f), bodyMat, "Head");
-        Build.Prim(PrimitiveType.Cube, model, new Vector3(0, 1.26f, 0.16f), new Vector3(0.34f, 0.14f, 0.28f), visorMat, "Visor");
-        Build.Prim(PrimitiveType.Cube, model, new Vector3(0.15f, 0.75f, 0.38f), new Vector3(0.18f, 0.2f, 0.55f), darkMat, "Gun");
-        legL = Build.Prim(PrimitiveType.Cube, model, new Vector3(0.1f, 0.21f, -0.1f), new Vector3(0.22f, 0.42f, 0.2f), darkMat, "LegL").transform;
-        legR = Build.Prim(PrimitiveType.Cube, model, new Vector3(-0.1f, 0.21f, 0.1f), new Vector3(0.22f, 0.42f, 0.2f), darkMat, "LegR").transform;
-        // Power aura: outside `model` so the invulnerability blink doesn't hide it.
-        powerAura = Build.Prim(PrimitiveType.Sphere, transform, new Vector3(0, 0.75f, 0), new Vector3(1.3f, 1.8f, 1.3f), Build.UnlitTransparent(GameConstants.Hex(0xfbbf24, 0.35f)), "PowerAura").transform;
+        var vis = Build.Spawn("Player", transform);
+        model = Build.Child(vis, "Model");
+        legL = Build.Child(model, "LegL");
+        legR = Build.Child(model, "LegR");
+        powerAura = Build.Child(vis, "PowerAura");
+        auraScale = powerAura.localScale;
         powerAura.gameObject.SetActive(false);
     }
 
@@ -132,7 +125,7 @@ public class PlayerController : MonoBehaviour
     {
         bool on = PowerTime > 0f && (PowerTime > GameTuning.I.PowerEndBlink || Mathf.FloorToInt(PowerTime * 8f) % 2 == 0);
         powerAura.gameObject.SetActive(on);
-        if (on) powerAura.localScale = new Vector3(1.3f, 1.8f, 1.3f) * (1f + 0.08f * Mathf.Sin(Time.time * 10f));
+        if (on) powerAura.localScale = auraScale * (1f + 0.08f * Mathf.Sin(Time.time * 10f));
     }
 
     void SyncTransform()

@@ -57,13 +57,14 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
   - 공중 보스가 있는 동안 카메라가 위로 올라가고 조금 넓게 보여 준다(화면 중심 발 위 5, 위아래 반폭 6.5).
 - **이동 안 함 (레벨 옵션)**: LevelData 적마다 켤 수 있음(기본 꺼짐 = 예전과 같음, 수식 스테이지는 상관없음). 걷는 적·사격형은 제자리에서 플레이어 쪽을 보고(사격형은 규칙대로 사격), 월드 2+ 추적형은 따라오거나 점프하지 않고, 레이저 드론은 제자리에 떠서 사거리 안에 들어오면 공격, 지면 파괴병은 걷지 않고 제자리에서 옆 플랫폼을 내려친다. 낙하(발밑 플랫폼이 부서질 때)는 그대로. 방패병·보스에는 옵션이 없다. 에디터 격자에서 고정된 적은 오른쪽 위에 흰 핀 표시.
 - **층 이동 (레벨 옵션, 걷는 적만)**: 켜면 위의 추적형(따라오며 한 층 위로 점프·아래로 뚫고 내려감), 끄면(기본) 월드와 상관없이 자기 플랫폼 순찰. 체력·속도는 월드 규칙 그대로. '이동 안 함'이 켜져 있으면 그쪽이 우선. 에디터 격자에서 왼쪽 위 노란 점. 수식 스테이지는 예전처럼 월드 2+ 걷는 적이 추적형.
-- **걷는 적 = 거미 모델**: `C:\Users\kga01\Desktop\Blender\monster.blend`의 AI Spider를 FBX로 내보내 `Assets/Resources/Models/Monster/Mon_AISpider.fbx`(Legacy 리그, 클립 Walk/Idle/Run/Stab/Pounce/Spin)에 두고 `BuildEnemyMesh`가 불러 쓴다. 크기 0.4배, 180° 돌림(모델 정면이 -Z로 들어옴), 머티리얼은 걷는 적 색(장갑=로즈, 발광=노랑 눈, Void=어두운 색)으로 바꾸고 Walk 클립을 1.5배속으로 반복한다. 판정·이동은 그대로. 다른 3종(Drone/Golem/Wraith)은 아직 가져오지 않았다.
+- **걷는 적 = 거미 모델**: `C:\Users\kga01\Desktop\Blender\monster.blend`의 AI Spider를 FBX로 내보내 `Assets/Resources/Models/Monster/Mon_AISpider.fbx`(Legacy 리그, 클립 Walk/Idle/Run/Stab/Pounce/Spin)에 두고, `Prefabs/Walker` 프리팹 안에 크기 0.4배, 180° 돌림(모델 정면이 -Z로 들어옴), 걷는 적 색 머티리얼(장갑=로즈, 발광=노랑 눈, Void=어두운 색)로 넣었다. Walk 클립은 코드가 반복 재생(배속은 GameTuning). 판정·이동은 그대로. 다른 3종(Drone/Golem/Wraith)은 아직 가져오지 않았다.
 - **보스 클리어 버그 수정**: HTML은 보스 처치 후 멈추지만, 여기서는 다음 월드로 넘어간다.
 - **한국어 글꼴**: OS 글꼴(맑은 고딕 등)을 불러 쓴다. 그 글꼴이 없는 기기·빌드에서는 한국어가 안 보인다.
 
 ## 수치 조절
 - 게임 수치(속도, 체력, 피해, 타이머, 쿨다운, 사거리, 판정 크기, 점수, 점프·중력, 카메라)는 **`Assets/Resources/GameTuning.asset`** (`GameTuning`) 인스펙터에서 고친다. 항목마다 한국어 툴팁이 있다. 코드 기본값 = 처음 값.
   - Play 중 고치면 바로 반영된다. 단 적이 생길 때 복사하는 값(적 체력·속도, 보스 체력·속도, 거미 애니 배속)은 다음 생성(스테이지 이동·재시작)부터. **Play 중 에셋 수정은 Play를 멈춰도 되돌아가지 않는다.**
+- 모양은 **`Assets/Resources/Prefabs/`** 프리팹에서 고친다(색은 `Prefabs/Materials`의 프리팹별 머티리얼): Player, PlayerShot, PlayerShotPowered, Walker, Shooter, LaserDrone, ShieldSoldierIdle/Smart, PlatformBreaker, Boss, BossFlying, EnemyBolt, BossMissile, BossBomb, Mirror, Wall, Heart, ExitDoor, PowerItem. **프리팹의 보이는 크기와 판정 크기는 따로다** — 판정은 GameTuning(예: 하트 HeartScale, 내 탄 ProjRadius, 적 EnemyHit*). 코드가 움직이는 자식(LegL/LegR, Model, PowerAura, Ring/Ring2, Hull, RotorL/RotorR, Shield, HammerArm, Visor(보스), Portal, Visual, Slab, Handles)은 이름을 바꾸면 Play 때 오류가 난다. 플랫폼·원기둥·레이저·파티클은 아직 코드로 만든다.
 - 격자·레벨 모양에 묶인 값(둘레 칸 수, 층 간격, 원기둥 높이, 탄 높이 = 거울·하트 높이, 거울 잡는 폭, 벽 대비 몸 크기, 수식 스테이지 배치 규칙)과 개발용 값은 코드 `GameConstants`에 남는다.
 
 ## 레벨 편집 (Orbit Breaker/Level Editor)
@@ -81,7 +82,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | `GameTuning` | 인스펙터에서 고치는 게임 수치 (`Resources/GameTuning.asset`) |
 | `GameConstants` | 격자·레벨 모양·수식 배치처럼 고정된 수치 |
 | `CylMath` | 원기둥 좌표 (theta, y), 칸↔각도 변환, 현재 둘레 |
-| `Build` | 런타임 메시·머티리얼 헬퍼 |
+| `Build` | 프리팹 생성(`Spawn`, 자식 찾기 `Child`), 플랫폼·원기둥·레이저·파티클용 런타임 메시·머티리얼 헬퍼 |
 | `World` | 원기둥, 조명, 안개, 플랫폼·거울·벽·하트 생성 (`BuildPlatforms`), 착지·중력 |
 | `GameManager` | 스테이지, 점수, 게임 상태, `EndGame` |
 | `PlayerController` | 이동, 점프, 내려가기, 발사(버퍼), 체력, 피격 |

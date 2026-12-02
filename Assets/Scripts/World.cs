@@ -119,56 +119,29 @@ public class World : MonoBehaviour
             }
     }
 
-    // Thin glowing diagonal slab across one cell, facing the camera: "/" or "\\".
+    // Look: Prefabs/Mirror. Slab is tilted +45 deg about Z ("/", local +X = +theta = screen right) or -45 deg ("\\");
+    // Handles show only on a pushable mirror (one standing on a platform).
     void CreateMirrorMesh(Mirror m)
     {
-        m.t = new GameObject(m.slash ? "Mirror /" : "Mirror \\").transform;
-        m.t.SetParent(platformRoot, false);
-        // forward = inward so local +X is +theta (screen right); +45 deg about Z tilts +X up -> "/"
-        var slab = new GameObject("Slab").transform;
-        slab.SetParent(m.t, false);
-        slab.localRotation = Quaternion.Euler(0f, 0f, m.slash ? 45f : -45f);
-        Build.Prim(PrimitiveType.Cube, slab, Vector3.zero, new Vector3(1.45f, 0.32f, 0.3f), Build.UnlitTransparent(GameConstants.Hex(0x22d3ee, 0.3f)), "Glow");
-        Build.Prim(PrimitiveType.Cube, slab, Vector3.zero, new Vector3(1.4f, 0.1f, 0.5f), CachedMat(0xcffafe, false), "Slab");
-        if (m.plat != null) // pushable: amber handles on both sides near the floor
-            foreach (int side in new[] { -1, 1 })
-            {
-                var h = Build.Prim(PrimitiveType.Cube, m.t, new Vector3(side * 0.62f, 0.15f - GameConstants.ShotHeight, -0.1f), new Vector3(0.2f, 0.2f, 0.12f), CachedMat(0xf59e0b, false), "Handle");
-                h.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-                Build.Prim(PrimitiveType.Cube, m.t, new Vector3(side * 0.45f, 0.15f - GameConstants.ShotHeight, -0.1f), new Vector3(0.3f, 0.07f, 0.1f), CachedMat(0xf59e0b, false), "HandleBar");
-            }
+        m.t = Build.Spawn("Mirror", platformRoot);
+        m.t.name = m.slash ? "Mirror /" : "Mirror \\";
+        Build.Child(m.t, "Slab").localRotation = Quaternion.Euler(0f, 0f, m.slash ? 45f : -45f);
+        Build.Child(m.t, "Handles").gameObject.SetActive(m.plat != null);
         PlaceMirror(m);
     }
 
-    // Dark violet translucent block across the walk line with glowing violet edges.
+    // Look: Prefabs/Wall (one cell, centred).
     void CreateWallMesh(Wall w)
     {
-        var t = new GameObject("Wall").transform;
-        t.SetParent(platformRoot, false);
-        float h = w.y1 - w.y0;
-        t.SetPositionAndRotation(CylMath.CylToWorld(w.theta, w.y0 + h / 2f), Quaternion.LookRotation(-CylMath.Outward(w.theta), Vector3.up));
-        Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.96f, h, 1.3f), Build.UnlitTransparent(GameConstants.Hex(0x1e1b4b, 0.82f)), "Block");
-        var edge = CachedMat(0xa78bfa, false);
-        foreach (float x in new[] { -0.47f, 0.47f })
-            Build.Prim(PrimitiveType.Cube, t, new Vector3(x, 0f, -0.66f), new Vector3(0.07f, h, 0.04f), edge, "EdgeSide");
-        foreach (float y in new[] { -h / 2f, h / 2f })
-            Build.Prim(PrimitiveType.Cube, t, new Vector3(0f, y, -0.66f), new Vector3(0.98f, 0.07f, 0.04f), edge, "EdgeEnd");
+        var t = Build.Spawn("Wall", platformRoot);
+        t.SetPositionAndRotation(CylMath.CylToWorld(w.theta, (w.y0 + w.y1) / 2f), Quaternion.LookRotation(-CylMath.Outward(w.theta), Vector3.up));
     }
 
-    // Pink heart-shaped crystal (a diamond with two round lobes) in a soft glow, facing the camera.
+    // Look: Prefabs/Heart (its size there is the look only; the hit radius comes from GameTuning.HeartScale).
     void CreateHeartMesh(Heart h)
     {
-        h.t = new GameObject("Heart").transform;
-        h.t.SetParent(platformRoot, false);
+        h.t = Build.Spawn("Heart", platformRoot);
         h.t.SetPositionAndRotation(CylMath.CylToWorld(h.theta, h.y), Quaternion.LookRotation(-CylMath.Outward(h.theta), Vector3.up));
-        h.t.localScale = Vector3.one * GameTuning.I.HeartScale;
-        Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(0f, 0.02f, 0.05f), Vector3.one * 1.05f, Build.UnlitTransparent(GameConstants.Hex(0xf472b6, 0.22f)), "Glow");
-        var mat = CachedMat(0xec4899, false);
-        var d = Build.Prim(PrimitiveType.Cube, h.t, new Vector3(0f, -0.08f, 0f), new Vector3(0.5f, 0.5f, 0.3f), mat, "Point");
-        d.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        foreach (int s in new[] { -1, 1 })
-            Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(s * 0.18f, 0.12f, 0f), new Vector3(0.42f, 0.42f, 0.3f), mat, "Lobe");
-        Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(-0.17f, 0.17f, -0.14f), Vector3.one * 0.12f, CachedMat(0xfce7f3, false), "Shine");
     }
 
     // Does a shot centred here overlap a heart (round shot core vs round crystal, any direction)? Returns it (else null).

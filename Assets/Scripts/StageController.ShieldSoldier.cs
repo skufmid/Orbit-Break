@@ -26,28 +26,23 @@ public partial class StageController
         Destroy(best.mesh);
     }
 
-    // Armoured soldier (Idle slate, Smart teal) with a tall blue shield slab on its shield side.
+    // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart. The code moves Shield to the shield side and flashes it amber.
     void BuildShieldSoldierMesh(Enemy e)
     {
-        e.t = new GameObject(e.smart ? "ShieldSoldierSmart" : "ShieldSoldierIdle").transform;
-        e.t.SetParent(entityRoot, false);
-        var body = Build.Lit(GameConstants.Hex(e.smart ? 0x0f766e : 0x64748b), 0.4f, 0.5f);
-        var dark = Build.Lit(GameConstants.Hex(0x1e293b));
-        var visor = Build.Unlit(GameConstants.Hex(e.smart ? 0x5eead4 : 0xfde68a));
-        e.shieldMat = Build.Lit(GameConstants.Hex(0x3b82f6), 0.25f, 0.7f);
-        e.legL = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.2f, -0.12f), new Vector3(0.22f, 0.4f, 0.2f), dark, "LegL").transform;
-        e.legR = Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.2f, 0.12f), new Vector3(0.22f, 0.4f, 0.2f), dark, "LegR").transform;
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.75f, 0), new Vector3(0.5f, 0.7f, 0.55f), body, "Body");
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.28f, 0), new Vector3(0.44f, 0.38f, 0.44f), dark, "Helmet");
-        Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0.06f, 1.3f, 0), new Vector3(0.4f, 0.1f, 0.46f), visor, "Visor");
-        e.shieldT = Build.Prim(PrimitiveType.Cube, e.t, Vector3.zero, new Vector3(0.75f, 1.35f, 0.2f), e.shieldMat, "Shield").transform;
+        e.t = Build.Spawn(e.smart ? "ShieldSoldierSmart" : "ShieldSoldierIdle", entityRoot);
+        e.legL = Build.Child(e.t, "LegL");
+        e.legR = Build.Child(e.t, "LegR");
+        e.shieldT = Build.Child(e.t, "Shield");
+        e.shieldMat = e.shieldT.GetComponent<Renderer>().material;
+        e.shieldColor = e.shieldMat.color;
+        e.shieldPos = e.shieldT.localPosition; // its z side is set by the code
         PlaceShieldSoldier(e);
     }
 
     void PlaceShieldSoldier(Enemy e)
     {
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
-        e.shieldT.localPosition = new Vector3(0.1f, 0.72f, 0.42f * e.shieldSide * e.dir); // local +Z = facing dir
+        e.shieldT.localPosition = new Vector3(e.shieldPos.x, e.shieldPos.y, Mathf.Abs(e.shieldPos.z) * e.shieldSide * e.dir); // local +Z = facing dir
     }
 
     // A shot moving +theta arrives on the soldier's -theta side.
@@ -88,7 +83,7 @@ public partial class StageController
 
         PlaceShieldSoldier(e);
         // Turning tell: the shield flashes amber right after it flips.
-        e.shieldMat.color = GameConstants.Hex(e.turnTimer > 0f ? 0xfbbf24 : 0x3b82f6);
+        e.shieldMat.color = e.turnTimer > 0f ? GameConstants.Hex(0xfbbf24) : e.shieldColor;
 
         if (TouchesPlayer(e.theta, e.y, player))
             player.Damage("적과 충돌해 체력을 모두 소진했습니다.");

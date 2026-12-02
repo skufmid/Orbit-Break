@@ -28,7 +28,8 @@ public partial class StageController : MonoBehaviour
     float bossClearTimer;
 
     Transform entityRoot, fxRoot, stageRoot, exitDoor;
-    Material doorPortal, boltMat, missileMat, tipMat, warnMat, beamMat;
+    Material doorPortal, warnMat, beamMat;
+    Color doorPortalColor;
     float exitTheta, exitY;
 
     static int CurrentStage => GameManager.Instance != null ? GameManager.Instance.Stage : 1;
@@ -39,9 +40,6 @@ public partial class StageController : MonoBehaviour
         entityRoot = new GameObject("Entities").transform;
         fxRoot = new GameObject("Particles").transform;
         stageRoot = new GameObject("Exit").transform;
-        boltMat = Build.Unlit(GameConstants.Hex(0xe879f9));
-        missileMat = Build.Unlit(GameConstants.Hex(0xf43f5e));
-        tipMat = Build.Unlit(GameConstants.Hex(0xfef08a));
         warnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0.6f));
         beamMat = Build.Unlit(GameConstants.Hex(0xff3b3b));
     }
@@ -115,16 +113,10 @@ public partial class StageController : MonoBehaviour
             exitTheta = CylMath.CellToTheta(plat.startCell + plat.lengthCells / 2);
             exitY = plat.y;
         }
-        exitDoor = new GameObject("ExitDoor").transform;
-        exitDoor.SetParent(stageRoot, false);
+        exitDoor = Build.Spawn("ExitDoor", stageRoot);
         exitDoor.SetPositionAndRotation(CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(exitTheta)));
-        var frame = Build.Lit(GameConstants.Hex(0x0f172a), 0.3f, 0.7f);
-        var trim = Build.Unlit(GameConstants.Hex(0x10b981));
-        doorPortal = Build.UnlitTransparent(GameConstants.Hex(0x34d399, 0.65f));
-        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(-0.62f, 1.0f, 0), new Vector3(0.18f, 2.0f, 0.36f), frame, "PostL");
-        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(0.62f, 1.0f, 0), new Vector3(0.18f, 2.0f, 0.36f), frame, "PostR");
-        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(0, 2.05f, 0), new Vector3(1.42f, 0.22f, 0.4f), trim, "Arch");
-        Build.Prim(PrimitiveType.Cube, exitDoor, new Vector3(0, 0.98f, 0), new Vector3(1.06f, 1.9f, 0.02f), doorPortal, "Portal");
+        doorPortal = Build.OwnMaterial(exitDoor, "Portal");
+        doorPortalColor = doorPortal.color;
         exitDoor.gameObject.SetActive(false);
     }
 
@@ -350,7 +342,7 @@ public partial class StageController : MonoBehaviour
             }
             if (ExitOpen)
             {
-                doorPortal.color = GameConstants.Hex(0x34d399, 0.65f + 0.3f * Mathf.Sin(Time.time * 6f));
+                { var c = doorPortalColor; c.a += 0.3f * Mathf.Sin(Time.time * 6f); doorPortal.color = c; }
                 if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameTuning.I.ExitEnterArc) && Mathf.Abs(player.Y - exitY) < GameTuning.I.ExitEnterY) { AdvanceToNextStage(); return; }
             }
         }

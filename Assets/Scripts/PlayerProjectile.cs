@@ -16,7 +16,7 @@ public class PlayerProjectile : MonoBehaviour
     public bool Powered; // fired during power: x2 damage and a red look for its whole life
     public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
 
-    Material coreMat, auraMat, ringMat;
+    readonly List<(Material m, float a)> fadeMats = new List<(Material, float)>();
     Transform ring, ring2;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -24,25 +24,20 @@ public class PlayerProjectile : MonoBehaviour
 
     public static PlayerProjectile Fire(float playerTheta, float playerY, int dir)
     {
-        var go = new GameObject("PlayerProjectile");
+        bool pw = PlayerController.Instance != null && PlayerController.Instance.PowerTime > 0f;
+        var t = Build.Spawn(pw ? "PlayerShotPowered" : "PlayerShot", null);
+        var go = t.gameObject;
+        go.name = "PlayerProjectile";
         var pr = go.AddComponent<PlayerProjectile>();
+        pr.Powered = pw;
+        pr.ring = Build.Child(t, "Ring");
+        if (pw) pr.ring2 = Build.Child(t, "Ring2");
+        foreach (var r in go.GetComponentsInChildren<Renderer>()) { var m = r.material; pr.fadeMats.Add((m, m.color.a)); } // fade from each part's own alpha
         pr.Dir = dir;
         pr.Theta = playerTheta;
         pr.Y = playerY + GameConstants.ShotHeight;
         pr.armFrom = CylMath.Arc(GameTuning.I.ProjArmAngle);
         pr.Move(CylMath.Arc(0.22f)); // spawn offset in front of the gun (not counted as travel); a mirror the player touches still catches it
-        pr.Powered = PlayerController.Instance != null && PlayerController.Instance.PowerTime > 0f;
-
-        float R = GameTuning.I.ProjRadius;
-        bool pw = pr.Powered;
-        pr.coreMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xfff7ed : 0xfef08a, 1f));
-        pr.auraMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xef4444 : 0xf59e0b, 0.45f));
-        pr.ringMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xfbbf24 : 0x38bdf8, 0.85f));
-        Build.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * R * 0.62f * 2f, pr.coreMat, "Core");
-        Build.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * R * (pw ? 2.3f : 2f), pr.auraMat, "Aura");
-        pr.ring = Build.MeshObject("Ring", go.transform, Build.Torus(R * 1.08f, pw ? 0.09f : 0.055f, 8, 28), pr.ringMat).transform;
-        pr.ring.localRotation = Quaternion.Euler(90f, 0f, 0f); // Three torus starts in the XY plane
-        if (pw) pr.ring2 = Build.MeshObject("Ring2", go.transform, Build.Torus(R * 1.22f, 0.09f, 8, 28), pr.ringMat).transform; // crossed second ring
 
         go.transform.position = CylMath.CylToWorld(pr.Theta, pr.Y);
         All.Add(pr);
@@ -50,7 +45,11 @@ public class PlayerProjectile : MonoBehaviour
         return pr;
     }
 
-    void OnDestroy() => All.Remove(this);
+    void OnDestroy()
+    {
+        All.Remove(this);
+        foreach (var (m, _) in fadeMats) Destroy(m);
+    }
 
     void Update()
     {
@@ -91,9 +90,7 @@ public class PlayerProjectile : MonoBehaviour
             return;
         }
 
-        SetAlpha(coreMat, Alpha);
-        SetAlpha(auraMat, 0.45f * Alpha);
-        SetAlpha(ringMat, 0.85f * Alpha);
+        foreach (var (m, a) in fadeMats) SetAlpha(m, a * Alpha);
         transform.localScale = Vector3.one * (0.75f + 0.25f * Alpha);
         ring.Rotate(dt * 4.5f * Mathf.Rad2Deg, dt * 3.0f * Mathf.Rad2Deg, 0f, Space.Self);
         if (ring2 != null) ring2.Rotate(0f, -dt * 5f * Mathf.Rad2Deg, dt * 3.5f * Mathf.Rad2Deg, Space.Self);

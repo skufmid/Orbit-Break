@@ -5,7 +5,7 @@ using UnityEngine;
 // PowerVanishAfterBlink later; a missed item respawns PowerRespawnDelay later until picked up (once per stage). Touching it gives the player PowerDuration seconds of power (PlayerController.PowerTime).
 public partial class StageController
 {
-    Transform powerItem;
+    Transform powerItem, powerVisual;
     float powerSpawnTimer, powerAge, powerTheta, powerY;
     bool powerSpawned;
 
@@ -41,7 +41,7 @@ public partial class StageController
             return;
         }
         bool blinking = powerAge >= GameTuning.I.PowerBlinkAfter;
-        powerItem.GetChild(0).gameObject.SetActive(!blinking || Mathf.FloorToInt(powerAge * 8f) % 2 == 0);
+        powerVisual.gameObject.SetActive(!blinking || Mathf.FloorToInt(powerAge * 8f) % 2 == 0);
         powerItem.Rotate(0f, 120f * dt, 0f, Space.World);
 
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, powerTheta)) < CylMath.Rad(GameTuning.I.PowerPickupCells)
@@ -61,13 +61,9 @@ public partial class StageController
         powerTheta = CylMath.CellToTheta(cell);
         powerY = y;
         powerAge = 0f;
-        powerItem = new GameObject("PowerItem").transform;
-        powerItem.SetParent(stageRoot, false);
+        powerItem = Build.Spawn("PowerItem", stageRoot);
         powerItem.position = PowerItemWorld;
-        var vis = new GameObject("Visual").transform;
-        vis.SetParent(powerItem, false);
-        Build.Prim(PrimitiveType.Cube, vis, Vector3.zero, Vector3.one * 0.5f, Build.Unlit(GameConstants.Hex(0xfbbf24)), "Core").transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
-        Build.Prim(PrimitiveType.Sphere, vis, Vector3.zero, Vector3.one * 0.95f, Build.UnlitTransparent(GameConstants.Hex(0xf59e0b, 0.35f)), "Aura");
+        powerVisual = Build.Child(powerItem, "Visual");
         SpawnExplosion(powerTheta, powerY + 0.7f, 0xfbbf24, 12);
     }
 

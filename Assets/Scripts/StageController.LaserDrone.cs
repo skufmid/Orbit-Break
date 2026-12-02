@@ -2,27 +2,15 @@ using UnityEngine;
 
 public partial class StageController
 {
-    // Orange drone: hull centred at LaserEmitY above its tier (bobs), red front lens, emitters top and bottom,
-    // two rotors front/back (legL/legR spin). e.y stays the tier height so hit boxes and tier checks are unchanged.
+    // Look: Prefabs/LaserDrone. Hull is raised to LaserEmitY above its tier (bobs); RotorL/RotorR spin.
+    // e.y stays the tier height so hit boxes and tier checks are unchanged.
     void BuildLaserDroneMesh(Enemy e)
     {
-        e.t = new GameObject("LaserDrone").transform;
-        e.t.SetParent(entityRoot, false);
-        e.hull = new GameObject("Hull").transform;
-        e.hull.SetParent(e.t, false);
+        e.t = Build.Spawn("LaserDrone", entityRoot);
+        e.hull = Build.Child(e.t, "Hull");
         e.hull.localPosition = Vector3.up * GameTuning.I.LaserEmitY;
-        var body = Build.Lit(GameConstants.Hex(0xea580c), 0.35f, 0.55f);
-        var dark = Build.Lit(GameConstants.Hex(0x1e293b));
-        var lens = Build.Unlit(GameConstants.Hex(0xef4444));
-        Build.Prim(PrimitiveType.Cube, e.hull, Vector3.zero, new Vector3(0.7f, 0.34f, 0.75f), body, "Body");
-        Build.Prim(PrimitiveType.Sphere, e.hull, new Vector3(0, 0, 0.4f), new Vector3(0.28f, 0.22f, 0.14f), lens, "Lens");
-        Build.Prim(PrimitiveType.Sphere, e.hull, new Vector3(0, 0.2f, 0), Vector3.one * 0.18f, lens, "EmitterTop");
-        Build.Prim(PrimitiveType.Sphere, e.hull, new Vector3(0, -0.2f, 0), Vector3.one * 0.18f, lens, "EmitterBottom");
-        Build.Prim(PrimitiveType.Cube, e.hull, new Vector3(0, 0.2f, 0), new Vector3(0.08f, 0.06f, 1.3f), dark, "Arm");
-        foreach (float z in new[] { -0.62f, 0.62f })
-            Build.Prim(PrimitiveType.Cylinder, e.hull, new Vector3(0, 0.25f, z), new Vector3(0.08f, 0.05f, 0.08f), dark, "RotorHub");
-        e.legL = Build.Prim(PrimitiveType.Cube, e.hull, new Vector3(0, 0.29f, -0.62f), new Vector3(0.6f, 0.02f, 0.08f), dark, "RotorL").transform;
-        e.legR = Build.Prim(PrimitiveType.Cube, e.hull, new Vector3(0, 0.29f, 0.62f), new Vector3(0.6f, 0.02f, 0.08f), dark, "RotorR").transform;
+        e.legL = Build.Child(e.hull, "RotorL");
+        e.legR = Build.Child(e.hull, "RotorR");
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 

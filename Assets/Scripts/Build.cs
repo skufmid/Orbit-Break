@@ -37,6 +37,27 @@ public static class Build
         return go;
     }
 
+    // Instance of Assets/Resources/Prefabs/<prefab>.prefab (looks only; gameplay sizes are in GameTuning).
+    public static Transform Spawn(string prefab, Transform parent)
+    {
+        var p = Resources.Load<GameObject>("Prefabs/" + prefab);
+        if (p == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹이 없습니다: Assets/Resources/Prefabs/{prefab}.prefab");
+        var go = Object.Instantiate(p, parent, false);
+        go.name = p.name;
+        return go.transform;
+    }
+
+    // Child the code animates; a renamed/removed child is a clear error instead of a silent null.
+    public static Transform Child(Transform root, string path)
+    {
+        var c = root.Find(path);
+        if (c == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 '{root.name}'에 코드가 쓰는 자식 '{path}'이(가) 없습니다. 이름을 되돌려 주세요.");
+        return c;
+    }
+
+    // Per-instance copy of a child's material (code changes its colour; the prefab's material asset stays untouched).
+    public static Material OwnMaterial(Transform root, string path) => Child(root, path).GetComponent<Renderer>().material;
+
     public static GameObject MeshObject(string name, Transform parent, Mesh mesh, Material mat)
     {
         var go = new GameObject(name);

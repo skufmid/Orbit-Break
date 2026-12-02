@@ -12,6 +12,7 @@ public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmar
     public int dir = 1;        // walk/facing direction: +1 right (+theta), -1 left
     public int shieldSide = -1; // shield soldiers: side the shield covers at start
     public bool stationary;     // walker/shooter/drone/breaker: never moves sideways (still attacks, still falls). Shields and bosses ignore it.
+    public bool tierHop;        // walker only: chases the player and jumps up / drops through tiers (else patrols its platform). Stationary overrides it.
     public static bool CanBeStationary(LevelEnemyType t) => t == LevelEnemyType.Walker || t == LevelEnemyType.Shooter || t == LevelEnemyType.LaserDrone || t == LevelEnemyType.Breaker;
 }
 
@@ -65,7 +66,7 @@ public class LevelData : ScriptableObject
                 d.enemies.Add(new LevelEnemy
                 {
                     type = kind == 1 ? LevelEnemyType.Shooter : kind == 2 ? LevelEnemyType.LaserDrone : LevelEnemyType.Walker,
-                    cell = d.Wrap(Mathf.RoundToInt(theta / (Mathf.PI * 2f) * d.cells)), tier = Tier(plats[pi]), dir = dir,
+                    cell = d.Wrap(Mathf.RoundToInt(theta / (Mathf.PI * 2f) * d.cells)), tier = Tier(plats[pi]), dir = dir, tierHop = kind == 0 && info.world >= 2, // formula walkers chase from world 2
                 });
             if (StageController.FormulaHasShield(info))
             {

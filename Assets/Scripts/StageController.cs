@@ -188,7 +188,12 @@ public partial class StageController : MonoBehaviour
                 case LevelEnemyType.ShieldIdle:
                 case LevelEnemyType.ShieldSmart: SpawnShieldSoldier(p, le.type == LevelEnemyType.ShieldSmart, theta, dir, le.shieldSide >= 0 ? 1 : -1); break;
                 case LevelEnemyType.Breaker: SpawnBreaker(p, theta, dir); break;
-                default: SpawnBasic((int)le.type, theta, p, dir, info.world >= 2); enemies[enemies.Count - 1].y = y; break; // Walker 0, Shooter 1, LaserDrone 2
+                default: // Walker 0, Shooter 1, LaserDrone 2
+                    SpawnBasic((int)le.type, theta, p, dir, info.world >= 2);
+                    var b = enemies[enemies.Count - 1];
+                    b.y = y;
+                    if (le.type == LevelEnemyType.Walker) b.chaser = le.tierHop; // the asset decides, not the world number
+                    break;
             }
             if (le.stationary && LevelEnemy.CanBeStationary(le.type)) MakeStationary(enemies[enemies.Count - 1]);
         }

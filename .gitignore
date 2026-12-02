@@ -43,3 +43,9 @@ crashlytics-build.properties
 /[Aa]ssets/[Ss]treamingAssets/aa/*
 .DS_Store
 Thumbs.db
+
+# Local Claude setup (personal, not shared)
+CLAUDE.md
+CLAUDE.local.md
+.claude/settings.json
+.claude/settings.local.json

@@ -7,7 +7,7 @@
 |---|---|
 | 기획서 (컨셉, 테마, 스토리, 캐릭터, 적 DB, 캐릭터 능력치) | https://app.notion.com/p/4cf076b4eb26822c8b7b815f1a5ee45a |
 | 원본 프로토타입 (Three.js, 수치·동작 기준) | `C:\Users\kga01\Desktop\orbit_breaker.html` |
-| 레벨 디자인 (Figma, **사용자가 직접 편집**, MCP로 고치지 말 것) | https://www.figma.com/design/YC29FCSfKYxvRAcByqLdUW |
+| 레벨 디자인 (Figma, **사용자가 직접 편집**) | https://www.figma.com/design/YC29FCSfKYxvRAcByqLdUW |
 
 Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 
@@ -72,12 +72,6 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | `GameUI` | HUD(체력 게이지 포함), 보스 체력바, 배너, 시작(제목·게임 시작 버튼만)·일시정지·게임오버 화면 (uGUI, 코드로 생성). **임시 테스트 기능(모든 빌드, 화면에 "임시 테스트용 · 스테이지 선택" 표기, 출시 전 `GameConstants.ShowTestStagePicker = false`로 끌 것)**: 시작 화면의 "스테이지 − 1-1 +" 선택기로 원하는 스테이지(1~40)에서 바로 시작 (`StageController.JumpToStage`) |
 | `SoundFX` | 효과음을 코드로 합성 (오디오 파일 없음), 음소거 |
 | `Editor/OrbitSceneSetup` | 머티리얼과 Main 씬 재생성 메뉴 |
-
-## 세션 작업 규칙
-- Unity를 쓰는 세션은 **한 번에 하나**만 돈다.
-- 시작 전에 `get_unity_editor_state`로 플레이 중이 아닌지, `git status`로 남의 커밋 안 된 변경이 없는지 확인한다.
-- 확인은 Play 모드에서 Game 뷰를 캡처해서 한다. Game 뷰에 포커스가 없으면 키보드 입력이 안 들어간다. Play는 두 번 연속 시작해 본다.
-- 커밋은 바꾼 파일만 경로를 지정해서 한다(`git add -A` 금지). 푸시하지 않는다.
 
 ## 아직 확인 안 된 것
 - 키보드로 처음부터 끝까지 플레이

@@ -16,7 +16,7 @@ public class LevelEditorWindow : EditorWindow
     static int SelMirror(int i) => SelMirror0 - i;
     int MirrorSel => selected <= SelMirror0 ? SelMirror0 - selected : -1;
 
-    int stage = 1;
+    int stage = 1, target = 2; // target: stage for copy/move
     LevelData level;
     Tool tool = Tool.Platform;
     LevelEnemyType enemyType = LevelEnemyType.Walker;
@@ -84,6 +84,48 @@ public class LevelEditorWindow : EditorWindow
         return d;
     }
 
+    // Copy (or move) this stage's layout to stage `to`: overwrites its asset if there is one (content undoable), a move sends
+    // the source asset to the trash so that stage is built from the formula again. Saves only the assets it touches.
+    // Returns the confirmation text it shows (ask = false runs without the dialog, for tests).
+    public string CopyTo(int to, bool move, bool ask)
+    {
+        StageInfo from = Info(stage), dst = Info(to);
+        string dstPath = AssetPath(to), srcPath = AssetPath(stage);
+        var existing = AssetDatabase.LoadAssetAtPath<LevelData>(dstPath);
+        var clone = Instantiate(level);
+        clone.name = Path.GetFileNameWithoutExtension(dstPath);
+
+        string msg = $"{from.label} 배치를 {dst.label}(으)로 {(move ? "옮깁니다" : "복사합니다")}.";
+        if (existing != null) msg += $"\n\n{dst.label} 에셋이 이미 있습니다. 그 내용을 덮어씁니다(이 창에서 Ctrl+Z로 내용은 되돌릴 수 있음).";
+        if (move) msg += $"\n\n{from.label} 에셋은 휴지통으로 옮겨지고, {from.label}은(는) 다시 수식으로 만들어집니다.";
+        var warn = Validate(clone, dst);
+        if (warn.Count > 0) msg += $"\n\n{dst.label} 기준 경고 (막지는 않음):\n- " + string.Join("\n- ", warn);
+        if (ask && !EditorUtility.DisplayDialog(move ? "스테이지 옮기기" : "스테이지 복사", msg, move ? "옮기기" : (existing != null ? "덮어쓰기" : "복사"), "취소"))
+        {
+            DestroyImmediate(clone);
+            return msg;
+        }
+
+        if (existing != null)
+        {
+            Undo.RecordObject(existing, "Copy level");
+            EditorUtility.CopySerialized(clone, existing);
+            DestroyImmediate(clone);
+            EditorUtility.SetDirty(existing);
+            AssetDatabase.SaveAssetIfDirty(existing);
+        }
+        else
+        {
+            Directory.CreateDirectory(Dir);
+            AssetDatabase.CreateAsset(clone, dstPath);
+            AssetDatabase.SaveAssetIfDirty(clone);
+        }
+        if (move) AssetDatabase.MoveAssetToTrash(srcPath);
+        stage = to;
+        Load();
+        return msg;
+    }
+
     LevelData CreateBlank()
     {
         var d = CreateInstance<LevelData>();
@@ -133,7 +175,22 @@ public class LevelEditorWindow : EditorWindow
 
         using (new EditorGUILayout.HorizontalScope())
         {
-            tool = (Tool)GUILayout.Toolbar((int)tool, ToolNames);
+            GUILayout.Label("다른 스테이지로", GUILayout.Width(90));
+            if (target == stage) target = Mathf.Min(stage + 1, GameConstants.DebugMaxStage);
+            if (GUILayout.Button("−", GUILayout.Width(24)) && target > 1) target--;
+            GUILayout.Label(Info(target).label + (Info(target).isBoss ? " BOSS" : "") + (AssetDatabase.LoadAssetAtPath<LevelData>(AssetPath(target)) != null ? " (에셋 있음)" : ""), GUILayout.Width(120));
+            if (GUILayout.Button("+", GUILayout.Width(24)) && target < GameConstants.DebugMaxStage) target++;
+            using (new EditorGUI.DisabledScope(target == stage))
+            {
+                if (GUILayout.Button("복사…", GUILayout.Width(60))) CopyTo(target, false, true);
+                if (GUILayout.Button("옮기기…", GUILayout.Width(60))) CopyTo(target, true, true);
+            }
+            GUILayout.FlexibleSpace();
+        }
+
+        using (new EditorGUILayout.HorizontalScope())
+        {
+            tool =(Tool)GUILayout.Toolbar((int)tool, ToolNames);
             if (tool == Tool.Enemy) enemyType = (LevelEnemyType)EditorGUILayout.EnumPopup(enemyType, GUILayout.Width(100));
             if (tool == Tool.Mirror && GUILayout.Button(mirrorSlash ? "새 거울: /" : "새 거울: \\", GUILayout.Width(80))) mirrorSlash = !mirrorSlash;
             EditorGUI.BeginChangeCheck();

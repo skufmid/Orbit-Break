@@ -198,6 +198,7 @@ MonoBehaviour:
   Facing: 1
   Hp: 10
   Invuln: 0
+  PowerTime: 0
   OnGround: 0
 --- !u!4 &469051155
 Transform:

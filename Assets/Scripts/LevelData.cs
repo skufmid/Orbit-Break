@@ -18,7 +18,11 @@ public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmar
 
 [Serializable] public class LevelMirror { public int cell, tier; public bool slash = true; } // reflects the player's shot; slash: "/" (else "\\")
 
-[Serializable] public class LevelWall { public int cell, tier; public int height = GameConstants.WallDefaultHeight; } // solid block from tier*2 up `height` cells
+// Solid block one cell wide and one cell tall at grid row `row` (y = row .. row+1); stack entries for taller walls.
+// tier/height are the old format (block from tier*2 up `height` cells, row < 0); LevelData.OnEnable expands them in memory.
+[Serializable] public class LevelWall { public int cell, row = -1; [HideInInspector] public int tier, height = 2; }
+
+[Serializable] public class LevelHeart { public int cell, tier; } // crystal at shot height; the player's shot breaks it and the stage restarts
 
 // One stage's layout in whole cells (column = cell centre, tier = height / TierSpacing; the ground ring is implicit).
 // Lives at Assets/Resources/Levels/Stage_W-N.asset; a stage without an asset uses the formula (World / StageController).
@@ -33,6 +37,22 @@ public class LevelData : ScriptableObject
     public List<LevelEnemy> enemies = new List<LevelEnemy>();
     public List<LevelMirror> mirrors = new List<LevelMirror>();
     public List<LevelWall> walls = new List<LevelWall>();
+    public List<LevelHeart> hearts = new List<LevelHeart>();
+
+    // Old walls (tier + height) become stacked 1-cell walls. In memory only: the asset file changes when it is next saved.
+    void OnEnable()
+    {
+        if (walls == null || !walls.Exists(w => w.row < 0)) return;
+        var rows = new List<LevelWall>();
+        foreach (var w in walls)
+            if (w.row >= 0) rows.Add(w);
+            else for (int k = 0; k < Mathf.Max(1, w.height); k++)
+                {
+                    int r = w.tier * (int)GameConstants.TierSpacing + k;
+                    if (!rows.Exists(o => o.cell == w.cell && o.row == r)) rows.Add(new LevelWall { cell = w.cell, row = r });
+                }
+        walls = rows;
+    }
 
     public static string ResourcePath(int stage) => "Levels/Stage_" + GameManager.GetStageInfo(stage).label;
     public static LevelData Load(int stage) => Resources.Load<LevelData>(ResourcePath(stage));

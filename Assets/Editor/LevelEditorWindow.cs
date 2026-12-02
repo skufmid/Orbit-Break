@@ -10,15 +10,18 @@ public class LevelEditorWindow : EditorWindow
     const string Dir = "Assets/Resources/Levels";
     const float Cell = 24f, Left = 54f, Top = 20f;
     const int WrapCols = 4, MaxTier = 5, Rows = (MaxTier + 1) * 2; // 12 rows like the Figma template
-    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy, Mirror, Wall }
-    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기", "거울", "벽" };
+    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy, Mirror, Wall, Heart }
+    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기", "거울", "벽", "하트" };
     const int SelPlayer = -2, SelExit = -3, SelNone = -1, SelMirror0 = -100; // mirror i is selected as SelMirror0 - i
     static int SelMirror(int i) => SelMirror0 - i;
     int MirrorSel => selected <= SelMirror0 && selected > SelWall0 ? SelMirror0 - selected : -1;
     const int SelWall0 = -1000; // wall i is selected as SelWall0 - i
     static int SelWall(int i) => SelWall0 - i;
-    int WallSel => selected <= SelWall0 ? SelWall0 - selected : -1;
-    int wallHeight = GameConstants.WallDefaultHeight; // height (cells) for new walls
+    int WallSel => selected <= SelWall0 && selected > SelHeart0 ? SelWall0 - selected : -1;
+    const int SelHeart0 = -2000; // heart i is selected as SelHeart0 - i
+    static int SelHeart(int i) => SelHeart0 - i;
+    int HeartSel => selected <= SelHeart0 ? SelHeart0 - selected : -1;
+    int hitRow; // grid row (cell height) under the last mouse event; walls are placed by row, everything else by tier
 
     int stage = 1, target = 2; // target: stage for copy/move
     LevelData level;
@@ -196,7 +199,6 @@ public class LevelEditorWindow : EditorWindow
         {
             tool =(Tool)GUILayout.Toolbar((int)tool, ToolNames);
             if (tool == Tool.Enemy) enemyType = (LevelEnemyType)EditorGUILayout.EnumPopup(enemyType, GUILayout.Width(100));
-            if (tool == Tool.Wall) { GUILayout.Label("새 벽 높이(칸)", GUILayout.Width(80)); wallHeight = Mathf.Clamp(EditorGUILayout.IntField(wallHeight, GUILayout.Width(30)), 1, Rows); }
             if (tool == Tool.Mirror && GUILayout.Button(mirrorSlash ? "새 거울: /" : "새 거울: \\", GUILayout.Width(80))) mirrorSlash = !mirrorSlash;
             EditorGUI.BeginChangeCheck();
             GUILayout.Label("둘레(칸)", GUILayout.Width(52));
@@ -261,11 +263,16 @@ public class LevelEditorWindow : EditorWindow
                     EditorGUI.DrawRect(pr, C(0x1e293b, a));
                     EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(0x38bdf8, a));
                 }
-            for (int i = 0; i < level.walls.Count; i++) // violet block with a bright frame, `height` rows tall
+            for (int i = 0; i < level.hearts.Count; i++)
+            {
+                var h = level.hearts[i];
+                if (Show(h.cell)) Piece(r, Col(h.cell), h.tier, 1, 1, C(0xdb2777, a), "♥", selected == SelHeart(i));
+            }
+            for (int i = 0; i < level.walls.Count; i++) // violet 1-cell block with a bright frame
             {
                 var w = level.walls[i];
                 if (!Show(w.cell)) continue;
-                var wr = Piece(r, Col(w.cell), w.tier, 1, Mathf.Max(1, w.height), C(0x1e1b4b, a), "벽", selected == SelWall(i));
+                var wr = PieceRow(r, Col(w.cell), w.row, 1, 1, C(0x1e1b4b, a), "벽", selected == SelWall(i));
                 foreach (var e in new[] { new Rect(wr.x, wr.y, 2, wr.height), new Rect(wr.xMax - 2, wr.y, 2, wr.height), new Rect(wr.x, wr.y, wr.width, 2), new Rect(wr.x, wr.yMax - 2, wr.width, 2) })
                     EditorGUI.DrawRect(e, C(0xa78bfa, a));
             }
@@ -307,9 +314,11 @@ public class LevelEditorWindow : EditorWindow
         }
     }
 
-    Rect Piece(Rect r, int col, int tier, int w, int h, Color color, string text, bool sel)
+    Rect Piece(Rect r, int col, int tier, int w, int h, Color color, string text, bool sel) => PieceRow(r, col, tier * 2, w, h, color, text, sel);
+
+    Rect PieceRow(Rect r, int col, int row, int w, int h, Color color, string text, bool sel)
     {
-        var pr = new Rect(X(r, col) + 2, Y(r, tier * 2 + h) + 2, w * Cell - 4, h * Cell - 4);
+        var pr = new Rect(X(r, col) + 2, Y(r, row + h) + 2, w * Cell - 4, h * Cell - 4);
         if (sel) EditorGUI.DrawRect(new Rect(pr.x - 2, pr.y - 2, pr.width + 4, pr.height + 4), Color.white);
         EditorGUI.DrawRect(pr, color);
         var st = new GUIStyle(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white }, fontSize = 9 };
@@ -339,7 +348,7 @@ public class LevelEditorWindow : EditorWindow
     bool CellAt(Rect r, Vector2 m, out int col, out int tier)
     {
         float fx = (m.x - r.x - Left) / Cell, fh = Rows - (m.y - r.y - Top) / Cell;
-        col = Mathf.FloorToInt(fx); tier = Mathf.FloorToInt(fh / 2f);
+        col = Mathf.FloorToInt(fx); tier = Mathf.FloorToInt(fh / 2f); hitRow = Mathf.Clamp(Mathf.FloorToInt(fh), 0, Rows - 1);
         if (fx < 0 || col >= level.cells + WrapCols || fh < 0 || fh > Rows) return false;
         col = level.Wrap(col); tier = Mathf.Clamp(tier, 0, MaxTier);
         return true;
@@ -348,7 +357,8 @@ public class LevelEditorWindow : EditorWindow
     int EnemyAt(int col, int tier) => level.enemies.FindIndex(e => e.tier == tier && (e.type == LevelEnemyType.Boss ? Mathf.Abs(Delta(col, e.cell)) <= 1 : e.cell == col));
     int Delta(int a, int b) { int d = level.Wrap(a - b); return d > level.cells / 2 ? d - level.cells : d; }
 
-    int WallAt(int col, int tier) => level.walls.FindIndex(w => w.cell == col && tier * 2 >= w.tier * 2 && tier * 2 < w.tier * 2 + Mathf.Max(1, w.height));
+    int WallAt(int col, int row) => level.walls.FindIndex(w => w.cell == col && w.row == row);
+    int HeartAt(int col, int tier) => level.hearts.FindIndex(h => h.cell == col && h.tier == tier);
     int MirrorAt(int col, int tier) => level.mirrors.FindIndex(m => m.cell == col && m.tier == tier);
 
     int ItemAt(int col, int tier)
@@ -357,8 +367,10 @@ public class LevelEditorWindow : EditorWindow
         if (i >= 0) return i;
         int mi = MirrorAt(col, tier);
         if (mi >= 0) return SelMirror(mi);
-        int wi = WallAt(col, tier);
+        int wi = WallAt(col, hitRow);
         if (wi >= 0) return SelWall(wi);
+        int hi = HeartAt(col, tier);
+        if (hi >= 0) return SelHeart(hi);
         if (level.exitCell == col && level.exitTier == tier) return SelExit;
         if (level.playerCell == col && level.playerTier == tier) return SelPlayer;
         return SelNone;
@@ -394,9 +406,15 @@ public class LevelEditorWindow : EditorWindow
                 case Tool.Exit: Record("Exit"); level.exitCell = col; level.exitTier = tier; selected = SelExit; break;
                 case Tool.Wall:
                     if (!down) break;
-                    int wi = WallAt(col, tier);
-                    if (wi < 0) { Record("Add wall"); level.walls.Add(new LevelWall { cell = col, tier = tier, height = wallHeight }); wi = level.walls.Count - 1; }
+                    int wi = WallAt(col, hitRow);
+                    if (wi < 0) { Record("Add wall"); level.walls.Add(new LevelWall { cell = col, row = hitRow }); wi = level.walls.Count - 1; }
                     selected = SelWall(wi);
+                    break;
+                case Tool.Heart:
+                    if (!down) break;
+                    int hi = HeartAt(col, tier);
+                    if (hi < 0) { Record("Add heart"); level.hearts.Add(new LevelHeart { cell = col, tier = tier }); hi = level.hearts.Count - 1; }
+                    selected = SelHeart(hi);
                     break;
                 case Tool.Mirror:
                     if (!down) break;
@@ -427,7 +445,8 @@ public class LevelEditorWindow : EditorWindow
         if (selected == SelPlayer) { level.playerCell = col; level.playerTier = tier; }
         else if (selected == SelExit) { level.exitCell = col; level.exitTier = tier; }
         else if (MirrorSel >= 0) { level.mirrors[MirrorSel].cell = col; level.mirrors[MirrorSel].tier = tier; }
-        else if (WallSel >= 0) { level.walls[WallSel].cell = col; level.walls[WallSel].tier = tier; }
+        else if (WallSel >= 0) { if (WallAt(col, hitRow) < 0) { level.walls[WallSel].cell = col; level.walls[WallSel].row = hitRow; } }
+        else if (HeartSel >= 0) { level.hearts[HeartSel].cell = col; level.hearts[HeartSel].tier = tier; }
         else { level.enemies[selected].cell = col; level.enemies[selected].tier = tier; }
     }
 
@@ -438,7 +457,8 @@ public class LevelEditorWindow : EditorWindow
         int mi = MirrorAt(col, tier);
         if (i >= 0) { level.enemies.RemoveAt(i); selected = SelNone; }
         else if (mi >= 0) { level.mirrors.RemoveAt(mi); selected = SelNone; }
-        else if (WallAt(col, tier) >= 0) { level.walls.RemoveAt(WallAt(col, tier)); selected = SelNone; }
+        else if (WallAt(col, hitRow) >= 0) { level.walls.RemoveAt(WallAt(col, hitRow)); selected = SelNone; }
+        else if (HeartAt(col, tier) >= 0) { level.hearts.RemoveAt(HeartAt(col, tier)); selected = SelNone; }
         else if (level.exitCell == col && level.exitTier == tier) level.exitCell = -1;
         else if (tier > 0) SetPlatformCell(tier, col, false);
     }
@@ -468,18 +488,31 @@ public class LevelEditorWindow : EditorWindow
     void DrawInspector()
     {
         EditorGUILayout.Space(4);
-        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count) selected = SelNone; // undo removed it
+        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count) selected = SelNone; // undo removed it
+        if (HeartSel >= 0)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                var h = level.hearts[HeartSel];
+                EditorGUILayout.LabelField("하트 (내 탄에 맞으면 부서지고 스테이지가 처음부터 다시 시작)", EditorStyles.boldLabel);
+                EditorGUI.BeginChangeCheck();
+                int c = EditorGUILayout.IntField("칸", h.cell);
+                int t = EditorGUILayout.IntSlider("층", h.tier, 0, MaxTier);
+                if (EditorGUI.EndChangeCheck()) { Record("Edit heart"); h.cell = level.Wrap(c); h.tier = t; }
+                if (GUILayout.Button("이 하트 삭제", GUILayout.Width(90))) { Record("Delete heart"); level.hearts.RemoveAt(HeartSel); selected = SelNone; }
+            }
+            return;
+        }
         if (WallSel >= 0)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 var w = level.walls[WallSel];
-                EditorGUILayout.LabelField("벽 (레이저·모든 탄·플레이어와 적의 이동을 막음, 위에 설 수 있음, 파괴 불가)", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("벽 1칸 (레이저·모든 탄·이동을 막음, 위에 설 수 있음, 파괴 불가, 쌓아서 높게)", EditorStyles.boldLabel);
                 EditorGUI.BeginChangeCheck();
                 int c = EditorGUILayout.IntField("칸", w.cell);
-                int t = EditorGUILayout.IntSlider("층 (아래 끝)", w.tier, 0, MaxTier);
-                int h = EditorGUILayout.IntSlider("높이 (칸, 2 = 한 층)", Mathf.Max(1, w.height), 1, Rows);
-                if (EditorGUI.EndChangeCheck()) { Record("Edit wall"); w.cell = level.Wrap(c); w.tier = t; w.height = h; }
+                int row = EditorGUILayout.IntSlider("높이 줄 (0 = 바닥, 2 = 1층 바닥)", w.row, 0, Rows - 1);
+                if (EditorGUI.EndChangeCheck()) { Record("Edit wall"); w.cell = level.Wrap(c); w.row = row; }
                 if (GUILayout.Button("이 벽 삭제", GUILayout.Width(90))) { Record("Delete wall"); level.walls.RemoveAt(WallSel); selected = SelNone; }
             }
             return;
@@ -645,7 +678,7 @@ public class LevelEditorWindow : EditorWindow
         Handles.color = C(0xa78bfa);
         foreach (var w in level.walls) // outline of the block on the walk line
         {
-            float y0 = w.tier * GameConstants.TierSpacing, y1 = y0 + Mathf.Max(1, w.height);
+            float y0 = w.row, y1 = w.row + 1;
             Vector3 a0 = Cyl(Th(w.cell - 0.5f), y0, R), a1 = Cyl(Th(w.cell + 0.5f), y0, R), b0 = Cyl(Th(w.cell - 0.5f), y1, R), b1 = Cyl(Th(w.cell + 0.5f), y1, R);
             Handles.DrawAAPolyLine(5f, a0, a1, b1, b0, a0);
             Handles.Label((a0 + b1) / 2f, "벽", lbl);
@@ -656,6 +689,7 @@ public class LevelEditorWindow : EditorWindow
             float y = m.tier * GameConstants.TierSpacing + GameConstants.ShotHeight;
             Handles.DrawAAPolyLine(6f, Cyl(Th(m.cell - 0.5f), y + (m.slash ? -0.5f : 0.5f), R), Cyl(Th(m.cell + 0.5f), y + (m.slash ? 0.5f : -0.5f), R));
         }
+        foreach (var h in level.hearts) Mark(h.cell, h.tier, C(0xec4899), 0.6f, GameConstants.ShotHeight, "♥");
         if (level.exitCell >= 0) Mark(level.exitCell, level.exitTier, C(0x10b981), 1.0f, 1f, "EXIT");
         Mark(level.playerCell, level.playerTier, C(0x38bdf8), 0.7f, 0.5f, "START");
         foreach (var e in level.enemies)

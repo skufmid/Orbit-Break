@@ -72,6 +72,13 @@ public class PlayerProjectile : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+        var heart = World.Instance != null ? World.Instance.HeartAt(Theta, Y) : null;
+        if (heart != null && StageController.Instance != null) // any of my shots, armed or not, reflected or not
+        {
+            Destroy(gameObject);
+            StageController.Instance.BreakHeart(heart);
+            return;
+        }
         if (!Armed && TraveledAngle >= armFrom) Armed = true;
 
         Alpha = 1f;

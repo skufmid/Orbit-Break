@@ -17,7 +17,9 @@ public partial class StageController : MonoBehaviour
     public bool FlyingBossActive => boss != null && boss.flying;
     public int BossHp => boss != null ? boss.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : 0;
-    public string BannerText => ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
+    public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
+    float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
+    int stageStartHp, stageStartScore; // restored by a heart restart
 
     readonly List<Enemy> enemies = new List<Enemy>();
     readonly List<Shot> shots = new List<Shot>();
@@ -51,6 +53,39 @@ public partial class StageController : MonoBehaviour
         BuildExit();
         SpawnWave(CurrentStage);
         ResetPowerItem();
+        RememberStageStart();
+    }
+
+    void RememberStageStart()
+    {
+        heartTimer = 0f;
+        stageStartHp = PlayerController.Instance != null ? PlayerController.Instance.Hp : GameConstants.MaxHp;
+        stageStartScore = GameManager.Instance != null ? GameManager.Instance.Score : 0;
+    }
+
+    // A heart was hit by the player's shot: shatter it, freeze the stage behind a banner, then restart it (HeartRestartUpdate).
+    public void BreakHeart(Heart h)
+    {
+        if (heartTimer > 0f) return;
+        SpawnExplosion(h.theta, h.y, 0xec4899, 26);
+        SoundFX.WaveClear();
+        Destroy(h.t.gameObject);
+        h.t = null;
+        heartTimer = GameConstants.HeartRestartDelay;
+        foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
+        foreach (var s in shots) Destroy(s.t.gameObject);
+        shots.Clear();
+    }
+
+    void HeartRestartUpdate(float dt)
+    {
+        var player = PlayerController.Instance; // enemies, shots and contact damage are all paused here
+        heartTimer -= dt;
+        if (heartTimer > 0f) return;
+        player.Hp = stageStartHp;
+        GameManager.Instance.Score = stageStartScore;
+        foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
+        RebuildStage();
     }
 
     // ---------- Stage building ----------
@@ -269,6 +304,7 @@ public partial class StageController : MonoBehaviour
         float dt = GameManager.Dt;
         var player = PlayerController.Instance;
         var world = World.Instance;
+        if (heartTimer > 0f) { UpdateParticles(dt); HeartRestartUpdate(dt); return; } // stage frozen behind the restart banner
 
         // 3. Enemies
         for (int i = enemies.Count - 1; i >= 0; i--)
@@ -360,5 +396,6 @@ public partial class StageController : MonoBehaviour
         BuildExit();
         SpawnWave(stage);
         ResetPowerItem();
+        RememberStageStart();
     }
 }

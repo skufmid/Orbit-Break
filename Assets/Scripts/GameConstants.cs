@@ -135,11 +135,12 @@ public static class GameConstants
     public const float ProjFadeStart = 1.15f * Mathf.PI * 2f;
     public const float ProjArmAngle = 0.42f; // HTML radians, use via CylMath.Arc; counted again from each mirror bounce
     public const float ShotHeight = 0.78f;   // shot centre above the shooter's feet; a mirror's centre sits this high above its tier
-    // Wall (LevelData only): solid block one cell wide, `height` cells tall from its tier. Stops every shot and laser, and
-    // bodies sideways; its top can be stood on and it bumps heads from below.
-    public const int WallDefaultHeight = 2;
+    // Wall (LevelData only): solid block one cell wide and one cell tall (stack them for taller walls). Stops every shot and
+    // laser, and bodies sideways; its top can be stood on and it bumps heads from below.
     public const float BodyHalfCells = 0.3f;    // half width of a player/enemy body against a wall
     public const float BodyHeight = 1.35f;      // head height for bumping a wall from below
+    public const float HeartHitCells = 0.45f, HeartHitY = 0.7f; // heart crystal vs the player's shot centre
+    public const float HeartRestartDelay = 1.5f; // banner time between a broken heart and the stage restart
     public const float MirrorCatch = 0.5f;   // cells: a shot within this of a mirror's centre line (across its travel) bounces
     // Pushable mirrors (those standing on a platform or the ground; floating ones are fixed and pass-through)
     public const float MirrorPushSpeed = 7f;     // cells/s while the player walks into it (player walks 13)

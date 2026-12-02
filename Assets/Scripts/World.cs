@@ -12,8 +12,9 @@ public class Platform
 
 // Fixed 45-degree mirror (LevelData only): bounces the player's shot. Slash "/" turns right->up, up->right; "\\" right->down, down->right.
 // One standing on a platform (plat != null) can be pushed sideways by the player; a floating one is fixed.
-// Solid block: theta = cell centre, from y0 up to y1. See GameConstants.WallDefaultHeight.
+// Solid block: theta = cell centre, from y0 up to y1 (one cell; LevelWall.row).
 public class Wall { public float theta, y0, y1; }
+public class Heart { public float theta, y; public Transform t; } // y = crystal centre
 
 public class Mirror { public float theta, y; public bool slash; public Platform plat; public Transform t; public int pushFrame = -10; public float fxTime; }
 
@@ -26,6 +27,7 @@ public class World : MonoBehaviour
     public readonly List<Platform> TopTierPlatforms = new List<Platform>(); // exit door goes on TopTierPlatforms[0]
     public readonly List<Mirror> Mirrors = new List<Mirror>();
     public readonly List<Wall> Walls = new List<Wall>();
+    public readonly List<Heart> Hearts = new List<Heart>();
 
     Transform platformRoot;
     Material cylMat, ringMat;
@@ -61,6 +63,7 @@ public class World : MonoBehaviour
         TopTierPlatforms.Clear();
         Mirrors.Clear();
         Walls.Clear();
+        Hearts.Clear();
 
         // Circumference (cells) is per stage; cylinder and ring are rebuilt to match.
         var level = LevelData.Load(stage);
@@ -94,10 +97,16 @@ public class World : MonoBehaviour
         if (level != null)
             foreach (var lw in level.walls)
             {
-                float y0 = lw.tier * GameConstants.TierSpacing;
-                var w = new Wall { theta = CylMath.CellToTheta(lw.cell), y0 = y0, y1 = y0 + Mathf.Max(1, lw.height) };
+                var w = new Wall { theta = CylMath.CellToTheta(lw.cell), y0 = lw.row, y1 = lw.row + 1 };
                 Walls.Add(w);
                 CreateWallMesh(w);
+            }
+        if (level != null)
+            foreach (var lh in level.hearts)
+            {
+                var h = new Heart { theta = CylMath.CellToTheta(lh.cell), y = lh.tier * GameConstants.TierSpacing + GameConstants.ShotHeight };
+                Hearts.Add(h);
+                CreateHeartMesh(h);
             }
         if (level != null)
             foreach (var lm in level.mirrors)
@@ -144,6 +153,29 @@ public class World : MonoBehaviour
             Build.Prim(PrimitiveType.Cube, t, new Vector3(x, 0f, -0.66f), new Vector3(0.07f, h, 0.04f), edge, "EdgeSide");
         foreach (float y in new[] { -h / 2f, h / 2f })
             Build.Prim(PrimitiveType.Cube, t, new Vector3(0f, y, -0.66f), new Vector3(0.98f, 0.07f, 0.04f), edge, "EdgeEnd");
+    }
+
+    // Pink heart-shaped crystal (a diamond with two round lobes) in a soft glow, facing the camera.
+    void CreateHeartMesh(Heart h)
+    {
+        h.t = new GameObject("Heart").transform;
+        h.t.SetParent(platformRoot, false);
+        h.t.SetPositionAndRotation(CylMath.CylToWorld(h.theta, h.y), Quaternion.LookRotation(-CylMath.Outward(h.theta), Vector3.up));
+        Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(0f, 0.02f, 0.05f), Vector3.one * 1.05f, Build.UnlitTransparent(GameConstants.Hex(0xf472b6, 0.22f)), "Glow");
+        var mat = CachedMat(0xec4899, false);
+        var d = Build.Prim(PrimitiveType.Cube, h.t, new Vector3(0f, -0.08f, 0f), new Vector3(0.5f, 0.5f, 0.3f), mat, "Point");
+        d.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        foreach (int s in new[] { -1, 1 })
+            Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(s * 0.18f, 0.12f, 0f), new Vector3(0.42f, 0.42f, 0.3f), mat, "Lobe");
+        Build.Prim(PrimitiveType.Sphere, h.t, new Vector3(-0.17f, 0.17f, -0.14f), Vector3.one * 0.12f, CachedMat(0xfce7f3, false), "Shine");
+    }
+
+    // Does a shot centred here hit a heart? Returns it (else null).
+    public Heart HeartAt(float theta, float y)
+    {
+        foreach (var h in Hearts)
+            if (h.t != null && Mathf.Abs(y - h.y) < GameConstants.HeartHitY && Mathf.Abs(CylMath.AngleDiff(theta, h.theta)) < CylMath.Rad(GameConstants.HeartHitCells)) return h;
+        return null;
     }
 
     // Is a point (within `margin` cells) inside a wall? Used for shots.

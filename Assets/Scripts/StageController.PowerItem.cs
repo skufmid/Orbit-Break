@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Power item: appears once per stage PowerSpawnDelay seconds in, blinks after PowerBlinkAfter, vanishes
-// PowerVanishAfterBlink later. Touching it gives the player PowerDuration seconds of power (PlayerController.PowerTime).
+// Power item: appears PowerSpawnDelay seconds into the stage, blinks after PowerBlinkAfter, vanishes
+// PowerVanishAfterBlink later; a missed item respawns PowerRespawnDelay later until picked up (once per stage). Touching it gives the player PowerDuration seconds of power (PlayerController.PowerTime).
 public partial class StageController
 {
     Transform powerItem;
@@ -34,7 +34,12 @@ public partial class StageController
         if (powerItem == null) return;
 
         powerAge += dt;
-        if (powerAge >= GameConstants.PowerBlinkAfter + GameConstants.PowerVanishAfterBlink) { Destroy(powerItem.gameObject); powerItem = null; return; }
+        if (powerAge >= GameConstants.PowerBlinkAfter + GameConstants.PowerVanishAfterBlink)
+        {
+            Destroy(powerItem.gameObject); powerItem = null;
+            powerSpawned = false; powerSpawnTimer = GameConstants.PowerRespawnDelay; // missed: try again
+            return;
+        }
         bool blinking = powerAge >= GameConstants.PowerBlinkAfter;
         powerItem.GetChild(0).gameObject.SetActive(!blinking || Mathf.FloorToInt(powerAge * 8f) % 2 == 0);
         powerItem.Rotate(0f, 120f * dt, 0f, Space.World);

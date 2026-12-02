@@ -10,10 +10,11 @@ public class PlayerProjectile : MonoBehaviour
     public float Theta, Y, TraveledAngle, Alpha = 1f;
     public int Dir;
     public bool Armed;
+    public bool Powered; // fired during power: x2 damage and a red look for its whole life
     public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
 
     Material coreMat, auraMat, ringMat;
-    Transform ring;
+    Transform ring, ring2;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); } // domain reload may be off
@@ -25,15 +26,18 @@ public class PlayerProjectile : MonoBehaviour
         pr.Dir = dir;
         pr.Theta = CylMath.WrapAngle(playerTheta + dir * CylMath.Arc(0.22f));
         pr.Y = playerY + 0.78f;
+        pr.Powered = PlayerController.Instance != null && PlayerController.Instance.PowerTime > 0f;
 
         const float R = GameConstants.ProjRadius;
-        pr.coreMat = Build.UnlitTransparent(GameConstants.Hex(0xfef08a, 1f));
-        pr.auraMat = Build.UnlitTransparent(GameConstants.Hex(0xf59e0b, 0.45f));
-        pr.ringMat = Build.UnlitTransparent(GameConstants.Hex(0x38bdf8, 0.85f));
+        bool pw = pr.Powered;
+        pr.coreMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xfff7ed : 0xfef08a, 1f));
+        pr.auraMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xef4444 : 0xf59e0b, 0.45f));
+        pr.ringMat = Build.UnlitTransparent(GameConstants.Hex(pw ? 0xfbbf24 : 0x38bdf8, 0.85f));
         Build.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * R * 0.62f * 2f, pr.coreMat, "Core");
-        Build.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * R * 2f, pr.auraMat, "Aura");
-        pr.ring = Build.MeshObject("Ring", go.transform, Build.Torus(R * 1.08f, 0.055f, 8, 28), pr.ringMat).transform;
+        Build.Prim(PrimitiveType.Sphere, go.transform, Vector3.zero, Vector3.one * R * (pw ? 2.3f : 2f), pr.auraMat, "Aura");
+        pr.ring = Build.MeshObject("Ring", go.transform, Build.Torus(R * 1.08f, pw ? 0.09f : 0.055f, 8, 28), pr.ringMat).transform;
         pr.ring.localRotation = Quaternion.Euler(90f, 0f, 0f); // Three torus starts in the XY plane
+        if (pw) pr.ring2 = Build.MeshObject("Ring2", go.transform, Build.Torus(R * 1.22f, 0.09f, 8, 28), pr.ringMat).transform; // crossed second ring
 
         go.transform.position = CylMath.CylToWorld(pr.Theta, pr.Y);
         All.Add(pr);
@@ -68,6 +72,7 @@ public class PlayerProjectile : MonoBehaviour
         SetAlpha(ringMat, 0.85f * Alpha);
         transform.localScale = Vector3.one * (0.75f + 0.25f * Alpha);
         ring.Rotate(dt * 4.5f * Mathf.Rad2Deg, dt * 3.0f * Mathf.Rad2Deg, 0f, Space.Self);
+        if (ring2 != null) ring2.Rotate(0f, -dt * 5f * Mathf.Rad2Deg, dt * 3.5f * Mathf.Rad2Deg, Space.Self);
         transform.position = CylMath.CylToWorld(Theta, Y);
 
         if (StageController.Instance != null) StageController.Instance.ProjectileHits(this); // piercing enemy/boss hits

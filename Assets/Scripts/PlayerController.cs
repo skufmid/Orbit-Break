@@ -21,7 +21,7 @@ public class PlayerController : MonoBehaviour
 
     float dropTimer, walkPhase, jumpBuffer, coyoteTime, shootCooldown, fireBuffer;
     bool shootHeld;
-    Transform model, legL, legR;
+    Transform model, legL, legR, powerAura;
 
     void Awake()
     {
@@ -44,6 +44,9 @@ public class PlayerController : MonoBehaviour
         Build.Prim(PrimitiveType.Cube, model, new Vector3(0.15f, 0.75f, 0.38f), new Vector3(0.18f, 0.2f, 0.55f), darkMat, "Gun");
         legL = Build.Prim(PrimitiveType.Cube, model, new Vector3(0.1f, 0.21f, -0.1f), new Vector3(0.22f, 0.42f, 0.2f), darkMat, "LegL").transform;
         legR = Build.Prim(PrimitiveType.Cube, model, new Vector3(-0.1f, 0.21f, 0.1f), new Vector3(0.22f, 0.42f, 0.2f), darkMat, "LegR").transform;
+        // Power aura: outside `model` so the invulnerability blink doesn't hide it.
+        powerAura = Build.Prim(PrimitiveType.Sphere, transform, new Vector3(0, 0.75f, 0), new Vector3(1.3f, 1.8f, 1.3f), Build.UnlitTransparent(GameConstants.Hex(0xfbbf24, 0.35f)), "PowerAura").transform;
+        powerAura.gameObject.SetActive(false);
     }
 
     void Update()
@@ -97,6 +100,7 @@ public class PlayerController : MonoBehaviour
         if (OnGround) coyoteTime = GameConstants.CoyoteTime;
 
         if (PowerTime > 0f) PowerTime -= dt;
+        UpdatePowerAura();
 
         // Invulnerability blink
         if (Invuln > 0f)
@@ -119,6 +123,14 @@ public class PlayerController : MonoBehaviour
         SyncTransform();
     }
 
+    // Pulses while powered, blinks for the last PowerEndBlink seconds, off otherwise.
+    void UpdatePowerAura()
+    {
+        bool on = PowerTime > 0f && (PowerTime > GameConstants.PowerEndBlink || Mathf.FloorToInt(PowerTime * 8f) % 2 == 0);
+        powerAura.gameObject.SetActive(on);
+        if (on) powerAura.localScale = new Vector3(1.3f, 1.8f, 1.3f) * (1f + 0.08f * Mathf.Sin(Time.time * 10f));
+    }
+
     void SyncTransform()
     {
         transform.SetPositionAndRotation(CylMath.CylToWorld(Theta, Y), CylMath.Facing(Theta, Facing));
@@ -138,6 +150,7 @@ public class PlayerController : MonoBehaviour
         SoundFX.PlayerHit();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
         Damaged?.Invoke(reason);
+        if (Hp <= 0) { PowerTime = 0f; UpdatePowerAura(); } // Update stops on game over, so clear the aura now
         if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);
     }
 

@@ -126,7 +126,7 @@ public partial class StageController : MonoBehaviour
 
     public void ProjectileHits(PlayerProjectile pr)
     {
-        int dmg = GameConstants.PlayerShotDamage * (PlayerController.Instance.PowerTime > 0f ? GameConstants.PowerShotMult : 1);
+        int dmg = GameConstants.PlayerShotDamage * (pr.Powered ? GameConstants.PowerShotMult : 1); // decided when fired
         for (int j = enemies.Count - 1; j >= 0; j--)
         {
             var e = enemies[j];

@@ -53,6 +53,8 @@ public static class GameConstants
     public const float PowerSpawnDelay = 5f;       // after the stage starts (play time)
     public const float PowerBlinkAfter = 5f;       // after spawning
     public const float PowerVanishAfterBlink = 10f;
+    public const float PowerRespawnDelay = 5f;     // after a missed item vanishes
+    public const float PowerEndBlink = 2f;         // player aura blinks for the last seconds of power
     public const float PowerDuration = 10f;
     public const int PowerShotMult = 2;            // player's shot damage x2
     public const int PowerDamageTaken = 1;         // every hit (enemy or own returning shot) deals 1

@@ -15,7 +15,7 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: -1
+  exitCell: 33
   exitTier: 0
   platforms:
   - tier: 1

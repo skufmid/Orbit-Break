@@ -27,8 +27,9 @@ MonoBehaviour:
   PlayerHeight: 1.35
   PlayerHalfAng: 0.085
   ProjSpeed: 14
-  ProjMaxRev: 1.5
-  ProjFadeRev: 1.15
+  ProjRangeCells: 55
+  ProjFadeCells: 41.4
+  ProjNoHeartLastCells: 10
   ProjRadius: 0.68
   ProjArmAngle: 0.42
   PlayerShotDamage: 2

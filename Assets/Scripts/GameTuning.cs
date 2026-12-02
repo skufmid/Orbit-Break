@@ -41,8 +41,9 @@ public class GameTuning : ScriptableObject
 
     [Header("내 탄")]
     [Tooltip("속도 (칸/초). 거울로 꺾인 세로 탄도 같다")] public float ProjSpeed = 14f;
-    [Tooltip("이 바퀴 수만큼 가면 사라진다 (36칸 기준 1.5 = 54칸)")] public float ProjMaxRev = 1.5f;
-    [Tooltip("이 바퀴 수부터 흐려진다")] public float ProjFadeRev = 1.15f;
+    [Tooltip("날아간 총거리(칸, 거울 반사 뒤 세로 거리 포함)가 이만큼이면 사라진다")] public float ProjRangeCells = 55f;
+    [Tooltip("이 거리(칸)부터 흐려진다")] public float ProjFadeCells = 41.4f;
+    [Tooltip("사거리의 마지막 이 칸 수 동안은 하트를 치지 않고 통과한다 (적·보스·나 피격은 그대로)")] public float ProjNoHeartLastCells = 10f;
     [Tooltip("판정 반지름 (적·보스·나 세로 판정에 더함)")] public float ProjRadius = 0.68f;
     [Tooltip("이만큼 가야 나를 맞힐 수 있다 (HTML 라디안, 거울 반사마다 다시 셈)")] public float ProjArmAngle = 0.42f;
     [Tooltip("피해 (적·보스, 돌아와 나를 맞혀도 같음)")] public int PlayerShotDamage = 2;
@@ -193,8 +194,9 @@ public class GameTuning : ScriptableObject
     public int ScoreStageClear = 300;
 
     // Derived values
-    public float ProjMaxAngle => ProjMaxRev * Mathf.PI * 2f;
-    public float ProjFadeStart => ProjFadeRev * Mathf.PI * 2f;
+    public float ProjMaxAngle => CylMath.Rad(ProjRangeCells);   // cells -> ring angle of the current stage
+    public float ProjFadeStart => CylMath.Rad(ProjFadeCells);
+    public float ProjNoHeartStart => CylMath.Rad(ProjRangeCells - ProjNoHeartLastCells);
     public float PowerViewCells => CamVisibleCells / 2f; // cells left/right of the player that are on screen
     public float HeartRadius => 0.4f * HeartScale;       // cells, crystal body around its centre
 }

@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Giant slow projectile: orbits the cylinder, fades from 1.15 rev, vanishes at 1.5 rev,
-// and hurts the player when it comes back around. Level mirrors (World.Mirrors) turn it 90 degrees: horizontal (Dir) <->
-// vertical (VDir). Its life is total distance travelled, counted as ring angle (1.5 laps = 54 cells at 36).
+// Giant slow projectile: fades from ProjFadeCells, vanishes at ProjRangeCells (55 cells of travel),
+// ignores hearts for the last ProjNoHeartLastCells, and hurts the player when it comes back around. Level mirrors (World.Mirrors) turn it 90 degrees: horizontal (Dir) <->
+// vertical (VDir). Its life is total distance travelled, counted as ring angle (cells via CylMath.Rad).
 public class PlayerProjectile : MonoBehaviour
 {
     public static readonly List<PlayerProjectile> All = new List<PlayerProjectile>(); // live shots; cleared on stage change
@@ -72,7 +72,7 @@ public class PlayerProjectile : MonoBehaviour
             return;
         }
         var heart = World.Instance != null ? World.Instance.HeartAt(Theta, Y) : null;
-        if (heart != null && StageController.Instance != null) // any of my shots, armed or not, reflected or not
+        if (heart != null && StageController.Instance != null && TraveledAngle < GameTuning.I.ProjNoHeartStart) // any of my shots, armed or not, reflected or not
         {
             Destroy(gameObject);
             StageController.Instance.BreakHeart(heart);

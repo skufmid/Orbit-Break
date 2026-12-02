@@ -120,11 +120,14 @@ public partial class StageController : MonoBehaviour
             else BuildEnemyMesh(e);
             enemies.Add(e);
         }
+        // Extra shield soldier on the first tier-3 platform (index 1 + 4 + 4; unused by the loop above in 1-1/1-2).
+        if (info.world == 1 && info.sub <= 2) SpawnShieldSoldier(plats[9], info.sub == 2);
     }
 
     // ---------- Player shot hits (piercing; each shot hits each enemy/boss once) ----------
 
-    public void ProjectileHits(PlayerProjectile pr)
+    // Returns true when a shield blocked the shot; the caller destroys it.
+    public bool ProjectileHits(PlayerProjectile pr)
     {
         int dmg = GameConstants.PlayerShotDamage * (pr.Powered ? GameConstants.PowerShotMult : 1); // decided when fired
         for (int j = enemies.Count - 1; j >= 0; j--)
@@ -133,6 +136,7 @@ public partial class StageController : MonoBehaviour
             if (pr.HitTargets.Contains(e)) continue;
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameConstants.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) < GameConstants.ProjRadius + GameConstants.EnemyHitHalfY)
             {
+                if (ShieldBlocks(e, pr)) { e.blockMemory = GameConstants.ShieldTurnDelay; SpawnExplosion(pr.Theta, pr.Y, 0x93c5fd, 14); return true; }
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 SoundFX.EnemyHit();
@@ -141,7 +145,7 @@ public partial class StageController : MonoBehaviour
                 {
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
-                    AddScore(e.drone ? GameConstants.ScoreLaserDrone : e.shooter ? GameConstants.ScoreShooter : GameConstants.ScoreWalker); // a laser beam is parented to the drone and dies with it
+                    AddScore(e.shield ? GameConstants.ScoreShield : e.drone ? GameConstants.ScoreLaserDrone : e.shooter ? GameConstants.ScoreShooter : GameConstants.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
             }
         }
@@ -164,6 +168,7 @@ public partial class StageController : MonoBehaviour
                 bossClearTimer = GameConstants.BossClearDelay;
             }
         }
+        return false;
     }
 
     static void AddScore(int n)
@@ -185,6 +190,7 @@ public partial class StageController : MonoBehaviour
         {
             var e = enemies[i];
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
+            if (e.shield) { UpdateShieldSoldier(e, player, dt); continue; }
             UpdateWalker(e, player, world, dt);
         }
 

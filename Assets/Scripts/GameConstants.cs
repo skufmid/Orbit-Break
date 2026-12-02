@@ -27,6 +27,12 @@ public static class GameConstants
     public const float LaserThickness = 0.3f;
     public const float LaserAlignCells = 0.25f;  // "same X" tolerance for the vertical laser
     public const float LaserEmitY = 0.7f;        // hover height: hull centre and beam above the drone's tier (no gravity)
+    // Shield soldier (Idle in 1-1, Smart in 1-2): blocks every player shot arriving on its shield side
+    public const int ShieldHp = 4;
+    public const float ShieldSmartSpeed = 2f;     // cells/s, Smart patrols its platform; Idle stands still
+    public const float ShieldTurnDelay = 1f;      // Smart turns the shield this long after a shot comes from the open side
+    public const float ShieldThreatCells = 8f;    // a shot within this many cells, moving toward it on its hit band, counts as incoming
+    public const int ScoreShield = 200;
     // Enemies & stage scaling
     // Walker / shooter stats per world (World2 values also apply to later worlds). Speeds in cells/s.
     public const int Walker1Hp = 2;

@@ -7,6 +7,8 @@ public partial class StageController
         public bool shooter, drone, world2, chaser, airborne; public float airSpeed, jumpCooldown; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
         public int laserState, laserDir; public bool laserVertical; public float laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
+        // shield soldier: shieldSide = theta side the shield covers (+1/-1); Smart turns to turnTo when turnTimer runs out
+        public bool shield, smart; public int shieldSide, turnTo; public float turnTimer, blockMemory; public Transform shieldT; public Material shieldMat;
     }
 
     const float WalkerModelScale = 0.4f; // 3.2-unit spider -> ~1.3, the old box walker's size

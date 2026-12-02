@@ -75,7 +75,8 @@ public class PlayerProjectile : MonoBehaviour
         if (ring2 != null) ring2.Rotate(0f, -dt * 5f * Mathf.Rad2Deg, dt * 3.5f * Mathf.Rad2Deg, Space.Self);
         transform.position = CylMath.CylToWorld(Theta, Y);
 
-        if (StageController.Instance != null) StageController.Instance.ProjectileHits(this); // piercing enemy/boss hits
+        // Piercing enemy/boss hits; a shield block ends the shot.
+        if (StageController.Instance != null && StageController.Instance.ProjectileHits(this)) { Destroy(gameObject); return; }
 
         // Self-collision: the returning shot attacks the player.
         var player = PlayerController.Instance;

@@ -42,7 +42,10 @@ public partial class StageController
             e.dir = dx >= 0f ? 1 : -1;
             float stopAt = sameTier ? R - 2f : 0f;
             if (Mathf.Abs(dx) > stopAt)
-                e.theta = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(e.speed * dt, CylMath.Rad(Mathf.Abs(dx) - stopAt)));
+            {
+                float next = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(e.speed * dt, CylMath.Rad(Mathf.Abs(dx) - stopAt)));
+                if (!World.Instance.WallBlocks(next, e.y + GameConstants.LaserEmitY - 0.4f, 0.8f)) e.theta = next; // hovers at a wall
+            }
             dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius;
             bool inRange = sameTier
                 ? Mathf.Abs(dx) <= R - 2f + 0.05f
@@ -55,6 +58,8 @@ public partial class StageController
                 e.laserDir = sameTier ? e.dir : (dy >= 0f ? 1 : -1);
                 e.laserTheta = e.theta;
                 e.laserY = e.y + GameConstants.LaserEmitY;
+                // A wall cuts the line (warning and beam); it still fires into the wall.
+                e.laserLen = Mathf.Max(0.05f, World.Instance.RayToWall(e.laserTheta, e.laserY, e.laserDir, e.laserVertical, GameConstants.LaserRange));
                 e.beam = BuildBeam(e, 0.06f, warnMat);
             }
         }
@@ -95,7 +100,7 @@ public partial class StageController
     // Warning line or beam along the locked path: vertical = one bar (passes through platforms), horizontal = arc segments.
     Transform BuildBeam(Enemy e, float thick, Material mat)
     {
-        const float R = GameConstants.LaserRange;
+        float R = e.laserLen;
         var root = new GameObject("Laser").transform;
         if (e.laserVertical)
         {
@@ -118,7 +123,7 @@ public partial class StageController
 
     static bool LaserHitsPlayer(Enemy e, PlayerController p)
     {
-        const float R = GameConstants.LaserRange;
+        float R = e.laserLen;
         float half = GameConstants.LaserThickness * 0.5f;
         float bodyLo = p.Y, bodyHi = p.Y + GameConstants.PlayerHeight;
         float playerHalf = CylMath.Arc(GameConstants.PlayerHalfAng);

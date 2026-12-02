@@ -12,6 +12,9 @@ public class Platform
 
 // Fixed 45-degree mirror (LevelData only): bounces the player's shot. Slash "/" turns right->up, up->right; "\\" right->down, down->right.
 // One standing on a platform (plat != null) can be pushed sideways by the player; a floating one is fixed.
+// Solid block: theta = cell centre, from y0 up to y1. See GameConstants.WallDefaultHeight.
+public class Wall { public float theta, y0, y1; }
+
 public class Mirror { public float theta, y; public bool slash; public Platform plat; public Transform t; public int pushFrame = -10; public float fxTime; }
 
 // Cylinder backdrop, fog/ambient (initThree) and curved platforms (buildPlatforms) + vertical platform physics.
@@ -22,6 +25,7 @@ public class World : MonoBehaviour
     public readonly List<Platform> Platforms = new List<Platform>();
     public readonly List<Platform> TopTierPlatforms = new List<Platform>(); // exit door goes on TopTierPlatforms[0]
     public readonly List<Mirror> Mirrors = new List<Mirror>();
+    public readonly List<Wall> Walls = new List<Wall>();
 
     Transform platformRoot;
     Material cylMat, ringMat;
@@ -56,6 +60,7 @@ public class World : MonoBehaviour
         Platforms.Clear();
         TopTierPlatforms.Clear();
         Mirrors.Clear();
+        Walls.Clear();
 
         // Circumference (cells) is per stage; cylinder and ring are rebuilt to match.
         var level = LevelData.Load(stage);
@@ -87,6 +92,14 @@ public class World : MonoBehaviour
             if (tier == topTier) TopTierPlatforms.Add(p);
         }
         if (level != null)
+            foreach (var lw in level.walls)
+            {
+                float y0 = lw.tier * GameConstants.TierSpacing;
+                var w = new Wall { theta = CylMath.CellToTheta(lw.cell), y0 = y0, y1 = y0 + Mathf.Max(1, lw.height) };
+                Walls.Add(w);
+                CreateWallMesh(w);
+            }
+        if (level != null)
             foreach (var lm in level.mirrors)
             {
                 var m = new Mirror { theta = CylMath.CellToTheta(lm.cell), y = lm.tier * GameConstants.TierSpacing + GameConstants.ShotHeight, slash = lm.slash };
@@ -116,6 +129,72 @@ public class World : MonoBehaviour
                 Build.Prim(PrimitiveType.Cube, m.t, new Vector3(side * 0.45f, 0.15f - GameConstants.ShotHeight, -0.1f), new Vector3(0.3f, 0.07f, 0.1f), CachedMat(0xf59e0b, false), "HandleBar");
             }
         PlaceMirror(m);
+    }
+
+    // Dark violet translucent block across the walk line with glowing violet edges.
+    void CreateWallMesh(Wall w)
+    {
+        var t = new GameObject("Wall").transform;
+        t.SetParent(platformRoot, false);
+        float h = w.y1 - w.y0;
+        t.SetPositionAndRotation(CylMath.CylToWorld(w.theta, w.y0 + h / 2f), Quaternion.LookRotation(-CylMath.Outward(w.theta), Vector3.up));
+        Build.Prim(PrimitiveType.Cube, t, Vector3.zero, new Vector3(0.96f, h, 1.3f), Build.UnlitTransparent(GameConstants.Hex(0x1e1b4b, 0.82f)), "Block");
+        var edge = CachedMat(0xa78bfa, false);
+        foreach (float x in new[] { -0.47f, 0.47f })
+            Build.Prim(PrimitiveType.Cube, t, new Vector3(x, 0f, -0.66f), new Vector3(0.07f, h, 0.04f), edge, "EdgeSide");
+        foreach (float y in new[] { -h / 2f, h / 2f })
+            Build.Prim(PrimitiveType.Cube, t, new Vector3(0f, y, -0.66f), new Vector3(0.98f, 0.07f, 0.04f), edge, "EdgeEnd");
+    }
+
+    // Is a point (within `margin` cells) inside a wall? Used for shots.
+    public bool InWall(float theta, float y, float margin = 0f)
+    {
+        foreach (var w in Walls)
+            if (y > w.y0 - margin && y < w.y1 + margin && Mathf.Abs(CylMath.AngleDiff(theta, w.theta)) < CylMath.Rad(0.5f + margin)) return true;
+        return false;
+    }
+
+    // Would a body (feet y, `height` tall, BodyHalfCells half width) centred at theta overlap a wall? Standing on top is fine.
+    public bool WallBlocks(float theta, float y, float height = GameConstants.BodyHeight)
+    {
+        foreach (var w in Walls)
+            if (y < w.y1 - 0.05f && y + height > w.y0 + 0.05f && Mathf.Abs(CylMath.AngleDiff(theta, w.theta)) < CylMath.Rad(0.5f + GameConstants.BodyHalfCells)) return true;
+        return false;
+    }
+
+    // Player sideways move from prevTheta to theta: stops against the side of a wall it would walk into.
+    public float BlockByWalls(float theta, float prevTheta, float y)
+    {
+        float limit = CylMath.Rad(0.5f + GameConstants.BodyHalfCells);
+        foreach (var w in Walls)
+        {
+            if (!(y < w.y1 - 0.05f && y + GameConstants.BodyHeight > w.y0 + 0.05f)) continue;
+            if (Mathf.Abs(CylMath.AngleDiff(theta, w.theta)) >= limit) continue;
+            float side = CylMath.AngleDiff(prevTheta, w.theta);
+            theta = CylMath.WrapAngle(w.theta + (side >= 0f ? limit : -limit));
+        }
+        return theta;
+    }
+
+    // Cells a beam/ray from (theta, y) can travel (up to `max`) before a wall: vertical (dir +1 up / -1 down) or along theta.
+    public float RayToWall(float theta, float y, int dir, bool vertical, float max)
+    {
+        foreach (var w in Walls)
+        {
+            float d;
+            if (vertical)
+            {
+                if (Mathf.Abs(CylMath.AngleDiff(theta, w.theta)) >= CylMath.Rad(0.5f)) continue;
+                d = dir > 0 ? w.y0 - y : y - w.y1;
+            }
+            else
+            {
+                if (y <= w.y0 || y >= w.y1) continue;
+                d = CylMath.AngleDiff(w.theta - dir * CylMath.Rad(0.5f), theta) * dir * CylMath.PlayRadius; // to its near face
+            }
+            if (d >= 0f && d < max) max = d;
+        }
+        return max;
     }
 
     static void PlaceMirror(Mirror m) =>
@@ -160,6 +239,8 @@ public class World : MonoBehaviour
         }
         foreach (var o in Mirrors)
             if (o != m && Mathf.Abs(o.y - m.y) < 0.1f) room = Mathf.Min(room, CylMath.WrapAngle((o.theta - m.theta) * dir) - CylMath.Rad(1f));
+        foreach (var w in Walls) // a wall on its row stops it a cell before the wall's centre
+            if (m.y > w.y0 && m.y < w.y1) room = Mathf.Min(room, CylMath.WrapAngle((w.theta - m.theta) * dir) - CylMath.Rad(1f));
         return Mathf.Max(0f, room);
     }
 
@@ -262,6 +343,14 @@ public class World : MonoBehaviour
                     break;
                 }
             }
+        }
+        // Walls: their top is a floor (landedPlat stays null), their bottom a ceiling.
+        float halfW = CylMath.Rad(0.5f + GameConstants.BodyHalfCells * 0.5f);
+        foreach (var w in Walls)
+        {
+            if (Mathf.Abs(CylMath.AngleDiff(theta, w.theta)) >= halfW) continue;
+            if (vy <= 0f && !landed && prevY >= w.y1 - 0.08f && nextY <= w.y1) { nextY = w.y1; vy = 0f; landed = true; }
+            else if (vy > 0f && prevY + GameConstants.BodyHeight <= w.y0 + 0.05f && nextY + GameConstants.BodyHeight > w.y0) { nextY = w.y0 - GameConstants.BodyHeight; vy = 0f; }
         }
 
         if (nextY < 0f) // safety floor

@@ -70,8 +70,10 @@ public class PlayerController : MonoBehaviour
         if (moveDir != 0)
         {
             Facing = moveDir;
+            float prevTheta = Theta;
             Theta = CylMath.WrapAngle(Theta + moveDir * CylMath.Rad(GameConstants.PlayerSpeed) * dt);
             Theta = World.Instance.PushMirrors(Theta, Y, moveDir);
+            Theta = World.Instance.BlockByWalls(Theta, prevTheta, Y);
             walkPhase += dt * 14f;
         }
         else walkPhase = 0f;

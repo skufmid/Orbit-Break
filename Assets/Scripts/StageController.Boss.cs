@@ -42,7 +42,8 @@ public partial class StageController
         if (!b.attacking)
         {
             b.dir = CylMath.AngleDiff(player.Theta, b.theta) >= 0f ? 1 : -1;
-            b.theta = CylMath.WrapAngle(b.theta + b.dir * b.speed * dt);
+            float nextB = CylMath.WrapAngle(b.theta + b.dir * b.speed * dt);
+            if (!world.WallBlocks(nextB, b.y, GameConstants.BossContactTop)) b.theta = nextB;
             b.walkPhase += dt * 8f;
 
             b.jumpTimer -= dt;
@@ -110,7 +111,8 @@ public partial class StageController
         if (!b.attacking)
         {
             float step = CylMath.Rad(GameConstants.FlyBossSpeed) * dt;
-            b.theta = CylMath.WrapAngle(b.theta + Mathf.Clamp(CylMath.AngleDiff(player.Theta, b.theta), -step, step));
+            float nextF = CylMath.WrapAngle(b.theta + Mathf.Clamp(CylMath.AngleDiff(player.Theta, b.theta), -step, step));
+            if (!World.Instance.WallBlocks(nextF, b.y, GameConstants.BossContactTop)) b.theta = nextF;
             b.stateTimer -= dt;
             if (b.stateTimer <= 0f) { b.attacking = true; b.attackElapsed = 0f; b.attackFired = 0; }
         }

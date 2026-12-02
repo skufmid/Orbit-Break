@@ -66,6 +66,12 @@ public class PlayerProjectile : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+        if (World.Instance != null && World.Instance.InWall(Theta, Y, 0.2f)) // walls stop every shot
+        {
+            StageController.SpawnExplosion(Theta, Y, 0xa78bfa, 12);
+            Destroy(gameObject);
+            return;
+        }
         if (!Armed && TraveledAngle >= armFrom) Armed = true;
 
         Alpha = 1f;

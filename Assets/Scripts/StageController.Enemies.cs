@@ -6,7 +6,7 @@ public partial class StageController
     {
         public bool shooter, drone, world2, chaser, airborne, stationary; public float airSpeed, jumpCooldown; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
-        public int laserState, laserDir; public bool laserVertical; public float laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
+        public int laserState, laserDir; public bool laserVertical; public float laserLen, laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a flip
         public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat;
         // platform breaker: breakTarget = neighbour platform being smashed (tell running while breakTimer > 0)
@@ -61,7 +61,10 @@ public partial class StageController
         if (e.jumpCooldown > 0f) e.jumpCooldown -= dt;
         float prevY = e.y;
         if (e.airborne)
-            e.theta = CylMath.WrapAngle(e.theta + e.dir * e.airSpeed * dt);
+        {
+            float nextAir = CylMath.WrapAngle(e.theta + e.dir * e.airSpeed * dt);
+            if (world.WallBlocks(nextAir, e.y)) e.airSpeed = 0f; else e.theta = nextAir; // hit a wall mid-jump: drop straight down
+        }
         else
         {
             float dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius; // cells, + = player to the right
@@ -78,7 +81,8 @@ public partial class StageController
             else if (Mathf.Abs(dx) > 0.3f)
             {
                 float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
-                if (e.plat.isFullRing || CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.theta = next;
+                if (world.WallBlocks(next, e.y)) { } // waits at a wall
+                else if (e.plat.isFullRing || CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.theta = next;
                 else if (e.jumpCooldown <= 0f && Mathf.Abs(dx) >= GameConstants.ChaserGapJumpCells)
                 {
                     var target = NextPlatformOnTier(world, e);
@@ -142,7 +146,7 @@ public partial class StageController
         {
             if (e.stationary) e.dir = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; // stands and faces the player
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
-            if (e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.dir *= -1;
+            if ((e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) || (e.speed > 0f && world.WallBlocks(next, e.y))) e.dir *= -1; // turns at edges and walls
             else e.theta = next;
             if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, false, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
         }

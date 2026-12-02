@@ -56,7 +56,7 @@ public partial class StageController
             s.life -= dt;
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
-            if (World.Instance.InWall(s.theta, s.y, 0.1f)) { SpawnExplosion(s.theta, s.y, 0xa78bfa, 8); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
+            if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { SpawnExplosion(s.theta, s.y, 0xa78bfa, 8); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             if (s.missile) s.t.rotation = CylMath.Facing(s.theta, s.dir);
             if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY)
             {

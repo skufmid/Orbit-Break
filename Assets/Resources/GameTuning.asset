@@ -33,13 +33,15 @@ MonoBehaviour:
   ProjArmAngle: 0.42
   PlayerShotDamage: 2
   EnemyDamage: 2
-  EnemyHitArc: 0.19
+  EnemyHitArc: 0.15
   EnemyHitCenterY: 0.65
-  EnemyHitHalfY: 0.55
+  EnemyHitHalfY: 0.45
   EnemyContactArc: 0.13
   EnemyContactY: 0.95
   EnemyShotHitArc: 0.12
   EnemyShotHitHalfY: 0.65
+  WallShotMargin: 0.3
+  WallEnemyShotMargin: 0.2
   Walker1Hp: 2
   Walker2Hp: 3
   Walker1Speed: 3

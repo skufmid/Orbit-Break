@@ -49,13 +49,15 @@ public class GameTuning : ScriptableObject
 
     [Header("적 공통")]
     [Tooltip("적의 모든 공격 피해 (접촉, 탄, 미사일, 레이저, 폭탄)")] public int EnemyDamage = 2;
-    [Tooltip("내 탄이 적을 맞히는 가로 폭 (HTML 라디안)")] public float EnemyHitArc = 0.19f;
+    [Tooltip("내 탄이 적을 맞히는 가로 폭 (HTML 라디안)")] public float EnemyHitArc = 0.15f;
     [Tooltip("내 탄 판정 중심 높이 (발 위)")] public float EnemyHitCenterY = 0.65f;
-    [Tooltip("내 탄 판정 세로 반폭")] public float EnemyHitHalfY = 0.55f;
+    [Tooltip("내 탄 판정 세로 반폭")] public float EnemyHitHalfY = 0.45f;
     [Tooltip("몸 접촉 가로 폭 (HTML 라디안)")] public float EnemyContactArc = 0.13f;
     [Tooltip("몸 접촉 세로 거리")] public float EnemyContactY = 0.95f;
     [Tooltip("적 탄·미사일·폭탄이 나를 맞히는 가로 폭 (HTML 라디안)")] public float EnemyShotHitArc = 0.12f;
     [Tooltip("적 탄이 나를 맞히는 세로 반폭")] public float EnemyShotHitHalfY = 0.65f;
+    [Tooltip("벽이 내 탄을 막는 여유 (칸). 클수록 벽 가장자리 근처에서 먼저 막힌다")] public float WallShotMargin = 0.3f;
+    [Tooltip("벽이 적 탄을 막는 여유 (칸)")] public float WallEnemyShotMargin = 0.2f;
 
     [Header("걷는 적 (월드 1 / 2+)")]
     public int Walker1Hp = 2;

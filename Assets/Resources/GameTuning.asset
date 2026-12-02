@@ -33,7 +33,7 @@ MonoBehaviour:
   ProjArmAngle: 0.42
   PlayerShotDamage: 2
   EnemyDamage: 2
-  EnemyHitArc: 0.15
+  EnemyHitArc: 0.1
   EnemyHitCenterY: 0.65
   EnemyHitHalfY: 0.45
   EnemyContactArc: 0.13

@@ -49,7 +49,7 @@ public class GameTuning : ScriptableObject
 
     [Header("적 공통")]
     [Tooltip("적의 모든 공격 피해 (접촉, 탄, 미사일, 레이저, 폭탄)")] public int EnemyDamage = 2;
-    [Tooltip("내 탄이 적을 맞히는 가로 폭 (HTML 라디안)")] public float EnemyHitArc = 0.15f;
+    [Tooltip("내 탄이 적을 맞히는 가로 폭 (HTML 라디안)")] public float EnemyHitArc = 0.10f;
     [Tooltip("내 탄 판정 중심 높이 (발 위)")] public float EnemyHitCenterY = 0.65f;
     [Tooltip("내 탄 판정 세로 반폭")] public float EnemyHitHalfY = 0.45f;
     [Tooltip("몸 접촉 가로 폭 (HTML 라디안)")] public float EnemyContactArc = 0.13f;

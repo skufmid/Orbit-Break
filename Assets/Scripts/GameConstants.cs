@@ -29,14 +29,17 @@ public static class GameConstants
     public const float LaserEmitY = 0.7f;        // hover height: hull centre and beam above the drone's tier (no gravity)
     // Shield soldier (Idle in 1-1, Smart in 1-2): blocks every player shot arriving on its shield side
     public const int ShieldHp = 4;
+    public const int ShieldStartSide = -1;        // shield starts on -theta (left); that side's same-tier neighbour platform is removed
     public const float ShieldSmartSpeed = 2f;     // cells/s, Smart patrols its platform; Idle stands still
     public const float ShieldTurnDelay = 1f;      // Smart turns the shield this long after a shot comes from the open side
     public const float ShieldThreatCells = 8f;    // a shot within this many cells, moving toward it on its hit band, counts as incoming
     public const int ScoreShield = 200;
     // Platform breaker (one per normal stage from 1-3): smashes the same-tier neighbour platform the player stands on
-    public const int BreakerHp = 4;
+    public const int BreakerHp = 6;
     public const float BreakerSpeed = 2.5f;       // cells/s, patrols its platform
-    public const float BreakerTellTime = 0.8f;    // hammer raised + target platform blinks; the smash always follows
+    public const float BreakerRushSpeed = 4f;     // cells/s, walking to the platform end before a smash
+    public const float BreakerTellTime = 0.8f;    // wind-up at the edge: hammer rises, target platform blinks (blinks from the decision on)
+    public const float BreakerSwingTime = 0.15f;  // hammer slams down; the target breaks on impact
     public const float BreakerCooldown = 3f;      // after a smash, before it can start another
     public const float PlatformRespawnTime = 5f;  // a smashed platform comes back after this
     public const int BreakerFirstStage = 3;       // 1-3

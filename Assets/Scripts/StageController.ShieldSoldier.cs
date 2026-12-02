@@ -8,7 +8,8 @@ public partial class StageController
     void SpawnShieldSoldier(Platform p, bool smart)
     {
         float theta = CylMath.CellToTheta(p.startCell + p.lengthCells / 2);
-        int side = CylMath.AngleDiff(PlayerController.Instance.Theta, theta) >= 0f ? 1 : -1; // start facing the player's side
+        const int side = GameConstants.ShieldStartSide;
+        RemoveShieldSideNeighbour(p, side);
         var e = new Enemy
         {
             shield = true, smart = smart, theta = theta, y = p.y, plat = p, dir = side, shieldSide = side,
@@ -16,6 +17,16 @@ public partial class StageController
         };
         BuildShieldSoldierMesh(e);
         enemies.Add(e);
+    }
+
+    // Removes the same-tier platform next to the soldier's on its (initial) shield side, so the player has to come at it
+    // from the open side. Called after the wave's index-based spawns, which never use a tier-3 platform in 1-1/1-2.
+    static void RemoveShieldSideNeighbour(Platform own, int side)
+    {
+        var best = NeighbourOnTier(World.Instance, own, side);
+        if (best == null) return;
+        World.Instance.Platforms.Remove(best);
+        Destroy(best.mesh);
     }
 
     // Armoured soldier (Idle slate, Smart teal) with a tall blue shield slab on its shield side.

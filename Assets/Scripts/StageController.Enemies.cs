@@ -10,7 +10,7 @@ public partial class StageController
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); Smart turns to turnTo when turnTimer runs out
         public bool shield, smart; public int shieldSide, turnTo; public float turnTimer, blockMemory; public Transform shieldT; public Material shieldMat;
         // platform breaker: breakTarget = neighbour platform being smashed (tell running while breakTimer > 0)
-        public bool breaker; public Platform breakTarget; public float breakTimer, breakCooldown; public Transform arm;
+        public bool breaker; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; public Transform arm; // phase 0 rush to edge, 1 wind-up, 2 swing
     }
 
     const float WalkerModelScale = 0.4f; // 3.2-unit spider -> ~1.3, the old box walker's size

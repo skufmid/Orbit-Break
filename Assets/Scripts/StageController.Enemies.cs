@@ -9,7 +9,10 @@ public partial class StageController
         public int laserState, laserDir; public bool laserVertical; public float laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
     }
 
-    // createEnemyMesh. Three local (x=facing, y, z=outward) -> Unity local (z, y, x), as in PlayerController.
+    const float WalkerModelScale = 0.4f; // 3.2-unit spider -> ~1.3, the old box walker's size
+    const float WalkerAnimSpeed = 1.5f;
+
+    // createEnemyMesh.Three local (x=facing, y, z=outward) -> Unity local (z, y, x), as in PlayerController.
     void BuildEnemyMesh(Enemy e)
     {
         e.t = new GameObject(e.shooter ? "Shooter" : "Walker").transform;
@@ -17,6 +20,21 @@ public partial class StageController
         var body = Build.Lit(GameConstants.Hex(e.shooter ? 0xc026d3 : 0xf43f5e), 0.35f, 0.5f);
         var eye = Build.Unlit(GameConstants.Hex(0xfef08a));
         var dark = Build.Lit(GameConstants.Hex(0x1e293b));
+        if (!e.shooter)
+        {
+            // Walker = AI Spider model (monster.blend), recoloured to the walker palette; its legs come from the Walk clip.
+            var spider = Instantiate(Resources.Load<GameObject>("Models/Monster/Mon_AISpider"), e.t, false).transform;
+            spider.localScale = Vector3.one * WalkerModelScale;
+            spider.localRotation = Quaternion.Euler(0f, 180f, 0f); // model's face (Blender -Y) imports as -Z; the walker faces +Z
+            foreach (var r in spider.GetComponentsInChildren<Renderer>())
+                r.sharedMaterials = System.Array.ConvertAll(r.sharedMaterials, m => m.name.Contains("Glow") ? eye : m.name.Contains("Void") ? dark : body);
+            var anim = spider.GetComponent<Animation>();
+            anim["Walk"].speed = WalkerAnimSpeed;
+            anim.Play("Walk");
+            anim["Walk"].time = e.walkPhase; // desync walkers
+            e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
+            return;
+        }
         Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 0.65f, 0), new Vector3(0.5f, 0.75f, 0.62f), body, "Body");
         Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.18f, 0), new Vector3(0.46f, 0.4f, 0.5f), body, "Head");
         Build.Prim(PrimitiveType.Cube, e.t, new Vector3(0, 1.18f, 0.18f), new Vector3(0.36f, 0.14f, 0.26f), eye, "Eye");
@@ -125,9 +143,12 @@ public partial class StageController
         }
         e.walkPhase += dt * 10f;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
-        float swing = Mathf.Sin(e.walkPhase) * 0.45f * Mathf.Rad2Deg;
-        e.legL.localRotation = Quaternion.Euler(swing, 0, 0);
-        e.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
+        if (e.legL != null) // shooter only; the walker model animates its own legs
+        {
+            float swing = Mathf.Sin(e.walkPhase) * 0.45f * Mathf.Rad2Deg;
+            e.legL.localRotation = Quaternion.Euler(swing, 0, 0);
+            e.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
+        }
 
         if (e.shooter)
         {

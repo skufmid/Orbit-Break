@@ -30,6 +30,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
   - 효과 10초: 내 탄 공격력 2배(4), 받는 피해는 모두 1(적 공격과 돌아온 내 탄 모두). 효과 표시는 없다.
   - UI: 아이템이 화면에 있으면 위에 노란 ▼, 화면 밖이면 화면 가장자리에서 아이템 쪽을 가리키는 화살표.
   - 스테이지가 바뀌면 아이템과 효과가 모두 초기화된다.
+- **걷는 적 = 거미 모델**: `C:\Users\kga01\Desktop\Blender\monster.blend`의 AI Spider를 FBX로 내보내 `Assets/Resources/Models/Monster/Mon_AISpider.fbx`(Legacy 리그, 클립 Walk/Idle/Run/Stab/Pounce/Spin)에 두고 `BuildEnemyMesh`가 불러 쓴다. 크기 0.4배, 180° 돌림(모델 정면이 -Z로 들어옴), 머티리얼은 걷는 적 색(장갑=로즈, 발광=노랑 눈, Void=어두운 색)으로 바꾸고 Walk 클립을 1.5배속으로 반복한다. 판정·이동은 그대로. 다른 3종(Drone/Golem/Wraith)은 아직 가져오지 않았다.
 - **보스 클리어 버그 수정**: HTML은 보스 처치 후 멈추지만, 여기서는 다음 월드로 넘어간다.
 - **한국어 글꼴**: OS 글꼴(맑은 고딕 등)을 불러 쓴다. 그 글꼴이 없는 기기·빌드에서는 한국어가 안 보인다.
 

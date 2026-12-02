@@ -30,9 +30,8 @@ public static class GameConstants
     // Shield soldier (Idle in 1-1, Smart in 1-2): blocks every player shot arriving on its shield side
     public const int ShieldHp = 4;
     public const int ShieldStartSide = -1;        // shield starts on -theta (left); that side's same-tier neighbour platform is removed
-    public const float ShieldSmartSpeed = 2f;     // cells/s, Smart patrols its platform; Idle stands still
-    public const float ShieldTurnDelay = 1f;      // Smart turns the shield this long after a shot comes from the open side
-    public const float ShieldThreatCells = 8f;    // a shot within this many cells, moving toward it on its hit band, counts as incoming
+    public const float ShieldSmartTurnLead = 2f;  // Smart turns to a side a player shot will reach within this many seconds
+    public const float ShieldTurnFlash = 0.25f;   // shield flashes amber this long after it flips
     public const int ScoreShield = 200;
     // Platform breaker (one per normal stage from 1-3): smashes the same-tier neighbour platform the player stands on
     public const int BreakerHp = 6;

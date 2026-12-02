@@ -372,8 +372,10 @@ public class LevelEditorWindow : EditorWindow
             int tier = EditorGUILayout.IntSlider("층", e.tier, 0, MaxTier);
             int dir = EditorGUILayout.Popup("처음 방향", e.dir > 0 ? 1 : 0, new[] { "‹ 왼쪽 (-1)", "오른쪽 › (+1)" }) == 1 ? 1 : -1;
             int side = e.shieldSide;
-            if (type == LevelEnemyType.ShieldIdle || type == LevelEnemyType.ShieldSmart)
+            if (type == LevelEnemyType.ShieldIdle)
                 side = EditorGUILayout.Popup("방패 쪽", e.shieldSide > 0 ? 1 : 0, new[] { "왼쪽 (-1)", "오른쪽 (+1)" }) == 1 ? 1 : -1;
+            else if (type == LevelEnemyType.ShieldSmart)
+                EditorGUILayout.LabelField("방패 쪽", "자동 (플레이어 쪽, 공격 2초 전 돌림)");
             if (EditorGUI.EndChangeCheck())
             {
                 Record("Edit enemy");

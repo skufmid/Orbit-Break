@@ -203,7 +203,7 @@ public partial class StageController : MonoBehaviour
             if (pr.HitTargets.Contains(e)) continue;
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameConstants.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) < GameConstants.ProjRadius + GameConstants.EnemyHitHalfY)
             {
-                if (ShieldBlocks(e, pr)) { e.blockMemory = GameConstants.ShieldTurnDelay; SpawnExplosion(pr.Theta, pr.Y, 0x93c5fd, 14); return true; }
+                if (ShieldBlocks(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0x93c5fd, 14); return true; }
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 SoundFX.EnemyHit();

@@ -1,8 +1,8 @@
 using UnityEngine;
 
 // Shield soldier: a shield on one theta side blocks every player shot arriving from that side (the shot is destroyed).
-// Idle keeps its side and stands still. Smart patrols its platform and, when a shot comes at its open side while the
-// shielded side is clear, turns the shield there ShieldTurnDelay later (cancelled if both sides become threatened).
+// Both stand still. Idle keeps its side. Smart covers the player's side, but turns to a side a shot will reach within
+// ShieldSmartTurnLead seconds (and keeps its side when shots are due from both sides).
 public partial class StageController
 {
     void SpawnShieldSoldier(Platform p, bool smart, float theta, int dir, int side)
@@ -10,7 +10,7 @@ public partial class StageController
         var e = new Enemy
         {
             shield = true, smart = smart, theta = theta, y = p.y, plat = p, dir = dir, shieldSide = side,
-            hp = GameConstants.ShieldHp, speed = CylMath.Rad(GameConstants.ShieldSmartSpeed),
+            hp = GameConstants.ShieldHp,
         };
         BuildShieldSoldierMesh(e);
         enemies.Add(e);
@@ -53,53 +53,41 @@ public partial class StageController
     // A shot moving +theta arrives on the soldier's -theta side.
     static bool ShieldBlocks(Enemy e, PlayerProjectile pr) => e.shield && -pr.Dir == e.shieldSide;
 
-    // Bit 1 = shot incoming on the -theta side, bit 2 = on the +theta side.
-    int ShieldThreats(Enemy e)
+    // Seconds until the soonest player shot on the soldier's hit band reaches it from each theta side
+    // (minus = arriving on the -theta side, i.e. moving +theta). Shots wrap the ring, so distance is measured along travel.
+    static void ShieldArrivals(Enemy e, out float minus, out float plus)
     {
-        int mask = 0;
+        minus = plus = float.MaxValue;
+        float speed = CylMath.Rad(GameConstants.ProjSpeed);
         foreach (var pr in PlayerProjectile.All)
         {
             if (pr.HitTargets.Contains(e)) continue; // already hit it; piercing shots never hit twice
             if (Mathf.Abs(pr.Y - (e.y + GameConstants.EnemyHitCenterY)) >= GameConstants.ProjRadius + GameConstants.EnemyHitHalfY) continue;
-            float ahead = CylMath.AngleDiff(e.theta, pr.Theta) * pr.Dir; // > 0: the soldier is ahead of the shot
-            if (ahead > 0f && ahead <= CylMath.Rad(GameConstants.ShieldThreatCells)) mask |= pr.Dir > 0 ? 1 : 2;
+            float t = Mathf.Repeat(CylMath.AngleDiff(e.theta, pr.Theta) * pr.Dir, Mathf.PI * 2f) / speed;
+            if (pr.Dir > 0) minus = Mathf.Min(minus, t); else plus = Mathf.Min(plus, t);
         }
-        return mask;
     }
 
     void UpdateShieldSoldier(Enemy e, PlayerController player, float dt)
     {
         if (e.smart)
         {
-            float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
-            if (!e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.dir *= -1;
-            else e.theta = next;
-            e.walkPhase += dt * 10f;
-            float swing = Mathf.Sin(e.walkPhase) * 0.45f * Mathf.Rad2Deg;
-            e.legL.localRotation = Quaternion.Euler(swing, 0, 0);
-            e.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
-
-            int threats = ShieldThreats(e);
-            // A shot just blocked still counts as an attack on the shielded side, so a two-sided volley never turns it.
-            if (e.blockMemory > 0f) { e.blockMemory -= dt; threats |= e.shieldSide < 0 ? 1 : 2; }
-            bool minus = (threats & 1) != 0, plus = (threats & 2) != 0;
-            bool shieldedThreat = e.shieldSide < 0 ? minus : plus, openThreat = e.shieldSide < 0 ? plus : minus;
-            if (e.turnTimer > 0f)
-            {
-                if (minus && plus) e.turnTimer = 0f; // attacked from both sides: keep the shield where it is
-                else if ((e.turnTimer -= dt) <= 0f) e.shieldSide = e.turnTo;
-            }
-            else if (openThreat && !shieldedThreat)
-            {
-                e.turnTo = -e.shieldSide;
-                e.turnTimer = GameConstants.ShieldTurnDelay;
-            }
+            // Stands still. Covers a side a shot will reach within ShieldSmartTurnLead; with shots due from both sides it
+            // keeps its side; otherwise it covers the player's side (shortest way round).
+            ShieldArrivals(e, out float minus, out float plus);
+            bool m = minus <= GameConstants.ShieldSmartTurnLead, pl = plus <= GameConstants.ShieldSmartTurnLead;
+            float toPlayer = CylMath.AngleDiff(player.Theta, e.theta);
+            // Once shots were due from both sides, hold until the open side is clear, so blocking the first one never turns it.
+            if (m && pl) e.shieldHold = true; else if (!(e.shieldSide < 0 ? pl : m)) e.shieldHold = false;
+            int want = e.shieldHold ? e.shieldSide : m ? -1 : pl ? 1 : Mathf.Abs(toPlayer) > 0.01f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide;
+            if (want != e.shieldSide) { e.shieldSide = want; e.turnTimer = GameConstants.ShieldTurnFlash; }
+            e.dir = e.shieldSide; // faces its shield
+            e.turnTimer -= dt;
         }
 
         PlaceShieldSoldier(e);
-        // Turning tell: the shield blinks amber during the delay.
-        bool blink = e.turnTimer > 0f && Mathf.Repeat(Time.time * 8f, 1f) < 0.5f;
-        e.shieldMat.color = GameConstants.Hex(blink ? 0xfbbf24 : 0x3b82f6);
+        // Turning tell: the shield flashes amber right after it flips.
+        e.shieldMat.color = GameConstants.Hex(e.turnTimer > 0f ? 0xfbbf24 : 0x3b82f6);
 
         if (TouchesPlayer(e.theta, e.y, player))
             player.Damage("적과 충돌해 체력을 모두 소진했습니다.");

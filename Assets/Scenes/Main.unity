@@ -199,6 +199,7 @@ MonoBehaviour:
   Hp: 10
   Invuln: 0
   OnGround: 0
+  HoldFire: 0
 --- !u!4 &469051155
 Transform:
   m_ObjectHideFlags: 0

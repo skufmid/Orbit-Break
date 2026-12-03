@@ -104,6 +104,8 @@ public class GameTuning : ScriptableObject
 
     [Header("방패병")]
     public int ShieldHp = 4;
+    [Tooltip("방패병 보이는 크기 배수 (판정은 그대로)")] public float ShieldSoldierScale = 1.3f;
+    [Tooltip("방패 보이는 크기 배수 (방패병 배수에 더해, 판정은 방향만)")] public float ShieldScale = 2f;
     [Tooltip("Smart: 내 탄이 이 시간(초) 안에 닿을 쪽으로 방패를 돌린다")] public float ShieldSmartTurnLead = 2f;
     [Tooltip("방패가 돌 때 노랗게 번쩍이는 시간 (초)")] public float ShieldTurnFlash = 0.25f;
     public int ScoreShield = 200;

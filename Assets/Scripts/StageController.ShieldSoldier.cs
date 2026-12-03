@@ -31,7 +31,9 @@ public partial class StageController
     void BuildShieldSoldierMesh(Enemy e, string prefab)
     {
         e.t = Build.Spawn(prefab, entityRoot);
+        e.t.localScale = Vector3.one * GameTuning.I.ShieldSoldierScale; // look only; hit/contact unchanged
         e.shieldT = Build.Child(e.t, "Model/Mon_ShieldBot_Shield");
+        e.shieldT.localScale *= GameTuning.I.ShieldScale;
         e.shieldMat = e.shieldT.GetComponent<Renderer>().material;
         e.shieldColor = e.shieldMat.color;
         var anim = Build.Child(e.t, "Model").GetComponent<Animation>();

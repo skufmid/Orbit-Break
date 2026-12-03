@@ -177,7 +177,18 @@ public class PlayerController : MonoBehaviour
     // For stage transitions: advanceToNextStage puts the player at theta 0, y 0.5.
     public void ResetPosition(float y, float theta = 0f)
     {
-        Theta = theta; Y = y; Vy = 0f; pushTime = 0f;
+        Theta = theta; Y = y; Vy = 0f; pushTime = 0f; Facing = 1;
+        jumpBuffer = coyoteTime = shootCooldown = shootAnim = pushVel = Invuln = 0f;
+        moving = false; dropPlat = null;
+        // Settle onto the floor now: Update is frozen during the stage intro, so it can't land the player.
+        OnGround = false;
+        for (int i = 0; i < 300 && !OnGround; i++)
+            OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, Y, 1f / 60f, null, out standPlat, true);
+        coyoteTime = GameTuning.I.CoyoteTime;
+        model.gameObject.SetActive(true);
+        anim.Stop();
+        anim.Play("Idle");
+        anim.Sample();
         CameraFollow.Snap();
         SyncTransform();
     }

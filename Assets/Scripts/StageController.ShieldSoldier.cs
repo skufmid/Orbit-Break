@@ -26,24 +26,24 @@ public partial class StageController
         Destroy(best.mesh);
     }
 
-    // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart. The code moves Shield to the shield side and flashes it amber.
+    // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart (ShieldBot model, shield held in front in its Idle clip).
+    // The code turns the soldier to face its shield side and flashes the shield amber.
     void BuildShieldSoldierMesh(Enemy e)
     {
         e.t = Build.Spawn(e.smart ? "ShieldSoldierSmart" : "ShieldSoldierIdle", entityRoot);
-        e.legL = Build.Child(e.t, "LegL");
-        e.legR = Build.Child(e.t, "LegR");
-        e.shieldT = Build.Child(e.t, "Shield");
+        e.shieldT = Build.Child(e.t, "Model/Mon_ShieldBot_Shield");
         e.shieldMat = e.shieldT.GetComponent<Renderer>().material;
         e.shieldColor = e.shieldMat.color;
-        e.shieldPos = e.shieldT.localPosition; // its z side is set by the code
+        var anim = Build.Child(e.t, "Model").GetComponent<Animation>();
+        if (anim == null || anim["Idle"] == null) throw new MissingReferenceException("[OrbitBreaker] 방패병 프리팹에 Idle 클립이 있는 Animation이 없습니다.");
+        anim.Play("Idle");
+        anim["Idle"].time = Random.value * anim["Idle"].length; // desync soldiers
         PlaceShieldSoldier(e);
     }
 
-    void PlaceShieldSoldier(Enemy e)
-    {
-        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
-        e.shieldT.localPosition = new Vector3(e.shieldPos.x, e.shieldPos.y, Mathf.Abs(e.shieldPos.z) * e.shieldSide * e.dir); // local +Z = facing dir
-    }
+    // Faces the shield side (the shield is in front of the model), so e.dir only matters for Smart's own bookkeeping.
+    void PlaceShieldSoldier(Enemy e) =>
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.shieldSide));
 
     // A shot moving +theta arrives on the soldier's -theta side.
     // A vertical shot (Dir 0, after a mirror) comes from above/below and is never blocked.

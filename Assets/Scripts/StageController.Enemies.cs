@@ -8,7 +8,7 @@ public partial class StageController
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
         public int laserState, laserDir; public bool laserVertical; public float laserLen, laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a flip
-        public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor; public Vector3 shieldPos;
+        public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor;
         // platform breaker: breakTarget = neighbour platform being smashed (tell running while breakTimer > 0)
         public bool breaker; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; public Transform arm; // phase 0 rush to edge, 1 wind-up, 2 swing
     }

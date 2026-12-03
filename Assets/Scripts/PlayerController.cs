@@ -20,9 +20,10 @@ public class PlayerController : MonoBehaviour
     public event Action<string> Damaged;     // reason text (HUD flash)
 
     Platform standPlat, dropPlat; // standing platform / the one being dropped through (ignored until the next landing)
-    float walkPhase, jumpBuffer, coyoteTime, shootCooldown, fireBuffer;
-    bool shootHeld;
-    Transform model, legL, legR, powerAura;
+    float jumpBuffer, coyoteTime, shootCooldown, fireBuffer, shootAnim;
+    bool shootHeld, moving;
+    Transform model, powerAura;
+    Animation anim;
     Vector3 auraScale;
 
     void Awake()
@@ -32,13 +33,15 @@ public class PlayerController : MonoBehaviour
         BuildModel();
     }
 
-    // Look: Prefabs/Player (Model with LegL/LegR, PowerAura outside Model so the invulnerability blink doesn't hide it).
+    // Look: Prefabs/Player (Model = cha.blend character with Idle/Run/Jump/Shoot clips, PowerAura outside Model so the
+    // invulnerability blink doesn't hide it).
     void BuildModel()
     {
         var vis = Build.Spawn("Player", transform);
         model = Build.Child(vis, "Model");
-        legL = Build.Child(model, "LegL");
-        legR = Build.Child(model, "LegR");
+        anim = model.GetComponentInChildren<Animation>();
+        foreach (var clip in new[] { "Idle", "Run", "Jump", "Shoot" })
+            if (anim == null || anim[clip] == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 'Player'에 {clip} 클립이 있는 Animation이 없습니다.");
         powerAura = Build.Child(vis, "PowerAura");
         auraScale = powerAura.localScale;
         powerAura.gameObject.SetActive(false);
@@ -62,6 +65,7 @@ public class PlayerController : MonoBehaviour
 
         // 1. Horizontal movement
         int moveDir = (left ? -1 : 0) + (right ? 1 : 0);
+        moving = moveDir != 0;
         if (moveDir != 0)
         {
             Facing = moveDir;
@@ -69,9 +73,7 @@ public class PlayerController : MonoBehaviour
             Theta = CylMath.WrapAngle(Theta + moveDir * CylMath.Rad(GameTuning.I.PlayerSpeed) * dt);
             Theta = World.Instance.PushMirrors(Theta, Y, moveDir);
             Theta = World.Instance.BlockByWalls(Theta, prevTheta, Y);
-            walkPhase += dt * 14f;
         }
-        else walkPhase = 0f;
 
         // 2. Drop-through & jump (buffer + coyote)
         if (down && OnGround && standPlat != null && !standPlat.isFullRing)
@@ -116,9 +118,20 @@ public class PlayerController : MonoBehaviour
             PlayerProjectile.Fire(Theta, Y, Facing);
             shootCooldown = GameTuning.I.ShootCooldown;
             fireBuffer = 0f;
+            shootAnim = anim["Shoot"].length;
+            anim.Stop("Shoot"); // restart the clip on every shot
         }
+        if (shootAnim > 0f) shootAnim -= dt;
 
         SyncTransform();
+        UpdateAnimation();
+    }
+
+    // Air: Jump. Standing: Shoot right after a shot, then Run or Idle.
+    void UpdateAnimation()
+    {
+        string clip = !OnGround ? "Jump" : shootAnim > 0f ? "Shoot" : moving ? "Run" : "Idle";
+        if (!anim.IsPlaying(clip)) anim.CrossFade(clip, 0.08f);
     }
 
     // Pulses while powered, blinks for the last PowerEndBlink seconds, off otherwise.
@@ -132,9 +145,6 @@ public class PlayerController : MonoBehaviour
     void SyncTransform()
     {
         transform.SetPositionAndRotation(CylMath.CylToWorld(Theta, Y), CylMath.Facing(Theta, Facing));
-        float swing = Mathf.Sin(walkPhase) * 0.55f * Mathf.Rad2Deg;
-        legL.localRotation = Quaternion.Euler(swing, 0, 0);
-        legR.localRotation = Quaternion.Euler(-swing, 0, 0);
     }
 
     void Start() => SyncTransform();

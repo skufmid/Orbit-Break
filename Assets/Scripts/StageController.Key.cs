@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Key and door (non-boss stages): the door stands grey and locked from the start; when every enemy is dead the key
-// (Prefabs/Key) appears on the door's tier at the cell farthest from the door; taking it turns the door green and opens it.
+// (Prefabs/Key) appears where the last one died (on the platform below it); taking it turns the door green and opens it.
 public partial class StageController
 {
     public enum KeyStage { Hidden, Appeared, Collected }
@@ -13,7 +13,8 @@ public partial class StageController
     public Vector3 KeyItemWorld => CylMath.CylToWorld(keyTheta, keyY + 0.7f);
 
     Transform keyItem;
-    float keyTheta, keyY;
+    float keyTheta, keyY, lastKillTheta, lastKillY;
+    bool lastKillSet;
     (Material m, Color c)[] doorMats; // door materials with their open (green) colours
 
     static readonly Color DoorLockedColor = GameConstants.Hex(0x6b7280);
@@ -62,25 +63,17 @@ public partial class StageController
         }
     }
 
-    // The key goes on the door's tier, on the standable cell farthest around the ring from the door.
+    // The key appears where the last enemy died, dropped onto the highest platform (or the ground) under that spot.
     void SpawnKey()
     {
         KeyState = KeyStage.Appeared;
-        int best = -1; float bestDist = -1f;
+        var player = PlayerController.Instance;
+        keyTheta = lastKillSet ? lastKillTheta : player.Theta; // no recorded kill (a stage with no enemies): at the player
+        float from = lastKillSet ? lastKillY : player.Y;
+        keyY = 0f; // the ground ring is always there
         foreach (var p in World.Instance.Platforms)
-        {
-            if (p.broken || Mathf.Abs(p.y - exitY) > 0.01f) continue;
-            int n = p.isFullRing ? CylMath.Cells : p.lengthCells;
-            for (int k = 0; k < n; k++)
-            {
-                int c = ((p.isFullRing ? 0 : p.startCell) + k) % CylMath.Cells;
-                float d = Mathf.Abs(CylMath.AngleDiff(CylMath.CellToTheta(c), exitTheta));
-                if (d > bestDist) { bestDist = d; best = c; }
-            }
-        }
-        // shortcut: no platform left on the door's tier (all smashed) puts the key beside the door, fine while no stage does that
-        keyTheta = best >= 0 ? CylMath.CellToTheta(best) : CylMath.WrapAngle(exitTheta + CylMath.Rad(2f));
-        keyY = exitY;
+            if (!p.broken && p.y <= from + 0.01f && p.y > keyY && (p.isFullRing || CylMath.IsAngleInArc(keyTheta, p.thetaStart, p.thetaEnd, false)))
+                keyY = p.y;
         keyItem = Build.Spawn("Key", stageRoot);
         keyItem.position = KeyItemWorld;
         SoundFX.ExitOpened();

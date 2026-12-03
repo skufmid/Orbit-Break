@@ -99,6 +99,7 @@ public partial class StageController : MonoBehaviour
         doorPortal = null;
         keyItem = null;
         KeyState = KeyStage.Hidden;
+        lastKillSet = false;
         ExitOpen = false;
         if (IsBossStage) return;
 
@@ -269,6 +270,7 @@ public partial class StageController : MonoBehaviour
                     CancelBreak(e);
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
+                    lastKillTheta = e.theta; lastKillY = e.y; lastKillSet = true; // the key appears here when this was the last one
                     if (e == king) { KingSpiderDied(e); continue; }
                     AddScore(e.spider ? GameTuning.I.ScoreSpider : e.absorb ? GameTuning.I.ScoreAbsorb : e.charger ? GameTuning.I.ScoreCharge : e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }

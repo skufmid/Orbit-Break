@@ -12,7 +12,7 @@ public partial class StageController
         var e = new Enemy
         {
             spider = true, theta = theta, y = p.y, baseY = p.y, plat = p, dir = dir,
-            hp = GameTuning.I.SpiderHp, speed = CylMath.Rad(GameTuning.I.SpiderSpeed), walkPhase = Random.value * 6f,
+            hp = GameTuning.I.SpiderHp, hitScale = GameTuning.I.SpiderScale, speed = CylMath.Rad(GameTuning.I.SpiderSpeed), walkPhase = Random.value * 6f,
         };
         BuildSpiderMesh(e, "Spider");
         enemies.Add(e);

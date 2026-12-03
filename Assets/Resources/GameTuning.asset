@@ -29,7 +29,7 @@ MonoBehaviour:
   ProjRangeCells: 55
   ProjFadeCells: 41.4
   ProjNoHeartLastCells: 10
-  ProjRadius: 0.68
+  ProjRadius: 0.41
   ProjArmAngle: 0.42
   PlayerShotDamage: 2
   EnemyDamage: 2

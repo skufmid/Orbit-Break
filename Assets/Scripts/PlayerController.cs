@@ -23,6 +23,7 @@ public class PlayerController : MonoBehaviour
     float pushTime, pushVel; // knock-back from a charging shield soldier (rad/s while pushTime > 0)
     bool moving;
     Transform model;
+    Renderer gun;
     Animation anim;
 
     void Awake()
@@ -38,6 +39,8 @@ public class PlayerController : MonoBehaviour
         var vis = Build.Spawn("Player", transform);
         model = Build.Child(vis, "Model");
         anim = model.GetComponentInChildren<Animation>();
+        gun = model.GetComponentsInChildren<Renderer>(true) is var rs ? System.Array.Find(rs, r => r.name == "Gun") : null;
+        if (gun == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Player'에 Gun 렌더러가 없습니다.");
         foreach (var clip in new[] { "Idle", "Run", "Jump", "Shoot" })
             if (anim == null || anim[clip] == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 'Player'에 {clip} 클립이 있는 Animation이 없습니다.");
     }
@@ -127,6 +130,17 @@ public class PlayerController : MonoBehaviour
     {
         string clip = !OnGround ? "Jump" : shootAnim > 0f ? "Shoot" : moving ? "Run" : "Idle";
         if (!anim.IsPlaying(clip)) anim.CrossFade(clip, 0.08f);
+    }
+
+    // Gun tip in world space: the far end of the gun's bounds along the facing direction (the shot visually starts here).
+    public Vector3 MuzzleWorld
+    {
+        get
+        {
+            var b = gun.bounds;
+            Vector3 f = CylMath.Facing(Theta, Facing) * Vector3.forward;
+            return b.center + f * (Mathf.Abs(f.x) * b.extents.x + Mathf.Abs(f.y) * b.extents.y + Mathf.Abs(f.z) * b.extents.z);
+        }
     }
 
     void SyncTransform()

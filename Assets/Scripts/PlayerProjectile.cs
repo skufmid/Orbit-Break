@@ -17,6 +17,7 @@ public class PlayerProjectile : MonoBehaviour
 
     readonly List<(Material m, float a)> fadeMats = new List<(Material, float)>();
     Transform ring;
+    Vector3 visOffset; float visAge; // muzzle -> gameplay line, shrinks to zero over MuzzleBlendTime (visual only)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); } // domain reload may be off
@@ -35,7 +36,9 @@ public class PlayerProjectile : MonoBehaviour
         pr.armFrom = CylMath.Arc(GameTuning.I.ProjArmAngle);
         pr.Move(CylMath.Arc(0.22f)); // spawn offset in front of the gun (not counted as travel); a mirror the player touches still catches it
 
-        go.transform.position = CylMath.CylToWorld(pr.Theta, pr.Y);
+        var pc = PlayerController.Instance;
+        if (pc != null) pr.visOffset = pc.MuzzleWorld - CylMath.CylToWorld(pr.Theta, pr.Y);
+        go.transform.position = CylMath.CylToWorld(pr.Theta, pr.Y) + pr.visOffset;
         All.Add(pr);
         SoundFX.Shoot();
         return pr;
@@ -89,7 +92,8 @@ public class PlayerProjectile : MonoBehaviour
         foreach (var (m, a) in fadeMats) SetAlpha(m, a * Alpha);
         transform.localScale = Vector3.one * (0.75f + 0.25f * Alpha);
         ring.Rotate(dt * 4.5f * Mathf.Rad2Deg, dt * 3.0f * Mathf.Rad2Deg, 0f, Space.Self);
-        transform.position = CylMath.CylToWorld(Theta, Y);
+        visAge += dt;
+        transform.position = CylMath.CylToWorld(Theta, Y) + visOffset * Mathf.Max(0f, 1f - visAge / GameTuning.I.MuzzleBlendTime);
 
         // Piercing enemy/boss hits; a shield block ends the shot.
         if (StageController.Instance != null && StageController.Instance.ProjectileHits(this)) { Destroy(gameObject); return; }

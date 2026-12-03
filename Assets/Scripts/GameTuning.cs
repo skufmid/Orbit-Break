@@ -42,7 +42,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("날아간 총거리(칸, 거울 반사 뒤 세로 거리 포함)가 이만큼이면 사라진다")] public float ProjRangeCells = 55f;
     [Tooltip("이 거리(칸)부터 흐려진다")] public float ProjFadeCells = 41.4f;
     [Tooltip("사거리의 마지막 이 칸 수 동안은 하트를 치지 않고 통과한다 (적·보스·나 피격은 그대로)")] public float ProjNoHeartLastCells = 10f;
-    [Tooltip("판정 반지름 (적·보스·나 세로 판정에 더함)")] public float ProjRadius = 0.68f;
+    [Tooltip("판정 반지름 (적·보스·나 세로 판정에 더함)")] public float ProjRadius = 0.41f;
+    [Tooltip("탄이 총구에서 나와 판정 줄(ShotHeight)로 옮겨 가는 시간 (초, 보이는 것만)")] public float MuzzleBlendTime = 0.1f;
     [Tooltip("이만큼 가야 나를 맞힐 수 있다 (HTML 라디안, 거울 반사마다 다시 셈)")] public float ProjArmAngle = 0.42f;
     [Tooltip("피해 (적·보스, 돌아와 나를 맞혀도 같음)")] public int PlayerShotDamage = 2;
 
@@ -125,6 +126,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("매달려 있는 시간 (초). 그동안 온 탄은 아래로 지나가고, 시간이 끝나면 무조건 내려온다")] public float SpiderHangTime = 0.7f;
     [Tooltip("내려오는 시간 (초). 이 동안은 다시 못 붙는다")] public float SpiderDropTime = 0.5f;
     [Tooltip("매달렸을 때 몸 판정이 올라가는 높이 (1.1 넘으면 같은 층 탄을 피함)")] public float SpiderHangHeight = 1.5f;
+    [Tooltip("크기 배수 (보이는 크기와 맞는 판정 함께, 프리팹 Spider 루트 크기와 같게)")] public float SpiderScale = 0.7f;
     public int ScoreSpider = 150;
 
     [Header("흡수 방패병")]

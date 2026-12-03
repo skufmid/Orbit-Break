@@ -13,10 +13,10 @@ public partial class StageController : MonoBehaviour
     public string StageLabel { get { var i = GameManager.GetStageInfo(CurrentStage); return i.isBoss ? i.label + " BOSS" : i.label; } }
     public int EnemiesRemaining => boss != null ? 1 : enemies.Count;
     public bool ExitOpen { get; private set; }
-    public bool BossActive => boss != null;
+    public bool BossActive => boss != null || king != null;
     public bool FlyingBossActive => boss != null && boss.flying;
-    public int BossHp => boss != null ? boss.hp : 0;
-    public int BossMaxHp => boss != null ? boss.maxHp : 0;
+    public int BossHp => boss != null ? boss.hp : king != null ? king.hp : 0;
+    public int BossMaxHp => boss != null ? boss.maxHp : king != null ? kingMaxHp : 0;
     public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
     int stageStartScore; // restored by a heart restart
@@ -124,6 +124,7 @@ public partial class StageController : MonoBehaviour
     {
         foreach (var e in enemies) Destroy(e.t.gameObject);
         enemies.Clear();
+        king = null;
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }
         bossClearTimer = 0f;
 
@@ -174,13 +175,13 @@ public partial class StageController : MonoBehaviour
         return list;
     }
 
-    // Walker (0), shooter (1) or laser drone (2) standing/hovering on p.
+    // Walker (0), shooter (1), laser drone (2) or backward shooter (3) standing/hovering on p.
     void SpawnBasic(int kind, float theta, Platform p, int dir, bool w2)
     {
-        bool shooter = kind == 1, drone = kind == 2;
+        bool shooter = kind == 1 || kind == 3, drone = kind == 2;
         var e = new Enemy
         {
-            shooter = shooter, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = dir,
+            shooter = shooter, back = kind == 3, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = dir,
             speed = CylMath.Rad(shooter ? (w2 ? GameTuning.I.Shooter2Speed : GameTuning.I.Shooter1Speed) : (w2 ? GameTuning.I.Walker2Speed : GameTuning.I.Walker1Speed)),
             hp = drone ? GameTuning.I.LaserDroneHp : shooter ? (w2 ? GameTuning.I.Shooter2Hp : GameTuning.I.Shooter1Hp) : (w2 ? GameTuning.I.Walker2Hp : GameTuning.I.Walker1Hp), plat = p,
             shootTimer = GameTuning.I.ShooterFirstShotMin + Random.value * GameTuning.I.ShooterFirstShotRand, walkPhase = Random.value * 6f,
@@ -219,10 +220,11 @@ public partial class StageController : MonoBehaviour
                 case LevelEnemyType.ShieldSmart: SpawnShieldSoldier(p, le.type == LevelEnemyType.ShieldSmart, theta, dir, le.shieldSide >= 0 ? 1 : -1); break;
                 case LevelEnemyType.Breaker: SpawnBreaker(p, theta, dir); break;
                 case LevelEnemyType.Spider: SpawnSpider(p, theta, dir); break;
+                case LevelEnemyType.KingSpider: if (king == null) SpawnKingSpider(p, theta, dir); break;
                 case LevelEnemyType.ShieldAbsorb: SpawnShieldVariant(p, theta, dir, false); break;
                 case LevelEnemyType.ShieldCharge: SpawnShieldVariant(p, theta, dir, true); break;
-                default: // Walker 0, Shooter 1, LaserDrone 2
-                    SpawnBasic((int)le.type, theta, p, dir, info.world >= 2);
+                default: // Walker 0, Shooter 1, LaserDrone 2, ShooterBack
+                    SpawnBasic(le.type == LevelEnemyType.ShooterBack ? 3 : (int)le.type, theta, p, dir, info.world >= 2);
                     var b = enemies[enemies.Count - 1];
                     b.y = y;
                     if (le.type == LevelEnemyType.Walker) b.chaser = le.tierHop; // the asset decides, not the world number
@@ -251,7 +253,8 @@ public partial class StageController : MonoBehaviour
         {
             var e = enemies[j];
             if (pr.HitTargets.Contains(e)) continue;
-            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY)
+            if (e.spider && e.state == 1) continue; // climbing to the ceiling = already dodging (it can still be hit dropping)
+            if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
             {
                 if (ShieldBlocks(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0x93c5fd, 14); return true; }
                 if (AbsorbCatches(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0xc084fc, 14); return true; }
@@ -264,6 +267,7 @@ public partial class StageController : MonoBehaviour
                     CancelBreak(e);
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
+                    if (e == king) { KingSpiderDied(e); continue; }
                     AddScore(e.spider ? GameTuning.I.ScoreSpider : e.absorb ? GameTuning.I.ScoreAbsorb : e.charger ? GameTuning.I.ScoreCharge : e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
             }
@@ -310,6 +314,7 @@ public partial class StageController : MonoBehaviour
         {
             var e = enemies[i];
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
+            if (e.kingSpider) { UpdateKingSpider(e, player, world, dt); continue; }
             if (e.spider) { UpdateSpider(e, player, world, dt); continue; }
             if (e.absorb) { UpdateAbsorbShield(e, player, dt); continue; }
             if (e.charger) { UpdateChargeShield(e, player, world, dt); continue; }

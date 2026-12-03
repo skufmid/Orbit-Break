@@ -37,11 +37,11 @@ MonoBehaviour:
     start: 9
     length: 5
   - tier: 2
-    start: 18
-    length: 5
+    start: 15
+    length: 6
   - tier: 2
-    start: 27
-    length: 5
+    start: 24
+    length: 6
   - tier: 3
     start: 9
     length: 6
@@ -61,14 +61,21 @@ MonoBehaviour:
     start: 24
     length: 5
   enemies:
-  - type: 1
-    cell: 7
+  - type: 0
+    cell: 8
     tier: 1
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
-  - type: 1
+  - type: 7
+    cell: 17
+    tier: 1
+    dir: -1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 7
     cell: 26
     tier: 1
     dir: 1
@@ -76,57 +83,64 @@ MonoBehaviour:
     stationary: 0
     tierHop: 0
   - type: 0
-    cell: 1
+    cell: 35
     tier: 1
     dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
-  - type: 0
-    cell: 11
-    tier: 2
-    dir: 1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 0
-    cell: 19
-    tier: 2
-    dir: -1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 0
+  - type: 1
     cell: 2
     tier: 2
-    dir: -1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 0
-    cell: 13
-    tier: 3
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
-  - type: 2
-    cell: 23
-    tier: 3
-    dir: -1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 5
-    cell: 29
+  - type: 10
+    cell: 11
     tier: 2
-    dir: 1
+    dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 1
     cell: 18
-    tier: 1
+    tier: 2
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 0
+    cell: 26
+    tier: 2
+    dir: -1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 3
+    cell: 11
+    tier: 3
+    dir: -1
+    shieldSide: 1
+    stationary: 0
+    tierHop: 0
+  - type: 4
+    cell: 23
+    tier: 3
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 10
+    cell: 35
+    tier: 3
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 0
+    cell: 2
+    tier: 4
     dir: 1
     shieldSide: -1
     stationary: 0

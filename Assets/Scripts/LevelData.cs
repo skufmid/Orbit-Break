@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss, Spider, ShieldAbsorb, ShieldCharge } // new types go last: assets store the number
+public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss, Spider, ShieldAbsorb, ShieldCharge, ShooterBack, KingSpider } // new types go last: assets store the number
 
 [Serializable] public class LevelPlatform { public int tier = 1, start, length = 5; }      // covers cells start..start+length-1 (may wrap)
 [Serializable] public class LevelEnemy
@@ -13,7 +13,7 @@ public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmar
     public int shieldSide = -1; // shield soldiers: side the shield covers at start
     public bool stationary;     // walker/shooter/drone/breaker: never moves sideways (still attacks, still falls). Shields and bosses ignore it.
     public bool tierHop;        // walker only: chases the player and jumps up / drops through tiers (else patrols its platform). Stationary overrides it.
-    public static bool CanBeStationary(LevelEnemyType t) => t == LevelEnemyType.Walker || t == LevelEnemyType.Shooter || t == LevelEnemyType.LaserDrone || t == LevelEnemyType.Breaker;
+    public static bool CanBeStationary(LevelEnemyType t) => t == LevelEnemyType.Walker || t == LevelEnemyType.Shooter || t == LevelEnemyType.ShooterBack || t == LevelEnemyType.LaserDrone || t == LevelEnemyType.Breaker;
 }
 
 [Serializable] public class LevelMirror { public int cell, tier; public bool slash = true; } // reflects the player's shot; slash: "/" (else "\\")

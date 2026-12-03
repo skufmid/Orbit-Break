@@ -345,6 +345,8 @@ public class LevelEditorWindow : EditorWindow
         LevelEnemyType.Spider => 0x7c3aed,
         LevelEnemyType.ShieldAbsorb => 0xa855f7,
         LevelEnemyType.ShieldCharge => 0xdc2626,
+        LevelEnemyType.ShooterBack => 0x0891b2,
+        LevelEnemyType.KingSpider => 0x581c87,
         _ => 0x9f1239,
     }, a);
 
@@ -352,7 +354,8 @@ public class LevelEditorWindow : EditorWindow
     {
         LevelEnemyType.Walker => "W", LevelEnemyType.Shooter => "S", LevelEnemyType.LaserDrone => "D",
         LevelEnemyType.ShieldIdle => "Si", LevelEnemyType.ShieldSmart => "Ss", LevelEnemyType.Breaker => "Br",
-        LevelEnemyType.Spider => "Sp", LevelEnemyType.ShieldAbsorb => "Sa", LevelEnemyType.ShieldCharge => "Sc", _ => "BOSS",
+        LevelEnemyType.Spider => "Sp", LevelEnemyType.ShieldAbsorb => "Sa", LevelEnemyType.ShieldCharge => "Sc",
+        LevelEnemyType.ShooterBack => "Sb", LevelEnemyType.KingSpider => "왕", _ => "BOSS",
     };
 
     // ---------- Mouse ----------
@@ -604,7 +607,7 @@ public class LevelEditorWindow : EditorWindow
         if (d.exitCell >= 0 && !d.HasPlatformCell(d.exitTier, d.exitCell)) m.Add($"출구({d.exitCell}칸 {d.exitTier}층) 밑에 플랫폼이 없습니다.");
         if (info.isBoss && d.exitCell >= 0) m.Add("보스 스테이지에는 출구가 쓰이지 않습니다.");
         if (!d.HasPlatformCell(d.playerTier, d.playerCell)) m.Add($"플레이어 시작({d.playerCell}칸 {d.playerTier}층) 밑에 플랫폼이 없습니다.");
-        bool hasBoss = d.enemies.Exists(e => e.type == LevelEnemyType.Boss);
+        bool hasBoss = d.enemies.Exists(e => e.type == LevelEnemyType.Boss || e.type == LevelEnemyType.KingSpider);
         if (info.isBoss && !hasBoss) m.Add("보스가 없습니다.");
         if (!info.isBoss && hasBoss) m.Add("보스는 보스 스테이지(W-5)에서만 처치 후 다음 스테이지로 넘어갑니다.");
         if (!info.isBoss && d.enemies.Count == 0) m.Add("적이 없어 시작하자마자 출구가 열립니다.");

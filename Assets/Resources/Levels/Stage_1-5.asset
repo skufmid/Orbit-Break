@@ -19,17 +19,17 @@ MonoBehaviour:
   exitTier: 0
   platforms:
   - tier: 1
-    start: 2
-    length: 6
+    start: 1
+    length: 7
   - tier: 1
-    start: 11
-    length: 6
+    start: 10
+    length: 7
   - tier: 1
-    start: 20
-    length: 6
+    start: 19
+    length: 7
   - tier: 1
-    start: 29
-    length: 6
+    start: 28
+    length: 7
   - tier: 2
     start: 6
     length: 5
@@ -40,17 +40,10 @@ MonoBehaviour:
     start: 30
     length: 5
   enemies:
-  - type: 6
+  - type: 11
     cell: 18
     tier: 0
-    dir: 1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 0
-    cell: 14
-    tier: 1
-    dir: 1
+    dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0

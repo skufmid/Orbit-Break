@@ -86,6 +86,10 @@ public class GameTuning : ScriptableObject
     [Tooltip("탄 수명 (초)")] public float EnemyBoltLife = 3.4f;
     public int ScoreShooter = 150;
 
+    [Header("뒤로 쏘는 원거리 적 (체력·이동·사격 간격·사거리는 사격형과 같음)")]
+    [Tooltip("탄 속도 (칸/초). 플레이어 반대쪽으로 쏴서 원통을 돌아 뒤에서 맞힌다")] public float BackBoltSpeed = 7f;
+    [Tooltip("탄이 날아가는 거리 (칸). 둘레 36칸보다 길어야 한 바퀴 돌아온다")] public float BackBoltRangeCells = 40f;
+
     [Header("레이저 드론")]
     public int LaserDroneHp = 4;
     [Tooltip("칸/초")] public float LaserDroneSpeed = 5f;
@@ -143,6 +147,18 @@ public class GameTuning : ScriptableObject
     [Tooltip("밀어내는 시간 (초)")] public float ChargePushTime = 0.25f;
     [Tooltip("돌진 뒤 다시 돌진하기까지 (초)")] public float ChargeCooldown = 1.5f;
     public int ScoreCharge = 250;
+
+    [Header("왕거미 (1-5 보스). 천장 피하기 시간·높이는 근접 거미 값")]
+    public int KingHp = 24;
+    [Tooltip("플레이어를 따라 걷는 속도 (칸/초)")] public float KingSpeed = 3f;
+    [Tooltip("몸·판정 크기 배수 (내 탄 판정, 접촉). 보이는 크기는 프리팹")] public float KingHitScale = 1.3f;
+    [Tooltip("플레이어와 이 거리(칸)를 유지한다: 멀면 다가오고 1칸 넘게 가까우면 물러난다 (몸으로 들이받는 건 덮치기뿐)")] public float KingKeepCells = 4f;
+    [Tooltip("첫 공격까지 (초)")] public float KingFirstAttackDelay = 2f;
+    [Tooltip("공격 간격 (초). 거미줄 침 → 덮치기 번갈아")] public float KingAttackInterval = 2.5f;
+    [Tooltip("거미줄 침 속도 (칸/초)")] public float KingSpitSpeed = 7f;
+    [Tooltip("덮치기 전 웅크리는 예고 (초)")] public float KingPounceTell = 0.6f;
+    [Tooltip("덮치기 속도 (칸/초)")] public float KingPounceSpeed = 11f;
+    [Tooltip("덮치기 거리 (칸)")] public float KingPounceCells = 6f;
 
     [Header("보스 (지상)")]
     [Tooltip("체력 = 기본 + 월드당 × (월드-1)")] public int BossBaseHp = 30;

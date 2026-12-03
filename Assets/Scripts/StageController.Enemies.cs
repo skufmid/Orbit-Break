@@ -11,16 +11,17 @@ public partial class StageController
         public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor;
         // platform breaker: breakTarget = neighbour platform being smashed (tell running while breakTimer > 0)
         public bool breaker; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; public Transform arm; // phase 0 rush to edge, 1 wind-up, 2 swing
+        // back: shooter that fires away from the player. hitScale: hit/contact box size (king spider)
         // spider (state 0 walk, 1 climb, 2 hang, 3 drop; lift = height above baseY), absorb shield (state 0 idle, 1 spin,
         // 2 release; stored = shots held), charge shield (state 0 watch, 1 wind-up, 2 charge; chargeLeft = rad left)
-        public bool spider, absorb, charger; public int state, stored; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft; public Animation anim;
+        public bool spider, kingSpider, absorb, charger, back; public float hitScale = 1f; public int state, stored; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft; public Animation anim;
     }
 
 
     // Looks: Prefabs/Walker (AI Spider model; legs come from its Walk clip) and Prefabs/Shooter (LegL/LegR swing in code).
     void BuildEnemyMesh(Enemy e)
     {
-        e.t = Build.Spawn(e.shooter ? "Shooter" : "Walker", entityRoot);
+        e.t = Build.Spawn(e.back ? "ShooterBack" : e.shooter ? "Shooter" : "Walker", entityRoot);
         if (e.shooter)
         {
             e.legL = Build.Child(e.t, "LegL");
@@ -37,11 +38,15 @@ public partial class StageController
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 
+    // Backward shooter: turns its back to the player and fires the long way round the ring, to hit them from behind.
     void FireEnemyBolt(Enemy e)
     {
+        var g = GameTuning.I;
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
+        if (e.back) { dir = -dir; e.dir = dir; }
+        float speed = e.back ? g.BackBoltSpeed : e.world2 ? g.Shooter2BoltSpeed : g.Shooter1BoltSpeed;
         var t = Build.Spawn("EnemyBolt", entityRoot);
-        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(e.world2 ? GameTuning.I.Shooter2BoltSpeed : GameTuning.I.Shooter1BoltSpeed), life = GameTuning.I.EnemyBoltLife, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(speed), life = e.back ? g.BackBoltRangeCells / speed : g.EnemyBoltLife, t = t });
     }
 
     // World 2+ walker: chase the player, hop one tier up/down toward them, jump gaps on its own tier.

@@ -12,6 +12,7 @@ public class PlayerProjectile : MonoBehaviour
     public int Dir;      // +1/-1 moving along theta, 0 while vertical
     public int VDir;     // +1 up / -1 down while vertical, 0 while horizontal
     public bool Armed;
+    Ramp riding;         // ramp whose slope it follows (shot height above the surface); null = flies level
     float armFrom;       // TraveledAngle at which it can hit the player (re-set by each mirror bounce)
     public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
 
@@ -128,19 +129,52 @@ public class PlayerProjectile : MonoBehaviour
                     float off = VDir == 0 ? Mathf.Abs(m.y - Y) : CylMath.PlayRadius * Mathf.Abs(CylMath.AngleDiff(m.theta, Theta));
                     if (ahead > 0f && ahead <= best && off < GameConstants.MirrorCatch) { hit = m; best = ahead; } // > 0: not the one it sits on
                 }
-            if (VDir == 0) Theta = CylMath.WrapAngle(Theta + Dir * best);
+            if (VDir == 0) MoveAlong(best);
             else Y += VDir * best * CylMath.PlayRadius;
             step -= best;
             if (hit == null) return;
 
             Theta = hit.theta; Y = hit.y; // snap to the centre so chained mirrors on the same column/height line up
             int s = hit.slash ? 1 : -1;
-            if (VDir == 0) { VDir = s * Dir; Dir = 0; } else { Dir = s * VDir; VDir = 0; }
+            if (VDir == 0) { VDir = s * Dir; Dir = 0; riding = null; } else { Dir = s * VDir; VDir = 0; }
             Armed = false; // a bounce next to the player must not hit it at once
             armFrom = TraveledAngle - step + CylMath.Arc(GameTuning.I.ProjArmAngle);
             StageController.SpawnExplosion(Theta, Y, 0x67e8f9, 8);
         }
     }
+
+    // Horizontal move in steps of at most RampStep cells: a shot reaching a ramp at shot height above its surface rides the
+    // slope up or down; past the ramp's end it flies level at that end's height.
+    void MoveAlong(float step)
+    {
+        var ramps = World.Instance != null ? World.Instance.Ramps : null;
+        if (ramps == null || ramps.Count == 0) { Theta = CylMath.WrapAngle(Theta + Dir * step); return; }
+        float maxStep = CylMath.Rad(RampStep);
+        while (step > 0f)
+        {
+            float d = Mathf.Min(step, maxStep);
+            step -= d;
+            Theta = CylMath.WrapAngle(Theta + Dir * d);
+            if (riding != null)
+            {
+                if (CylMath.IsAngleInArc(Theta, riding.thetaStart, riding.thetaEnd, false)) Y = riding.Height(Theta) + GameConstants.ShotHeight;
+                else
+                {
+                    float f = Dir > 0 ? 1f : 0f; // left through the +theta end or the -theta end
+                    Y = riding.y + GameConstants.TierSpacing * (riding.dir > 0 ? f : 1f - f) + GameConstants.ShotHeight;
+                    riding = null;
+                }
+                continue;
+            }
+            foreach (var r in ramps)
+            {
+                if (!CylMath.IsAngleInArc(Theta, r.thetaStart, r.thetaEnd, false)) continue;
+                float on = r.Height(Theta) + GameConstants.ShotHeight;
+                if (Mathf.Abs(Y - on) <= 0.1f + GameConstants.TierSpacing / r.lengthCells * RampStep) { riding = r; Y = on; break; }
+            }
+        }
+    }
+    const float RampStep = 0.25f; // cells
 
     static void SetAlpha(Material m, float a)
     {

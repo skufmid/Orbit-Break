@@ -20,13 +20,7 @@ MonoBehaviour:
   platforms:
   - tier: 1
     start: 1
-    length: 5
-    breakable: 0
-    breakOn: 0
-    breakAfter: 10
-  - tier: 1
-    start: 10
-    length: 5
+    length: 3
     breakable: 0
     breakOn: 0
     breakAfter: 10
@@ -36,21 +30,27 @@ MonoBehaviour:
     breakable: 0
     breakOn: 0
     breakAfter: 10
-  - tier: 1
-    start: 28
+  - tier: 2
+    start: 8
+    length: 6
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 2
+    start: 29
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 4
+    start: 13
     length: 5
     breakable: 0
     breakOn: 0
     breakAfter: 10
-  - tier: 2
-    start: 6
-    length: 4
-    breakable: 0
-    breakOn: 0
-    breakAfter: 10
-  - tier: 2
-    start: 24
-    length: 4
+  - tier: 4
+    start: 31
+    length: 5
     breakable: 0
     breakOn: 0
     breakAfter: 10
@@ -65,3 +65,4 @@ MonoBehaviour:
   mirrors: []
   walls: []
   hearts: []
+  ramps: []

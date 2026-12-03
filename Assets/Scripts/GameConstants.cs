@@ -17,6 +17,7 @@ public static class GameConstants
     // laser, and bodies sideways; its top can be stood on and it bumps heads from below.
     public const float BodyHalfCells = 0.3f;    // half width of a player/enemy body against a wall
     public const float BodyHeight = 1.35f;      // head height for bumping a wall from below
+    public const float RampSnap = 0.35f;        // a standing player follows a ramp surface up to this far above/below its feet
 
     // Formula stages (no LevelData asset) and the editor's export of them
     public const int ShieldStartSide = -1;        // shield starts on -theta (left); that side's same-tier neighbour platform is removed

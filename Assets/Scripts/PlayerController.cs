@@ -100,7 +100,7 @@ public class PlayerController : MonoBehaviour
         }
 
         float prevY = Y;
-        OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropPlat, out standPlat);
+        OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropPlat, out standPlat, true);
         if (OnGround) dropPlat = null;
         if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
 

@@ -12,6 +12,18 @@ public class Platform
     public GameObject mesh;
 }
 
+// Slope (LevelRamp): y = floor of its low end, the high end is one tier up. Not in World.Platforms (enemies, keys and
+// shots never see it); only the player stands on it. A Platform so the player can drop through it like one.
+public class Ramp : Platform
+{
+    public int dir; // +1: rises toward +theta
+    public float Height(float theta)
+    {
+        float f = Mathf.Clamp01(CylMath.WrapAngle(theta - thetaStart) / CylMath.WrapAngle(thetaEnd - thetaStart));
+        return y + GameConstants.TierSpacing * (dir > 0 ? f : 1f - f);
+    }
+}
+
 // Fixed 45-degree mirror (LevelData only): bounces the player's shot. Slash "/" turns right->up, up->right; "\\" right->down, down->right.
 // One standing on a platform (plat != null) can be pushed sideways by the player; a floating one is fixed.
 // Solid block: theta = cell centre, from y0 up to y1 (one cell; LevelWall.row).
@@ -30,6 +42,7 @@ public class World : MonoBehaviour
     public readonly List<Mirror> Mirrors = new List<Mirror>();
     public readonly List<Wall> Walls = new List<Wall>();
     public readonly List<Heart> Hearts = new List<Heart>();
+    public readonly List<Ramp> Ramps = new List<Ramp>();
 
     Transform platformRoot;
     Material cylMat, ringMat;
@@ -66,6 +79,7 @@ public class World : MonoBehaviour
         Mirrors.Clear();
         Walls.Clear();
         Hearts.Clear();
+        Ramps.Clear();
 
         // Circumference (cells) is per stage; cylinder and ring are rebuilt to match.
         var level = LevelData.Load(stage);
@@ -105,6 +119,14 @@ public class World : MonoBehaviour
                 var w = new Wall { theta = CylMath.CellToTheta(lw.cell), y0 = lw.row, y1 = lw.row + 1 };
                 Walls.Add(w);
                 CreateWallMesh(w);
+            }
+        if (level != null && level.ramps != null)
+            foreach (var lr in level.ramps)
+            {
+                var b = MakePlatform(Mathf.Max(1, lr.tier), lr.start, lr.length); // tier 1 so it is never a full ring
+                var r = new Ramp { dir = lr.dir >= 0 ? 1 : -1, startCell = b.startCell, lengthCells = b.lengthCells, thetaStart = b.thetaStart, thetaEnd = b.thetaEnd, thickness = 0.36f, y = lr.tier * GameConstants.TierSpacing };
+                Ramps.Add(r);
+                CreateRampMesh(r);
             }
         if (level != null)
             foreach (var lh in level.hearts)
@@ -343,9 +365,37 @@ public class World : MonoBehaviour
         }
     }
 
-    // Port of resolveVerticalPlatform: applies gravity, lands on platforms when falling. Returns landed.
-    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, Platform skip, out Platform landedPlat)
+    // Same blocks as a platform, each tilted to follow the slope (visual run at the block's radius).
+    void CreateRampMesh(Ramp r)
     {
+        float innerR = CylMath.CylRadius - 0.05f, outerR = CylMath.CylRadius + 1.35f, midR = (innerR + outerR) * 0.5f;
+        float arcLen = CylMath.WrapAngle(r.thetaEnd - r.thetaStart);
+        int segments = Mathf.Max(8, Mathf.CeilToInt(arcLen / (Mathf.PI * 2f) * 96));
+        float step = arcLen / segments;
+        float tilt = Mathf.Atan2(GameConstants.TierSpacing, arcLen * midR); // rad
+        float stretch = 1.04f / Mathf.Cos(tilt);
+        var group = new GameObject("Ramp").transform;
+        r.mesh = group.gameObject;
+        group.SetParent(platformRoot, false);
+        Material block = CachedMat(0x1e293b, true), strip = CachedMat(0x38bdf8, false);
+        // LookRotation(outward): local +X points to -theta, and +Z rotation lifts +X, so a +theta rise tilts the other way.
+        var tiltRot = Quaternion.Euler(0f, 0f, -r.dir * tilt * Mathf.Rad2Deg);
+        for (int i = 0; i < segments; i++)
+        {
+            float aMid = r.thetaStart + (i + 0.5f) * step, h = r.Height(aMid);
+            var rot = Quaternion.LookRotation(CylMath.Outward(aMid), Vector3.up) * tiltRot;
+            var b = Build.Prim(PrimitiveType.Cube, group, CylMath.CylToWorld(aMid, h, midR) + rot * Vector3.down * (r.thickness * 0.5f), new Vector3(outerR * step * stretch, r.thickness, outerR - innerR), block);
+            b.transform.localRotation = rot;
+            var s = Build.Prim(PrimitiveType.Cube, group, CylMath.CylToWorld(aMid, h - 0.035f, outerR - 0.04f), new Vector3(outerR * step * stretch, 0.07f, 0.12f), strip);
+            s.transform.localRotation = rot;
+        }
+    }
+
+    // Port of resolveVerticalPlatform: applies gravity, lands on platforms when falling. Returns landed.
+    // ramps: also stand on Ramps (the player only); standing on one (vy was 0) follows it up and down while walking.
+    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, Platform skip, out Platform landedPlat, bool ramps = false)
+    {
+        bool wasStanding = vy == 0f;
         vy += (vy < 0f ? GameTuning.I.FallGravity : GameTuning.I.Gravity) * dt;
         float nextY = y + vy * dt;
         bool landed = false;
@@ -363,6 +413,15 @@ public class World : MonoBehaviour
                 }
             }
         }
+        if (ramps && vy <= 0f)
+            foreach (var r in Ramps)
+            {
+                if (r == skip || !CylMath.IsAngleInArc(theta, r.thetaStart, r.thetaEnd, false)) continue;
+                float h = r.Height(theta);
+                float follow = GameConstants.RampSnap + GameConstants.TierSpacing / r.lengthCells * GameTuning.I.PlayerSpeed * dt; // one frame of walking along the slope
+                bool land = (prevY >= h - 0.08f && nextY <= h) || (wasStanding && Mathf.Abs(y - h) <= follow);
+                if (land && (!landed || h > nextY)) { nextY = h; vy = 0f; landed = true; landedPlat = r; }
+            }
         // Walls: their top is a floor (landedPlat stays null), their bottom a ceiling.
         float halfW = CylMath.Rad(0.5f + GameConstants.BodyHalfCells * 0.5f);
         foreach (var w in Walls)

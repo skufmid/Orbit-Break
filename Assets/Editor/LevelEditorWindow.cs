@@ -10,8 +10,8 @@ public class LevelEditorWindow : EditorWindow
     const string Dir = "Assets/Resources/Levels";
     const float Cell = 24f, Left = 54f, Top = 20f;
     const int WrapCols = 4, MaxTier = 5, Rows = (MaxTier + 1) * 2; // 12 rows like the Figma template
-    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy, Mirror, Wall, Heart }
-    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기", "거울", "벽", "하트" };
+    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy, Mirror, Wall, Heart, Ramp }
+    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기", "거울", "벽", "하트", "경사로" };
     const int SelPlayer = -2, SelExit = -3, SelNone = -1, SelMirror0 = -100; // mirror i is selected as SelMirror0 - i
     static int SelMirror(int i) => SelMirror0 - i;
     int MirrorSel => selected <= SelMirror0 && selected > SelWall0 ? SelMirror0 - selected : -1;
@@ -22,7 +22,9 @@ public class LevelEditorWindow : EditorWindow
     static int SelHeart(int i) => SelHeart0 - i;
     int HeartSel => selected <= SelHeart0 && selected > SelPlat0 ? SelHeart0 - selected : -1;
     const int SelPlat0 = -3000; // platform i (level.platforms index) is selected as SelPlat0 - i
-    int PlatSel => selected <= SelPlat0 ? SelPlat0 - selected : -1;
+    int PlatSel => selected <= SelPlat0 && selected > SelRamp0 ? SelPlat0 - selected : -1;
+    const int SelRamp0 = -100000; // ramp i is selected as SelRamp0 - i
+    int RampSel => selected <= SelRamp0 ? SelRamp0 - selected : -1;
     int hitRow; // grid row (cell height) under the last mouse event; walls are placed by row, everything else by tier
 
     int stage = 1, target = 2; // target: stage for copy/move
@@ -30,6 +32,7 @@ public class LevelEditorWindow : EditorWindow
     Tool tool = Tool.Platform;
     LevelEnemyType enemyType = LevelEnemyType.Walker;
     bool mirrorSlash = true; // orientation for new mirrors
+    int rampDir = 1, rampLen = 4; // new ramps
     int selected = SelNone;
     bool paintOn; // platform drag: painting (true) or erasing (false), decided by the first cell
     readonly LevelPlatform brush = new LevelPlatform(); // kind of platform the paint tool lays (normal or yellow + break condition)
@@ -211,6 +214,12 @@ public class LevelEditorWindow : EditorWindow
             tool =(Tool)GUILayout.Toolbar((int)tool, ToolNames);
             if (tool == Tool.Enemy) enemyType = (LevelEnemyType)EditorGUILayout.EnumPopup(enemyType, GUILayout.Width(100));
             if (tool == Tool.Platform) KindFields(brush, true);
+            if (tool == Tool.Ramp)
+            {
+                if (GUILayout.Button(rampDir > 0 ? "새 경사로: 오른쪽으로 오름 ↗" : "새 경사로: 왼쪽으로 오름 ↖", GUILayout.Width(170))) rampDir = -rampDir;
+                GUILayout.Label("길이", GUILayout.Width(28));
+                rampLen = Mathf.Clamp(EditorGUILayout.IntField(rampLen, GUILayout.Width(30)), 1, 12);
+            }
             if (tool == Tool.Mirror && GUILayout.Button(mirrorSlash ? "새 거울: /" : "새 거울: \\", GUILayout.Width(80))) mirrorSlash = !mirrorSlash;
             EditorGUI.BeginChangeCheck();
             GUILayout.Label("둘레(칸)", GUILayout.Width(52));
@@ -276,6 +285,21 @@ public class LevelEditorWindow : EditorWindow
                     EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(p.breakable ? 0xfde047 : 0x38bdf8, a));
                     if (pass == 0 && selected == SelPlat0 - level.platforms.IndexOf(p)) EditorGUI.DrawRect(new Rect(pr.x, pr.yMax - 2, pr.width, 2), Color.white);
                 }
+            for (int i = 0; i < level.ramps.Count; i++) // slope band from the low end (tier floor) to the high end (tier + 1)
+            {
+                var rp = level.ramps[i];
+                if (Event.current.type != EventType.Repaint) continue;
+                Handles.color = selected == SelRamp0 - i ? Color.white : C(0x38bdf8, a);
+                for (int k = 0; k < rp.length; k++)
+                {
+                    int c = level.Wrap(rp.start + k);
+                    if (!Show(c)) continue;
+                    float f0 = (float)k / rp.length, f1 = (float)(k + 1) / rp.length;
+                    if (rp.dir < 0) { f0 = 1f - f0; f1 = 1f - f1; }
+                    float h0 = rp.tier * 2 + 2 * f0, h1 = rp.tier * 2 + 2 * f1, x0 = X(r, Col(c));
+                    Handles.DrawAAConvexPolygon(new Vector3(x0, Y(r, h0)), new Vector3(x0 + Cell, Y(r, h1)), new Vector3(x0 + Cell, Y(r, h1) + Cell * 0.3f), new Vector3(x0, Y(r, h0) + Cell * 0.3f));
+                }
+            }
             for (int i = 0; i < level.hearts.Count; i++)
             {
                 var h = level.hearts[i];
@@ -380,6 +404,7 @@ public class LevelEditorWindow : EditorWindow
     int WallAt(int col, int row) => level.walls.FindIndex(w => w.cell == col && w.row == row);
     int HeartAt(int col, int tier) => level.hearts.FindIndex(h => h.cell == col && h.tier == tier);
     int MirrorAt(int col, int tier) => level.mirrors.FindIndex(m => m.cell == col && m.tier == tier);
+    int RampAt(int col, int tier) => level.ramps.FindIndex(p => p.tier == tier && level.Wrap(col - p.start) < p.length);
 
     int ItemAt(int col, int tier)
     {
@@ -393,6 +418,8 @@ public class LevelEditorWindow : EditorWindow
         if (hi >= 0) return SelHeart(hi);
         if (level.exitCell == col && level.exitTier == tier) return SelExit;
         if (level.playerCell == col && level.playerTier == tier) return SelPlayer;
+        int ri = RampAt(col, tier);
+        if (ri >= 0) return SelRamp0 - ri;
         int pi = tier > 0 ? level.platforms.FindIndex(p => p.tier == tier && level.Wrap(col - p.start) < p.length) : -1;
         return pi >= 0 ? SelPlat0 - pi : SelNone;
     }
@@ -438,6 +465,12 @@ public class LevelEditorWindow : EditorWindow
                     if (hi < 0) { Record("Add heart"); level.hearts.Add(new LevelHeart { cell = col, tier = tier }); hi = level.hearts.Count - 1; }
                     selected = SelHeart(hi);
                     break;
+                case Tool.Ramp:
+                    if (!down || tier >= MaxTier) break;
+                    int ri = RampAt(col, tier);
+                    if (ri < 0) { Record("Add ramp"); level.ramps.Add(new LevelRamp { tier = tier, start = col, length = rampLen, dir = rampDir }); ri = level.ramps.Count - 1; }
+                    selected = SelRamp0 - ri;
+                    break;
                 case Tool.Mirror:
                     if (!down) break;
                     int mi = MirrorAt(col, tier);
@@ -469,6 +502,7 @@ public class LevelEditorWindow : EditorWindow
         else if (MirrorSel >= 0) { level.mirrors[MirrorSel].cell = col; level.mirrors[MirrorSel].tier = tier; }
         else if (WallSel >= 0) { if (WallAt(col, hitRow) < 0) { level.walls[WallSel].cell = col; level.walls[WallSel].row = hitRow; } }
         else if (HeartSel >= 0) { level.hearts[HeartSel].cell = col; level.hearts[HeartSel].tier = tier; }
+        else if (RampSel >= 0) { if (tier < MaxTier) { level.ramps[RampSel].start = col; level.ramps[RampSel].tier = tier; } }
         else { level.enemies[selected].cell = col; level.enemies[selected].tier = tier; }
     }
 
@@ -482,6 +516,7 @@ public class LevelEditorWindow : EditorWindow
         else if (WallAt(col, hitRow) >= 0) { level.walls.RemoveAt(WallAt(col, hitRow)); selected = SelNone; }
         else if (HeartAt(col, tier) >= 0) { level.hearts.RemoveAt(HeartAt(col, tier)); selected = SelNone; }
         else if (level.exitCell == col && level.exitTier == tier) level.exitCell = -1;
+        else if (RampAt(col, tier) >= 0) { level.ramps.RemoveAt(RampAt(col, tier)); selected = SelNone; }
         else if (tier > 0) { SetPlatformCell(tier, col, null); selected = SelNone; }
     }
 
@@ -534,7 +569,23 @@ public class LevelEditorWindow : EditorWindow
     void DrawInspector()
     {
         EditorGUILayout.Space(4);
-        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count || PlatSel >= level.platforms.Count) selected = SelNone; // undo removed it
+        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count || PlatSel >= level.platforms.Count || RampSel >= level.ramps.Count) selected = SelNone; // undo removed it
+        if (RampSel >= 0)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                var rp = level.ramps[RampSel];
+                EditorGUILayout.LabelField("경사로 (플레이어가 걸어서 한 층 오르내림. 적·탄은 지나감)", EditorStyles.boldLabel);
+                EditorGUI.BeginChangeCheck();
+                int c = EditorGUILayout.IntField("시작 칸", rp.start);
+                int t = EditorGUILayout.IntSlider("아래쪽 층", rp.tier, 0, MaxTier - 1);
+                int len = EditorGUILayout.IntSlider("길이(칸)", rp.length, 1, 12);
+                int d = EditorGUILayout.Popup("오르는 방향", rp.dir > 0 ? 1 : 0, new[] { "왼쪽으로 오름 (-1)", "오른쪽으로 오름 (+1)" }) == 1 ? 1 : -1;
+                if (EditorGUI.EndChangeCheck()) { Record("Edit ramp"); rp.start = level.Wrap(c); rp.tier = t; rp.length = len; rp.dir = d; }
+                if (GUILayout.Button("이 경사로 삭제", GUILayout.Width(100))) { Record("Delete ramp"); level.ramps.RemoveAt(RampSel); selected = SelNone; }
+            }
+            return;
+        }
         if (PlatSel >= 0)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -669,6 +720,11 @@ public class LevelEditorWindow : EditorWindow
         }
         foreach (var e in d.enemies)
             if (e.type == LevelEnemyType.Breaker && !d.platforms.Exists(p => p.breakable && p.tier == e.tier)) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 같은 층에 노란(부서지는) 플랫폼이 없어 아무것도 못 부숩니다.");
+        foreach (var rp in d.ramps)
+        {
+            int high = rp.dir > 0 ? d.Wrap(rp.start + rp.length) : d.Wrap(rp.start - 1);
+            if (!d.HasPlatformCell(rp.tier + 1, high)) m.Add($"경사로 {rp.tier}층 {rp.start}칸: 높은 쪽 끝 다음 칸({high}칸 {rp.tier + 1}층)에 플랫폼이 없어 올라가서 설 곳이 없습니다.");
+        }
         foreach (var p in d.platforms)
             if (p.breakable && p.breakOn == PlatformBreak.EnemiesOnItDead && !d.enemies.Exists(e => e.tier == p.tier && d.Wrap(e.cell - p.start) < p.length))
                 m.Add($"노란 플랫폼 {p.tier}층 {p.start}칸: '이 플랫폼 위의 적' 조건인데 위에서 시작하는 적이 없어 부서지지 않습니다.");
@@ -728,6 +784,18 @@ public class LevelEditorWindow : EditorWindow
             }
             Handles.color = C(p.breakable ? 0xfde047 : 0x38bdf8);
             Handles.DrawAAPolyLine(4f, rim);
+        }
+
+        Handles.color = C(0x38bdf8);
+        foreach (var rp in level.ramps) // slope line on the platform rim
+        {
+            var pts = new Vector3[rp.length * 2 + 1];
+            for (int i = 0; i < pts.Length; i++)
+            {
+                float f = (float)i / (pts.Length - 1);
+                pts[i] = Cyl(Th(rp.start - 0.5f + rp.length * f), rp.tier * GameConstants.TierSpacing + GameConstants.TierSpacing * (rp.dir > 0 ? f : 1f - f), outR);
+            }
+            Handles.DrawAAPolyLine(5f, pts);
         }
 
         void Mark(int cell, int tier, Color col, float size, float lift, string text)

@@ -32,6 +32,10 @@ public enum PlatformBreak { None, AllEnemiesDead, KeyTaken, AfterSeconds, Enemie
 // tier/height are the old format (block from tier*2 up `height` cells, row < 0); LevelData.OnEnable expands them in memory.
 [Serializable] public class LevelWall { public int cell, row = -1; [HideInInspector] public int tier, height = 2; }
 
+// Slope one tier high: covers cells start..start+length-1 from the floor of `tier` (low end) up to tier+1 (high end).
+// dir +1: rises toward higher cells (+theta), -1: toward lower cells. The player walks it; enemies and shots ignore it.
+[Serializable] public class LevelRamp { public int tier, start, length = 4, dir = 1; }
+
 [Serializable] public class LevelHeart { public int cell, tier; } // crystal at shot height; the player's shot breaks it and the stage restarts
 
 // One stage's layout in whole cells (column = cell centre, tier = height / TierSpacing; the ground ring is implicit).
@@ -48,6 +52,7 @@ public class LevelData : ScriptableObject
     public List<LevelMirror> mirrors = new List<LevelMirror>();
     public List<LevelWall> walls = new List<LevelWall>();
     public List<LevelHeart> hearts = new List<LevelHeart>();
+    public List<LevelRamp> ramps = new List<LevelRamp>(); // missing in older assets = none
 
     // Old walls (tier + height) become stacked 1-cell walls. In memory only: the asset file changes when it is next saved.
     void OnEnable()

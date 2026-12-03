@@ -13,6 +13,14 @@ public partial class StageController : MonoBehaviour
     public string StageLabel { get { var i = GameManager.GetStageInfo(CurrentStage); return i.isBoss ? i.label + " BOSS" : i.label; } }
     public int EnemiesRemaining => boss != null ? 1 : enemies.Count;
     public bool ExitOpen { get; private set; }
+    // Where the stage-start camera intro looks: the exit door, else the boss (boss stages), else nowhere.
+    public bool IntroTarget(out float theta, out float y)
+    {
+        if (exitDoor != null) { theta = exitTheta; y = exitY; return true; }
+        var b = boss != null ? (boss.theta, boss.y) : king != null ? (king.theta, king.y) : (0f, -1f);
+        (theta, y) = b;
+        return y >= 0f;
+    }
     public bool BossActive => boss != null || king != null;
     public bool FlyingBossActive => boss != null && boss.flying;
     public int BossHp => boss != null ? boss.hp : king != null ? king.hp : 0;
@@ -372,6 +380,7 @@ public partial class StageController : MonoBehaviour
         shots.Clear();
 
         RebuildStage();
+        CameraFollow.PlayIntro();
     }
 
     // Debug start-screen stage picker: rebuild straight to `stage` with fresh score (HP is untouched).

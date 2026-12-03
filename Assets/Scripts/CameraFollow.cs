@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // Smooth camera orbit around the cylinder (camTheta/camY from the HTML's updateGame + updateCamera).
 [RequireComponent(typeof(Camera))]
@@ -8,6 +9,36 @@ public class CameraFollow : MonoBehaviour
     float camTheta, camY; // camY smooths the player's feet height
     float flyMix;         // 0..1: framing for a flying boss (higher, wider)
     Camera cam;
+    float introT = -1f;   // >= 0: stage-start intro running (seconds in)
+    float introTheta, introY; // where the intro looks (exit door / boss)
+
+    // True while the stage-start intro (player -> exit -> player) runs; GameManager.IsPlaying is false meanwhile.
+    public static bool IntroActive => instance != null && instance.introT >= 0f;
+
+    // Start the intro for the current stage (after a stage start or advance; not after a heart restart).
+    public static void PlayIntro()
+    {
+        if (instance == null || StageController.Instance == null || !StageController.Instance.IntroTarget(out instance.introTheta, out instance.introY)) return;
+        Snap();
+        instance.introT = 0f;
+    }
+
+    // Camera feet position during the intro; ends the intro (back on the player) when done or on a click / fire press.
+    void UpdateIntro(PlayerController p)
+    {
+        if (GameManager.Instance.State != GameState.Playing) return; // paused: hold
+        var g = GameTuning.I;
+        introT += Time.unscaledDeltaTime;
+        var kb = Keyboard.current; var mouse = Mouse.current;
+        bool skip = introT > 0.1f && ((mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && (kb.jKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)));
+        float total = 2f * g.IntroPanTime + g.IntroHoldTime;
+        if (skip || introT >= total) { introT = -1f; p.HoldFire = skip; Snap(); return; }
+        // 0..1 toward the target: ease out, hold, ease back
+        float k = introT < g.IntroPanTime ? introT / g.IntroPanTime : introT < g.IntroPanTime + g.IntroHoldTime ? 1f : 1f - (introT - g.IntroPanTime - g.IntroHoldTime) / g.IntroPanTime;
+        k = Mathf.SmoothStep(0f, 1f, k);
+        camTheta = CylMath.WrapAngle(p.Theta + CylMath.AngleDiff(introTheta, p.Theta) * k);
+        camY = Mathf.Lerp(p.Y, introY, k);
+    }
 
     void Awake()
     {
@@ -29,7 +60,8 @@ public class CameraFollow : MonoBehaviour
     void LateUpdate()
     {
         var p = PlayerController.Instance;
-        if (p != null && GameManager.IsPlaying)
+        if (p != null && IntroActive) UpdateIntro(p);
+        else if (p != null && GameManager.IsPlaying)
         {
             float dt = GameManager.Dt;
             camTheta = CylMath.WrapAngle(camTheta + CylMath.AngleDiff(p.Theta, camTheta) * Mathf.Min(1f, dt * 8.5f));
@@ -41,8 +73,7 @@ public class CameraFollow : MonoBehaviour
         bool fly = StageController.Instance != null && StageController.Instance.FlyingBossActive;
         flyMix += ((fly ? 1f : 0f) - flyMix) * Mathf.Min(1f, Time.unscaledDeltaTime * 3f);
         float center = Mathf.Lerp(GameTuning.I.CamFrameCenter, GameTuning.I.FlyBossCamCenter, flyMix);
-        // Normal framing is fixed so tiers 0-4 stay in view; the flying-boss framing still follows the player.
-        float feetY = GameTuning.I.CamFixedCenterY > 0f ? Mathf.Lerp(GameTuning.I.CamFixedCenterY - GameTuning.I.CamFrameCenter, camY, flyMix) : camY;
+        float feetY = camY;
         cam.fieldOfView = 2f * Mathf.Atan(Mathf.Lerp(GameTuning.I.CamHalfHeight, GameTuning.I.FlyBossCamHalfHeight, flyMix) / depth) * Mathf.Rad2Deg;
         transform.position = CylMath.CylToWorld(camTheta, feetY + height, dist);
         // Aim so the line of sight passes `center` above the feet at the player's depth.

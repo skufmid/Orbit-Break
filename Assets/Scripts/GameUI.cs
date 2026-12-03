@@ -159,6 +159,7 @@ public class GameUI : MonoBehaviour
         if (gm.State != GameState.Start) return;
         if (DebugOn && debugStage != 1) StageController.Instance.JumpToStage(debugStage);
         gm.State = GameState.Playing;
+        CameraFollow.PlayIntro();
     }
 
     void ShiftDebugStage(int d)

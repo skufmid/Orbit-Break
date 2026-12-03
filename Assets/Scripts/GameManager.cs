@@ -30,7 +30,7 @@ public class GameManager : MonoBehaviour
     }
 
     public static float Dt => Mathf.Min(GameConstants.MaxDt, Time.deltaTime);
-    public static bool IsPlaying => Instance != null && Instance.State == GameState.Playing;
+    public static bool IsPlaying => Instance != null && Instance.State == GameState.Playing && !CameraFollow.IntroActive; // the stage-start camera intro freezes the game
 
     void Awake()
     {

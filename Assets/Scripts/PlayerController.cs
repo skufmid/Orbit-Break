@@ -15,6 +15,7 @@ public class PlayerController : MonoBehaviour
     public int Hp = 10; // set to GameTuning.MaxHp in Awake
     public float Invuln;
     public bool OnGround;
+    public bool HoldFire; // set when a press skipped the camera intro: no shot until the button is released
 
     public event Action<string> Damaged;     // reason text (HUD flash)
 
@@ -57,6 +58,7 @@ public class PlayerController : MonoBehaviour
         bool down = kb != null && (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame); // press edge: holding the key never chains drops
         bool jumpPressed = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
         bool shoot = (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()));
+        if (HoldFire) { if (shoot) shoot = false; else HoldFire = false; }
         if (jumpPressed) jumpBuffer = GameTuning.I.JumpBufferTime;
 
         // 1. Horizontal movement

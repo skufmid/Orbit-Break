@@ -146,6 +146,5 @@ MonoBehaviour:
   CamHalfHeight: 5.2
   CamPitch: 0.16
   CamFrameCenter: 1.5
-  CamFixedCenterY: 4.65
   FogAtPlayer: 0.248
   ScoreStageClear: 300

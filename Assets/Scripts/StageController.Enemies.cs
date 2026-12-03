@@ -18,23 +18,15 @@ public partial class StageController
     }
 
 
-    // Looks: Prefabs/Walker (AI Spider model; legs come from its Walk clip) and Prefabs/Shooter (LegL/LegR swing in code).
+    // Looks: Prefabs/Walker (AI Spider model) and Prefabs/Shooter / ShooterBack (Wraith model); legs come from the Walk clip.
     void BuildEnemyMesh(Enemy e)
     {
         e.t = Build.Spawn(e.back ? "ShooterBack" : e.shooter ? "Shooter" : "Walker", entityRoot);
-        if (e.shooter)
-        {
-            e.legL = Build.Child(e.t, "LegL");
-            e.legR = Build.Child(e.t, "LegR");
-        }
-        else
-        {
-            var anim = e.t.GetComponentInChildren<Animation>();
-            if (anim == null || anim["Walk"] == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Walker'에 Walk 클립이 있는 Animation이 없습니다.");
-            anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
-            anim.Play("Walk");
-            anim["Walk"].time = e.walkPhase; // desync walkers
-        }
+        var anim = e.t.GetComponentInChildren<Animation>();
+        if (anim == null || anim["Walk"] == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Walker'/'Shooter'에 Walk 클립이 있는 Animation이 없습니다.");
+        anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
+        anim.Play("Walk");
+        anim["Walk"].time = e.walkPhase; // desync walkers
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 
@@ -147,12 +139,6 @@ public partial class StageController
         }
         if (!e.stationary) e.walkPhase += dt * 10f;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
-        if (e.legL != null) // shooter only; the walker model animates its own legs
-        {
-            float swing = Mathf.Sin(e.walkPhase) * 0.45f * Mathf.Rad2Deg;
-            e.legL.localRotation = Quaternion.Euler(swing, 0, 0);
-            e.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
-        }
 
         if (e.shooter)
         {

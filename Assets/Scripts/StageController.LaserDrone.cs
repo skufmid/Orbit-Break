@@ -2,15 +2,17 @@ using UnityEngine;
 
 public partial class StageController
 {
-    // Look: Prefabs/LaserDrone. Hull is raised to LaserEmitY above its tier (bobs); RotorL/RotorR spin.
+    // Look: Prefabs/LaserDrone (AI Drone model, Idle clip loops). Hull is raised to LaserEmitY above its tier (bobs).
     // e.y stays the tier height so hit boxes and tier checks are unchanged.
     void BuildLaserDroneMesh(Enemy e)
     {
         e.t = Build.Spawn("LaserDrone", entityRoot);
         e.hull = Build.Child(e.t, "Hull");
         e.hull.localPosition = Vector3.up * GameTuning.I.LaserEmitY;
-        e.legL = Build.Child(e.hull, "RotorL");
-        e.legR = Build.Child(e.hull, "RotorR");
+        var anim = e.hull.GetComponentInChildren<Animation>();
+        if (anim == null || anim["Idle"] == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'LaserDrone'에 Idle 클립이 있는 Animation이 없습니다.");
+        anim.Play("Idle");
+        anim["Idle"].time = Random.value * anim["Idle"].length; // desync drones
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 
@@ -77,8 +79,6 @@ public partial class StageController
 
         e.walkPhase += dt;
         e.hull.localPosition = Vector3.up * (GameTuning.I.LaserEmitY + Mathf.Sin(e.walkPhase * 4f) * 0.06f);
-        e.legL.Rotate(0f, 1440f * dt, 0f, Space.Self);
-        e.legR.Rotate(0f, -1440f * dt, 0f, Space.Self);
         // Holds position while attacking (the beam is parented to it).
         if (e.laserState == 0) e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
         if (TouchesPlayer(e.theta, e.y, player))

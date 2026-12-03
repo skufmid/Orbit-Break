@@ -6,7 +6,9 @@ public class Platform
     public float thetaStart, thetaEnd, y, thickness;
     public bool isFullRing;
     public int startCell, lengthCells; // grid: covers cells startCell .. startCell+lengthCells-1 (cell centres)
-    public bool broken;   // smashed by a platform breaker: invisible and not landable until restored
+    public bool broken;   // smashed (breaker or breakOn): invisible and not landable until restored
+    public bool breakable; // yellow: the only kind that can break
+    public PlatformBreak breakOn; public float breakAfter; public bool breakFired; // level condition (fires once per stage start)
     public GameObject mesh;
 }
 
@@ -82,17 +84,20 @@ public class World : MonoBehaviour
         Platforms.Add(ground);
         CreateCurvedPlatformMesh(ground, 0x0f172a, 0x0ea5e9);
 
-        var list = new List<(int tier, int start, int len)>();
-        if (level != null) foreach (var lp in level.platforms) list.Add((lp.tier, lp.start, lp.length));
-        else list = FormulaPlatforms(stage, cells);
+        var list = new List<LevelPlatform>();
+        if (level != null) list.AddRange(level.platforms);
+        else foreach (var (tier, start, len) in FormulaPlatforms(stage, cells)) list.Add(new LevelPlatform { tier = tier, start = start, length = len, breakable = FormulaBreakable(stage, tier) });
         int topTier = 0;
         foreach (var t in list) topTier = Mathf.Max(topTier, t.tier);
-        foreach (var (tier, start, len) in list)
+        foreach (var lp in list)
         {
-            var p = MakePlatform(tier, start, len);
+            var p = MakePlatform(lp.tier, lp.start, lp.length);
+            p.breakable = lp.breakable;
+            if (lp.breakable) { p.breakOn = lp.breakOn; p.breakAfter = lp.breakAfter; }
             Platforms.Add(p);
-            CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8);
-            if (tier == topTier) TopTierPlatforms.Add(p);
+            if (p.breakable) CreateCurvedPlatformMesh(p, 0xca8a04, 0xfde047); // yellow = breakable
+            else CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8);
+            if (lp.tier == topTier) TopTierPlatforms.Add(p);
         }
         if (level != null)
             foreach (var lw in level.walls)
@@ -282,6 +287,9 @@ public class World : MonoBehaviour
             thetaStart = full ? 0f : CylMath.CellToTheta(start - 0.5f), thetaEnd = full ? Mathf.PI * 2f : CylMath.CellToTheta(start + len - 0.5f),
         };
     }
+
+    // Formula stages keep their platform breaker (on tier 1 from BreakerFirstStage) busy: their tier-1 platforms are breakable.
+    public static bool FormulaBreakable(int stage, int tier) => tier == 1 && stage >= GameConstants.BreakerFirstStage && !GameManager.GetStageInfo(stage).isBoss;
 
     // Formula layout (stages without a LevelData asset): (tier, start cell, length) in spawn order, ground excluded.
     public static List<(int tier, int start, int len)> FormulaPlatforms(int stage, int cells)

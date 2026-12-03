@@ -20,7 +20,9 @@ public class LevelEditorWindow : EditorWindow
     int WallSel => selected <= SelWall0 && selected > SelHeart0 ? SelWall0 - selected : -1;
     const int SelHeart0 = -2000; // heart i is selected as SelHeart0 - i
     static int SelHeart(int i) => SelHeart0 - i;
-    int HeartSel => selected <= SelHeart0 ? SelHeart0 - selected : -1;
+    int HeartSel => selected <= SelHeart0 && selected > SelPlat0 ? SelHeart0 - selected : -1;
+    const int SelPlat0 = -3000; // platform i (level.platforms index) is selected as SelPlat0 - i
+    int PlatSel => selected <= SelPlat0 ? SelPlat0 - selected : -1;
     int hitRow; // grid row (cell height) under the last mouse event; walls are placed by row, everything else by tier
 
     int stage = 1, target = 2; // target: stage for copy/move
@@ -30,6 +32,7 @@ public class LevelEditorWindow : EditorWindow
     bool mirrorSlash = true; // orientation for new mirrors
     int selected = SelNone;
     bool paintOn; // platform drag: painting (true) or erasing (false), decided by the first cell
+    readonly LevelPlatform brush = new LevelPlatform(); // kind of platform the paint tool lays (normal or yellow + break condition)
     Vector2 scroll;
 
     [MenuItem("Orbit Breaker/Level Editor")]
@@ -207,6 +210,7 @@ public class LevelEditorWindow : EditorWindow
         {
             tool =(Tool)GUILayout.Toolbar((int)tool, ToolNames);
             if (tool == Tool.Enemy) enemyType = (LevelEnemyType)EditorGUILayout.EnumPopup(enemyType, GUILayout.Width(100));
+            if (tool == Tool.Platform) KindFields(brush, true);
             if (tool == Tool.Mirror && GUILayout.Button(mirrorSlash ? "새 거울: /" : "새 거울: \\", GUILayout.Width(80))) mirrorSlash = !mirrorSlash;
             EditorGUI.BeginChangeCheck();
             GUILayout.Label("둘레(칸)", GUILayout.Width(52));
@@ -268,8 +272,9 @@ public class LevelEditorWindow : EditorWindow
                     int c = level.Wrap(p.start + k);
                     if (!Show(c)) continue;
                     var pr = new Rect(X(r, Col(c)), Y(r, p.tier * 2), Cell, Cell * 0.4f);
-                    EditorGUI.DrawRect(pr, C(0x1e293b, a));
-                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(0x38bdf8, a));
+                    EditorGUI.DrawRect(pr, C(p.breakable ? 0xca8a04 : 0x1e293b, a));
+                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(p.breakable ? 0xfde047 : 0x38bdf8, a));
+                    if (pass == 0 && selected == SelPlat0 - level.platforms.IndexOf(p)) EditorGUI.DrawRect(new Rect(pr.x, pr.yMax - 2, pr.width, 2), Color.white);
                 }
             for (int i = 0; i < level.hearts.Count; i++)
             {
@@ -314,7 +319,7 @@ public class LevelEditorWindow : EditorWindow
                 if (e.tierHop && !e.stationary && e.type == LevelEnemyType.Walker) // tier hop: yellow up-tick, top-left corner
                 {
                     EditorGUI.DrawRect(new Rect(pr.x - 2, pr.y - 2, 10, 10), C(0x0f172a, a));
-                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, 6, 6), C(0xfacc15, a));
+                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, 6, 6), C(0xfde047, a));
                 }
                 if (e.type == LevelEnemyType.ShieldIdle || e.type == LevelEnemyType.ShieldSmart) // shield slab on its side
                     EditorGUI.DrawRect(new Rect(e.shieldSide < 0 ? pr.x : pr.xMax - 4, pr.y, 4, pr.height), C(0x3b82f6, a));
@@ -388,7 +393,8 @@ public class LevelEditorWindow : EditorWindow
         if (hi >= 0) return SelHeart(hi);
         if (level.exitCell == col && level.exitTier == tier) return SelExit;
         if (level.playerCell == col && level.playerTier == tier) return SelPlayer;
-        return SelNone;
+        int pi = tier > 0 ? level.platforms.FindIndex(p => p.tier == tier && level.Wrap(col - p.start) < p.length) : -1;
+        return pi >= 0 ? SelPlat0 - pi : SelNone;
     }
 
     void HandleMouse(Rect r) => HandleMouseAt(r, Event.current);
@@ -410,12 +416,13 @@ public class LevelEditorWindow : EditorWindow
                     break;
                 case Tool.Platform:
                     if (tier == 0) break;
-                    if (down) paintOn = !level.HasPlatformCell(tier, col);
-                    if (level.HasPlatformCell(tier, col) != paintOn) { Record("Paint"); SetPlatformCell(tier, col, paintOn); }
+                    var here = KindAt(tier, col);
+                    if (down) paintOn = here == null || !here.SameKind(brush); // a cell of another kind is repainted
+                    if (paintOn ? here == null || !here.SameKind(brush) : here != null) { Record("Paint"); SetPlatformCell(tier, col, paintOn ? brush : null); selected = SelNone; }
                     break;
                 case Tool.Erase:
                     if (down) EraseAt(col, tier);
-                    else if (tier > 0 && level.HasPlatformCell(tier, col)) { Record("Erase"); SetPlatformCell(tier, col, false); }
+                    else if (tier > 0 && level.HasPlatformCell(tier, col)) { Record("Erase"); SetPlatformCell(tier, col, null); selected = SelNone; }
                     break;
                 case Tool.PlayerStart: Record("Player start"); level.playerCell = col; level.playerTier = tier; selected = SelPlayer; break;
                 case Tool.Exit: Record("Exit"); level.exitCell = col; level.exitTier = tier; selected = SelExit; break;
@@ -455,7 +462,7 @@ public class LevelEditorWindow : EditorWindow
 
     void MoveSelected(int col, int tier)
     {
-        if (selected == SelNone) return;
+        if (selected == SelNone || PlatSel >= 0) return; // platforms are repainted, not dragged
         Record("Move");
         if (selected == SelPlayer) { level.playerCell = col; level.playerTier = tier; }
         else if (selected == SelExit) { level.exitCell = col; level.exitTier = tier; }
@@ -475,27 +482,51 @@ public class LevelEditorWindow : EditorWindow
         else if (WallAt(col, hitRow) >= 0) { level.walls.RemoveAt(WallAt(col, hitRow)); selected = SelNone; }
         else if (HeartAt(col, tier) >= 0) { level.hearts.RemoveAt(HeartAt(col, tier)); selected = SelNone; }
         else if (level.exitCell == col && level.exitTier == tier) level.exitCell = -1;
-        else if (tier > 0) SetPlatformCell(tier, col, false);
+        else if (tier > 0) { SetPlatformCell(tier, col, null); selected = SelNone; }
     }
 
-    // Rebuilds the tier's platforms from its cell set: consecutive cells = one platform, runs may cross the seam.
-    void SetPlatformCell(int tier, int col, bool on)
+    LevelPlatform KindAt(int tier, int col) => tier > 0 ? level.platforms.Find(p => p.tier == tier && level.Wrap(col - p.start) < p.length) : null;
+
+    // Rebuilds the tier's platforms from its cells: consecutive cells of the same kind (normal / yellow + condition) = one
+    // platform, runs may cross the seam. kind null = no platform on that cell.
+    void SetPlatformCell(int tier, int col, LevelPlatform kind)
     {
         int n = level.cells;
-        var set = new bool[n];
+        var cells = new LevelPlatform[n];
         foreach (var p in level.platforms)
-            if (p.tier == tier) for (int k = 0; k < p.length; k++) set[level.Wrap(p.start + k)] = true;
-        set[col] = on;
+            if (p.tier == tier) for (int k = 0; k < p.length; k++) cells[level.Wrap(p.start + k)] = p;
+        cells[col] = kind;
+        bool Same(LevelPlatform x, LevelPlatform y) => x != null && y != null && x.SameKind(y);
+        LevelPlatform Run(LevelPlatform k, int start, int len) => new LevelPlatform { tier = tier, start = start, length = len, breakable = k.breakable, breakOn = k.breakOn, breakAfter = k.breakAfter };
         level.platforms.RemoveAll(p => p.tier == tier);
-        if (System.Array.TrueForAll(set, b => b)) { level.platforms.Add(new LevelPlatform { tier = tier, start = 0, length = n }); return; }
+        if (System.Array.TrueForAll(cells, c => Same(c, cells[0]))) { level.platforms.Add(Run(cells[0], 0, n)); return; }
         for (int c = 0; c < n; c++)
         {
-            if (!set[c] || set[level.Wrap(c - 1)]) continue;
+            if (cells[c] == null || Same(cells[level.Wrap(c - 1)], cells[c])) continue;
             int len = 0;
-            while (set[level.Wrap(c + len)]) len++;
-            level.platforms.Add(new LevelPlatform { tier = tier, start = c, length = len });
+            while (len < n && Same(cells[level.Wrap(c + len)], cells[c])) len++;
+            level.platforms.Add(Run(cells[c], c, len));
         }
         level.platforms.Sort((a, b) => a.tier != b.tier ? a.tier.CompareTo(b.tier) : a.start.CompareTo(b.start));
+    }
+
+    static readonly string[] BreakNames = { "조건 없음 (지면 파괴병만)", "적을 모두 처치하면", "열쇠를 먹으면", "시작 후 N초 뒤" };
+
+    // Normal / yellow toggle and, for yellow, its break condition. inline: one toolbar row (paint brush), else inspector rows.
+    bool KindFields(LevelPlatform k, bool inline)
+    {
+        EditorGUI.BeginChangeCheck();
+        bool brk = inline ? GUILayout.Toggle(k.breakable, "노란 플랫폼 (부서짐)", GUILayout.Width(130)) : EditorGUILayout.Toggle("노란 플랫폼 (부서짐)", k.breakable);
+        var on = k.breakOn; float after = k.breakAfter;
+        if (brk)
+        {
+            on = (PlatformBreak)(inline ? EditorGUILayout.Popup((int)k.breakOn, BreakNames, GUILayout.Width(150)) : EditorGUILayout.Popup("스스로 부서지는 조건", (int)k.breakOn, BreakNames));
+            if (on == PlatformBreak.AfterSeconds) after = Mathf.Max(0f, inline ? EditorGUILayout.FloatField(k.breakAfter, GUILayout.Width(40)) : EditorGUILayout.FloatField("초", k.breakAfter));
+        }
+        if (!EditorGUI.EndChangeCheck()) return false;
+        if (!inline) Record("Edit platform");
+        k.breakable = brk; k.breakOn = on; k.breakAfter = after;
+        return true;
     }
 
     // ---------- Inspector & validation ----------
@@ -503,7 +534,17 @@ public class LevelEditorWindow : EditorWindow
     void DrawInspector()
     {
         EditorGUILayout.Space(4);
-        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count) selected = SelNone; // undo removed it
+        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count || PlatSel >= level.platforms.Count) selected = SelNone; // undo removed it
+        if (PlatSel >= 0)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                var pl = level.platforms[PlatSel];
+                EditorGUILayout.LabelField($"플랫폼 {pl.tier}층 {pl.start}~{level.Wrap(pl.start + pl.length - 1)}칸 (노란 플랫폼만 부서지고 5초 뒤 다시 생김)", EditorStyles.boldLabel);
+                if (KindFields(pl, false)) { SetPlatformCell(pl.tier, pl.start, pl); selected = SelNone; } // merge with same-kind neighbours
+            }
+            return;
+        }
         if (HeartSel >= 0)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -626,6 +667,9 @@ public class LevelEditorWindow : EditorWindow
                 m.Add($"공중 보스({flyer.tier}층)가 {top}층에서 쏜 가로 탄 높이와 겹칩니다. 판정상 가로 탄은 막혀 있지만 눈으로는 맞는 것처럼 보입니다.");
             if (!d.mirrors.Exists(mi => d.HasPlatformCell(mi.tier, mi.cell))) m.Add("공중 보스는 거울로 위로 꺾은 탄에만 맞는데, 밀 수 있는(플랫폼 위) 거울이 없습니다.");
         }
+        foreach (var e in d.enemies)
+            if (e.type == LevelEnemyType.Breaker && !d.platforms.Exists(p => p.breakable && p.tier == e.tier)) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 같은 층에 노란(부서지는) 플랫폼이 없어 아무것도 못 부숩니다.");
+        if (info.isBoss && d.platforms.Exists(p => p.breakable && p.breakOn == PlatformBreak.KeyTaken)) m.Add("보스 스테이지엔 열쇠가 없어 '열쇠를 먹으면' 조건은 일어나지 않습니다.");
         for (int t = 1; t < top; t++)
             if (!d.platforms.Exists(p => p.tier == t)) m.Add($"{t}층에 플랫폼이 없어 그 위층으로 올라갈 수 없습니다 (점프는 한 층만).");
         return m;
@@ -675,11 +719,11 @@ public class LevelEditorWindow : EditorWindow
             for (int i = 0; i < seg; i++)
             {
                 float a0 = Th(p.start - 0.5f + p.length * (float)i / seg), a1 = Th(p.start - 0.5f + p.length * (float)(i + 1) / seg);
-                Handles.color = C(0x1e293b, 0.95f);
+                Handles.color = C(p.breakable ? 0xca8a04 : 0x1e293b, 0.95f);
                 Handles.DrawAAConvexPolygon(Cyl(a0, y, cylR), Cyl(a0, y, outR), Cyl(a1, y, outR), Cyl(a1, y, cylR));
                 rim[i] = Cyl(a0, y + 0.02f, outR); rim[i + 1] = Cyl(a1, y + 0.02f, outR);
             }
-            Handles.color = C(0x38bdf8);
+            Handles.color = C(p.breakable ? 0xfde047 : 0x38bdf8);
             Handles.DrawAAPolyLine(4f, rim);
         }
 

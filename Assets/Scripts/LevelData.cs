@@ -4,7 +4,17 @@ using UnityEngine;
 
 public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss, Spider, ShieldAbsorb, ShieldCharge, ShooterBack, KingSpider } // new types go last: assets store the number
 
-[Serializable] public class LevelPlatform { public int tier = 1, start, length = 5; }      // covers cells start..start+length-1 (may wrap)
+// When a yellow (breakable) platform breaks by itself, besides a platform breaker's hammer. It comes back PlatformRespawnTime later either way.
+public enum PlatformBreak { None, AllEnemiesDead, KeyTaken, AfterSeconds } // new values go last: assets store the number
+
+[Serializable] public class LevelPlatform // covers cells start..start+length-1 (may wrap)
+{
+    public int tier = 1, start, length = 5;
+    public bool breakable;          // yellow: only these can be broken (platform breaker or breakOn)
+    public PlatformBreak breakOn;   // breakable only: a level condition that breaks it once
+    public float breakAfter = 10f;  // AfterSeconds: seconds from the stage start
+    public bool SameKind(LevelPlatform o) => breakable == o.breakable && (!breakable || (breakOn == o.breakOn && (breakOn != PlatformBreak.AfterSeconds || breakAfter == o.breakAfter)));
+}
 [Serializable] public class LevelEnemy
 {
     public LevelEnemyType type;
@@ -73,7 +83,7 @@ public class LevelData : ScriptableObject
         d.cells = GameConstants.StageCells(stage);
         CylMath.SetCells(d.cells);
         var plats = new List<Platform> { World.MakePlatform(0, 0, d.cells) };
-        foreach (var (tier, start, len) in World.FormulaPlatforms(stage, d.cells)) plats.Add(World.MakePlatform(tier, start, len));
+        foreach (var (tier, start, len) in World.FormulaPlatforms(stage, d.cells)) { var fp = World.MakePlatform(tier, start, len); fp.breakable = World.FormulaBreakable(stage, tier); plats.Add(fp); }
         int Tier(Platform p) => Mathf.RoundToInt(p.y / GameConstants.TierSpacing);
         int Mid(Platform p) => d.Wrap(p.startCell + p.lengthCells / 2);
 
@@ -101,7 +111,7 @@ public class LevelData : ScriptableObject
             foreach (var p in plats) if (top == null || p.y > top.y + 0.01f) top = p;
             d.exitCell = Mid(top); d.exitTier = Tier(top);
         }
-        for (int i = 1; i < plats.Count; i++) d.platforms.Add(new LevelPlatform { tier = Tier(plats[i]), start = plats[i].startCell, length = plats[i].lengthCells });
+        for (int i = 1; i < plats.Count; i++) d.platforms.Add(new LevelPlatform { tier = Tier(plats[i]), start = plats[i].startCell, length = plats[i].lengthCells, breakable = plats[i].breakable });
         return d;
     }
 }

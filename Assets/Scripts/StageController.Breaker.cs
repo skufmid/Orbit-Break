@@ -37,7 +37,7 @@ public partial class StageController
         side = 0;
         if (e.plat == null || e.plat.isFullRing || !player.OnGround || Mathf.Abs(player.Y - e.plat.y) > 0.1f) return null;
         var standing = PlatformAt(world, player.Theta, player.Y);
-        if (standing == null || standing == e.plat || standing.isFullRing) return null;
+        if (standing == null || standing == e.plat || standing.isFullRing || !standing.breakable) return null; // only yellow platforms break
         foreach (int d in new[] { 1, -1 })
             if (NeighbourOnTier(world.Platforms, e.plat, d) == standing) { side = d; return standing; }
         return null;
@@ -126,6 +126,7 @@ public partial class StageController
 
     void SmashPlatform(Platform p)
     {
+        if (p.broken) return; // a condition and a hammer on the same platform
         p.broken = true;
         p.mesh.SetActive(false);
         smashed.Add((p, GameTuning.I.PlatformRespawnTime));
@@ -142,6 +143,21 @@ public partial class StageController
             p.broken = false;
             p.mesh.SetActive(true);
             smashed.RemoveAt(i);
+        }
+    }
+
+    // Level conditions on yellow platforms (LevelPlatform.breakOn): each breaks once when its condition first holds.
+    void UpdateBreakConditions()
+    {
+        foreach (var p in World.Instance.Platforms)
+        {
+            if (!p.breakable || p.breakOn == PlatformBreak.None || p.breakFired) continue;
+            bool now = p.breakOn == PlatformBreak.AllEnemiesDead ? enemies.Count == 0 && boss == null
+                : p.breakOn == PlatformBreak.KeyTaken ? KeyState == KeyStage.Collected
+                : stageTime >= p.breakAfter;
+            if (!now) continue;
+            p.breakFired = true;
+            if (!p.broken) SmashPlatform(p);
         }
     }
 

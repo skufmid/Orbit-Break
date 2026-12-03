@@ -28,6 +28,7 @@ public partial class StageController : MonoBehaviour
     public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : ExitOpen ? "문이 열렸습니다! 출구로 들어가세요"
         : KeyState == KeyStage.Appeared ? "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다" : null;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
+    float stageTime;                // seconds of play since this stage (re)started (PlatformBreak.AfterSeconds)
     int stageStartScore; // restored by a heart restart
 
     readonly List<Enemy> enemies = new List<Enemy>();
@@ -65,6 +66,7 @@ public partial class StageController : MonoBehaviour
     void RememberStageStart()
     {
         heartTimer = 0f;
+        stageTime = 0f;
         stageStartScore = GameManager.Instance != null ? GameManager.Instance.Score : 0;
     }
 
@@ -344,6 +346,8 @@ public partial class StageController : MonoBehaviour
         // 6. Particles
         UpdateParticles(dt);
         UpdateSmashedPlatforms(dt);
+        stageTime += dt;
+        UpdateBreakConditions();
 
         // 7. Boss clear timer, key, exit door
         if (bossClearTimer > 0f)

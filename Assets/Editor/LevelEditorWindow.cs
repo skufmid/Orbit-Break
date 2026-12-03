@@ -54,8 +54,17 @@ public class LevelEditorWindow : EditorWindow
     static string AssetPath(int stage) => $"{Dir}/Stage_{GameManager.GetStageInfo(stage).label}.asset";
     static StageInfo Info(int stage) => GameManager.GetStageInfo(stage);
 
+    // Copy/move target: one step in `dir`, hopping over the current stage; stays put at the ends.
+    int StepTarget(int dir)
+    {
+        int t = target + dir;
+        if (t == stage) t += dir;
+        return t >= 1 && t <= GameConstants.DebugMaxStage ? t : target;
+    }
+
     void Load()
     {
+        target = stage < GameConstants.DebugMaxStage ? stage + 1 : stage - 1; // default target after a stage switch
         level = AssetDatabase.LoadAssetAtPath<LevelData>(AssetPath(stage));
         selected = SelNone;
         Repaint();
@@ -183,10 +192,9 @@ public class LevelEditorWindow : EditorWindow
         using (new EditorGUILayout.HorizontalScope())
         {
             GUILayout.Label("다른 스테이지로", GUILayout.Width(90));
-            if (target == stage) target = Mathf.Min(stage + 1, GameConstants.DebugMaxStage);
-            if (GUILayout.Button("−", GUILayout.Width(24)) && target > 1) target--;
+            if (GUILayout.Button("−", GUILayout.Width(24))) target = StepTarget(-1);
             GUILayout.Label(Info(target).label + (Info(target).isBoss ? " BOSS" : "") + (AssetDatabase.LoadAssetAtPath<LevelData>(AssetPath(target)) != null ? " (에셋 있음)" : ""), GUILayout.Width(120));
-            if (GUILayout.Button("+", GUILayout.Width(24)) && target < GameConstants.DebugMaxStage) target++;
+            if (GUILayout.Button("+", GUILayout.Width(24))) target = StepTarget(1);
             using (new EditorGUI.DisabledScope(target == stage))
             {
                 if (GUILayout.Button("복사…", GUILayout.Width(60))) CopyTo(target, false, true);

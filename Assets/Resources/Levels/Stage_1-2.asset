@@ -15,91 +15,67 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: 34
-  exitTier: 4
+  exitCell: 31
+  exitTier: 0
   platforms:
   - tier: 1
-    start: 2
+    start: 4
     length: 5
-  - tier: 1
-    start: 10
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 2
+    start: 13
     length: 6
-  - tier: 1
-    start: 19
-    length: 5
-  - tier: 1
-    start: 28
-    length: 6
-  - tier: 2
-    start: 5
-    length: 5
-  - tier: 2
-    start: 14
-    length: 5
-  - tier: 2
-    start: 24
-    length: 5
-  - tier: 2
-    start: 32
-    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   - tier: 3
-    start: 3
-    length: 6
+    start: 23
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   - tier: 3
-    start: 14
-    length: 5
+    start: 34
+    length: 2
+    breakable: 1
+    breakOn: 4
+    breakAfter: 10
   - tier: 4
-    start: 33
-    length: 5
+    start: 16
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   enemies:
   - type: 1
-    cell: 5
+    cell: 6
     tier: 1
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 0
-    cell: 32
-    tier: 1
-    dir: -1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 0
-    cell: 7
+    cell: 14
     tier: 2
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 3
-    cell: 18
+    cell: 34
     tier: 3
     dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 10
-    cell: 26
-    tier: 2
+    cell: 35
+    tier: 3
     dir: 1
     shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 1
-    cell: 16
-    tier: 2
-    dir: 1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 10
-    cell: 21
-    tier: 1
-    dir: -1
-    shieldSide: -1
-    stationary: 0
+    stationary: 1
     tierHop: 0
   mirrors: []
   walls: []

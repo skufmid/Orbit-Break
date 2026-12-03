@@ -9,6 +9,7 @@ using UnityEngine;
 public partial class StageController
 {
     readonly List<(Platform p, float t)> smashed = new List<(Platform, float)>();
+    readonly List<(Platform p, Enemy e)> riders = new List<(Platform, Enemy)>(); // enemies that started on a yellow platform
 
     void SpawnBreaker(Platform p, float theta, int dir)
     {
@@ -154,11 +155,20 @@ public partial class StageController
             if (!p.breakable || p.breakOn == PlatformBreak.None || p.breakFired) continue;
             bool now = p.breakOn == PlatformBreak.AllEnemiesDead ? enemies.Count == 0 && boss == null
                 : p.breakOn == PlatformBreak.KeyTaken ? KeyState == KeyStage.Collected
+                : p.breakOn == PlatformBreak.EnemiesOnItDead ? RidersDead(p)
                 : stageTime >= p.breakAfter;
             if (!now) continue;
             p.breakFired = true;
             if (!p.broken) SmashPlatform(p);
         }
+    }
+
+    // Every enemy that started on p is dead (none started there: never).
+    bool RidersDead(Platform p)
+    {
+        bool any = false;
+        foreach (var (rp, e) in riders) if (rp == p) { any = true; if (enemies.Contains(e)) return false; }
+        return any;
     }
 
     // A breaker killed mid-tell must not leave its target hidden by the blink.

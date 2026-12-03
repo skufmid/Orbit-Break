@@ -15,131 +15,134 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: 14
+  exitCell: 33
   exitTier: 4
   platforms:
   - tier: 1
-    start: 6
-    length: 6
-  - tier: 1
-    start: 15
-    length: 6
-  - tier: 1
-    start: 24
-    length: 6
-  - tier: 1
-    start: 33
-    length: 6
-  - tier: 2
-    start: 0
+    start: 3
     length: 5
-  - tier: 2
-    start: 9
-    length: 5
-  - tier: 2
-    start: 15
-    length: 6
-  - tier: 2
-    start: 24
-    length: 6
-  - tier: 3
-    start: 9
-    length: 6
-  - tier: 3
-    start: 21
-    length: 6
-  - tier: 3
-    start: 33
-    length: 6
-  - tier: 4
-    start: 0
-    length: 5
-  - tier: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 1
     start: 12
     length: 5
-  - tier: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 1
     start: 24
     length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 2
+    start: 8
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 2
+    start: 18
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 2
+    start: 30
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 3
+    start: 4
+    length: 5
+    breakable: 1
+    breakOn: 4
+    breakAfter: 10
+  - tier: 3
+    start: 14
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 3
+    start: 25
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 4
+    start: 10
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 4
+    start: 32
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   enemies:
-  - type: 0
-    cell: 8
-    tier: 1
+  - type: 7
+    cell: 5
+    tier: 0
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 7
-    cell: 17
-    tier: 1
+    cell: 14
+    tier: 0
     dir: -1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 7
-    cell: 26
-    tier: 1
-    dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 0
-    cell: 35
+    cell: 4
     tier: 1
-    dir: -1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 1
-    cell: 2
-    tier: 2
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 10
-    cell: 11
-    tier: 2
+    cell: 26
+    tier: 1
     dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 1
-    cell: 18
+    cell: 20
     tier: 2
-    dir: 1
+    dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 0
-    cell: 26
-    tier: 2
-    dir: -1
+    cell: 6
+    tier: 3
+    dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 3
-    cell: 11
+    cell: 16
     tier: 3
     dir: -1
-    shieldSide: 1
-    stationary: 0
-    tierHop: 0
-  - type: 4
-    cell: 23
-    tier: 3
-    dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
-  - type: 10
-    cell: 35
+  - type: 4
+    cell: 27
     tier: 3
-    dir: 1
+    dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
   - type: 0
-    cell: 2
+    cell: 12
     tier: 4
     dir: 1
     shieldSide: -1

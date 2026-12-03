@@ -137,6 +137,7 @@ public partial class StageController : MonoBehaviour
     {
         foreach (var e in enemies) Destroy(e.t.gameObject);
         enemies.Clear();
+        riders.Clear();
         king = null;
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }
         bossClearTimer = 0f;
@@ -225,7 +226,7 @@ public partial class StageController : MonoBehaviour
                 p = world.Platforms[0];
                 if (le.type != LevelEnemyType.LaserDrone && le.type != LevelEnemyType.Boss) y = 0f; // a boss above tier 0 flies
             }
-            int dir = le.dir >= 0 ? 1 : -1;
+            int dir = le.dir >= 0 ? 1 : -1, before = enemies.Count;
             switch (le.type)
             {
                 case LevelEnemyType.Boss: if (boss == null) SpawnBoss(theta, y, info); break;
@@ -244,6 +245,7 @@ public partial class StageController : MonoBehaviour
                     break;
             }
             if (le.stationary && LevelEnemy.CanBeStationary(le.type)) MakeStationary(enemies[enemies.Count - 1]);
+            if (enemies.Count > before && p.breakable) riders.Add((p, enemies[enemies.Count - 1])); // PlatformBreak.EnemiesOnItDead
         }
     }
 

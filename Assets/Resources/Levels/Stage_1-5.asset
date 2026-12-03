@@ -20,25 +20,40 @@ MonoBehaviour:
   platforms:
   - tier: 1
     start: 1
-    length: 7
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   - tier: 1
     start: 10
-    length: 7
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   - tier: 1
     start: 19
-    length: 7
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   - tier: 1
     start: 28
-    length: 7
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   - tier: 2
     start: 6
-    length: 5
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   - tier: 2
-    start: 18
-    length: 5
-  - tier: 2
-    start: 30
-    length: 5
+    start: 24
+    length: 4
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
   enemies:
   - type: 11
     cell: 18

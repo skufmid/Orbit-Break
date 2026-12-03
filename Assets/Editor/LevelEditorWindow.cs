@@ -510,7 +510,7 @@ public class LevelEditorWindow : EditorWindow
         level.platforms.Sort((a, b) => a.tier != b.tier ? a.tier.CompareTo(b.tier) : a.start.CompareTo(b.start));
     }
 
-    static readonly string[] BreakNames = { "조건 없음 (지면 파괴병만)", "적을 모두 처치하면", "열쇠를 먹으면", "시작 후 N초 뒤" };
+    static readonly string[] BreakNames = { "조건 없음 (지면 파괴병만)", "적을 모두 처치하면", "열쇠를 먹으면", "시작 후 N초 뒤", "이 플랫폼 위의 적을 모두 처치하면" };
 
     // Normal / yellow toggle and, for yellow, its break condition. inline: one toolbar row (paint brush), else inspector rows.
     bool KindFields(LevelPlatform k, bool inline)
@@ -669,6 +669,9 @@ public class LevelEditorWindow : EditorWindow
         }
         foreach (var e in d.enemies)
             if (e.type == LevelEnemyType.Breaker && !d.platforms.Exists(p => p.breakable && p.tier == e.tier)) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 같은 층에 노란(부서지는) 플랫폼이 없어 아무것도 못 부숩니다.");
+        foreach (var p in d.platforms)
+            if (p.breakable && p.breakOn == PlatformBreak.EnemiesOnItDead && !d.enemies.Exists(e => e.tier == p.tier && d.Wrap(e.cell - p.start) < p.length))
+                m.Add($"노란 플랫폼 {p.tier}층 {p.start}칸: '이 플랫폼 위의 적' 조건인데 위에서 시작하는 적이 없어 부서지지 않습니다.");
         if (info.isBoss && d.platforms.Exists(p => p.breakable && p.breakOn == PlatformBreak.KeyTaken)) m.Add("보스 스테이지엔 열쇠가 없어 '열쇠를 먹으면' 조건은 일어나지 않습니다.");
         for (int t = 1; t < top; t++)
             if (!d.platforms.Exists(p => p.tier == t)) m.Add($"{t}층에 플랫폼이 없어 그 위층으로 올라갈 수 없습니다 (점프는 한 층만).");

@@ -63,7 +63,10 @@ public static class OrbitSceneSetup
         var game = new GameObject("Game");
         game.AddComponent<GameManager>();
         game.AddComponent<StageController>();
-        game.AddComponent<GameUI>();
+        var ui = game.AddComponent<GameUI>();
+        ui.KeyLocked = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/UI/Key/key_locked.png");
+        ui.KeyAppeared = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/UI/Key/key_appeared.png");
+        ui.KeyCollected = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/UI/Key/key_collected.png");
         new GameObject("World").AddComponent<World>();
         new GameObject("Player").AddComponent<PlayerController>();
 

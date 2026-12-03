@@ -13,25 +13,21 @@ public class PlayerProjectile : MonoBehaviour
     public int VDir;     // +1 up / -1 down while vertical, 0 while horizontal
     public bool Armed;
     float armFrom;       // TraveledAngle at which it can hit the player (re-set by each mirror bounce)
-    public bool Powered; // fired during power: x2 damage and a red look for its whole life
     public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
 
     readonly List<(Material m, float a)> fadeMats = new List<(Material, float)>();
-    Transform ring, ring2;
+    Transform ring;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics() { All.Clear(); } // domain reload may be off
 
     public static PlayerProjectile Fire(float playerTheta, float playerY, int dir)
     {
-        bool pw = PlayerController.Instance != null && PlayerController.Instance.PowerTime > 0f;
-        var t = Build.Spawn(pw ? "PlayerShotPowered" : "PlayerShot", null);
+        var t = Build.Spawn("PlayerShot", null);
         var go = t.gameObject;
         go.name = "PlayerProjectile";
         var pr = go.AddComponent<PlayerProjectile>();
-        pr.Powered = pw;
         pr.ring = Build.Child(t, "Ring");
-        if (pw) pr.ring2 = Build.Child(t, "Ring2");
         foreach (var r in go.GetComponentsInChildren<Renderer>()) { var m = r.material; pr.fadeMats.Add((m, m.color.a)); } // fade from each part's own alpha
         pr.Dir = dir;
         pr.Theta = playerTheta;
@@ -93,7 +89,6 @@ public class PlayerProjectile : MonoBehaviour
         foreach (var (m, a) in fadeMats) SetAlpha(m, a * Alpha);
         transform.localScale = Vector3.one * (0.75f + 0.25f * Alpha);
         ring.Rotate(dt * 4.5f * Mathf.Rad2Deg, dt * 3.0f * Mathf.Rad2Deg, 0f, Space.Self);
-        if (ring2 != null) ring2.Rotate(0f, -dt * 5f * Mathf.Rad2Deg, dt * 3.5f * Mathf.Rad2Deg, Space.Self);
         transform.position = CylMath.CylToWorld(Theta, Y);
 
         // Piercing enemy/boss hits; a shield block ends the shot.

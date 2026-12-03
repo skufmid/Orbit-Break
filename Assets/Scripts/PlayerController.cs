@@ -14,18 +14,16 @@ public class PlayerController : MonoBehaviour
     public int Facing = 1; // +1 = +theta (right on screen)
     public int Hp = 10; // set to GameTuning.MaxHp in Awake
     public float Invuln;
-    public float PowerTime; // power item effect left (s): shot x2, every hit taken = 1
     public bool OnGround;
 
     public event Action<string> Damaged;     // reason text (HUD flash)
 
     Platform standPlat, dropPlat; // standing platform / the one being dropped through (ignored until the next landing)
-    float jumpBuffer, coyoteTime, shootCooldown, fireBuffer, shootAnim;
+    float jumpBuffer, coyoteTime, shootCooldown, shootAnim;
     float pushTime, pushVel; // knock-back from a charging shield soldier (rad/s while pushTime > 0)
-    bool shootHeld, moving;
-    Transform model, powerAura;
+    bool moving;
+    Transform model;
     Animation anim;
-    Vector3 auraScale;
 
     void Awake()
     {
@@ -34,8 +32,7 @@ public class PlayerController : MonoBehaviour
         BuildModel();
     }
 
-    // Look: Prefabs/Player (Model = cha.blend character with Idle/Run/Jump/Shoot clips, PowerAura outside Model so the
-    // invulnerability blink doesn't hide it).
+    // Look: Prefabs/Player (Model = cha.blend character with Idle/Run/Jump/Shoot clips).
     void BuildModel()
     {
         var vis = Build.Spawn("Player", transform);
@@ -43,9 +40,6 @@ public class PlayerController : MonoBehaviour
         anim = model.GetComponentInChildren<Animation>();
         foreach (var clip in new[] { "Idle", "Run", "Jump", "Shoot" })
             if (anim == null || anim[clip] == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 'Player'에 {clip} 클립이 있는 Animation이 없습니다.");
-        powerAura = Build.Child(vis, "PowerAura");
-        auraScale = powerAura.localScale;
-        powerAura.gameObject.SetActive(false);
     }
 
     void Update()
@@ -61,8 +55,6 @@ public class PlayerController : MonoBehaviour
         bool jumpPressed = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
         bool shoot = (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()));
         if (jumpPressed) jumpBuffer = GameTuning.I.JumpBufferTime;
-        if (shoot && !shootHeld) fireBuffer = GameTuning.I.FireBufferTime; // press edge (keyboard, mouse or touch)
-        shootHeld = shoot;
 
         // 1. Horizontal movement
         int moveDir = (left ? -1 : 0) + (right ? 1 : 0);
@@ -107,9 +99,6 @@ public class PlayerController : MonoBehaviour
         if (OnGround) dropPlat = null;
         if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
 
-        if (PowerTime > 0f) PowerTime -= dt;
-        UpdatePowerAura();
-
         // Invulnerability blink
         if (Invuln > 0f)
         {
@@ -118,14 +107,12 @@ public class PlayerController : MonoBehaviour
         }
         else model.gameObject.SetActive(true);
 
-        // Shooting: only while actually standing (no coyote time); a press in the air is buffered until landing.
+        // Shooting: on the ground or in the air, limited only by the cooldown.
         if (shootCooldown > 0f) shootCooldown -= dt;
-        if (fireBuffer > 0f) fireBuffer -= dt;
-        if (OnGround && (shoot || fireBuffer > 0f) && shootCooldown <= 0f)
+        if (shoot && shootCooldown <= 0f)
         {
             PlayerProjectile.Fire(Theta, Y, Facing);
             shootCooldown = GameTuning.I.ShootCooldown;
-            fireBuffer = 0f;
             shootAnim = anim["Shoot"].length;
             anim.Stop("Shoot"); // restart the clip on every shot
         }
@@ -142,14 +129,6 @@ public class PlayerController : MonoBehaviour
         if (!anim.IsPlaying(clip)) anim.CrossFade(clip, 0.08f);
     }
 
-    // Pulses while powered, blinks for the last PowerEndBlink seconds, off otherwise.
-    void UpdatePowerAura()
-    {
-        bool on = PowerTime > 0f && (PowerTime > GameTuning.I.PowerEndBlink || Mathf.FloorToInt(PowerTime * 8f) % 2 == 0);
-        powerAura.gameObject.SetActive(on);
-        if (on) powerAura.localScale = auraScale * (1f + 0.08f * Mathf.Sin(Time.time * 10f));
-    }
-
     void SyncTransform()
     {
         transform.SetPositionAndRotation(CylMath.CylToWorld(Theta, Y), CylMath.Facing(Theta, Facing));
@@ -162,13 +141,11 @@ public class PlayerController : MonoBehaviour
     public void Damage(string reason, int amount)
     {
         if (Invuln > 0f || !GameManager.IsPlaying) return;
-        if (PowerTime > 0f) amount = Mathf.Min(amount, GameTuning.I.PowerDamageTaken);
         Hp = Mathf.Max(0, Hp - amount);
         Invuln = GameTuning.I.InvulnTime;
         SoundFX.PlayerHit();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
         Damaged?.Invoke(reason);
-        if (Hp <= 0) { PowerTime = 0f; UpdatePowerAura(); } // Update stops on game over, so clear the aura now
         if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);
     }
 

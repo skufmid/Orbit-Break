@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Port of the HTML's spawnWave, enemies, boss AI, enemy bolts / boss missiles, spawnExplosion particles,
-// exit door (opens on the top tier once every enemy is dead) and advanceToNextStage. Steps 3, 3.5, 5, 6, 7 of updateGame.
+// exit door (grey until the key that appears after every enemy dies is taken; StageController.Key) and advanceToNextStage. Steps 3, 3.5, 5, 6, 7 of updateGame.
 // Player-shot vs enemy/boss hits live in ProjectileHits (called from PlayerProjectile, step 4).
 public partial class StageController : MonoBehaviour
 {
@@ -17,7 +17,8 @@ public partial class StageController : MonoBehaviour
     public bool FlyingBossActive => boss != null && boss.flying;
     public int BossHp => boss != null ? boss.hp : king != null ? king.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : king != null ? kingMaxHp : 0;
-    public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : ExitOpen ? "출구가 열렸습니다! 맨 위 층의 출구로 들어가세요" : null;
+    public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : ExitOpen ? "문이 열렸습니다! 출구로 들어가세요"
+        : KeyState == KeyStage.Appeared ? "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다" : null;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
     int stageStartScore; // restored by a heart restart
 
@@ -50,7 +51,6 @@ public partial class StageController : MonoBehaviour
         if (LevelData.Load(CurrentStage) != null) PlacePlayerAtStart();
         BuildExit();
         SpawnWave(CurrentStage);
-        ResetPowerItem();
         RememberStageStart();
     }
 
@@ -91,12 +91,14 @@ public partial class StageController : MonoBehaviour
 
     // ---------- Stage building ----------
 
-    // Exit door on the middle whole cell of the first top-tier platform; hidden until every enemy is dead. None on boss stages.
+    // Exit door on the middle whole cell of the first top-tier platform; grey and locked until the key is taken. None on boss stages.
     void BuildExit()
     {
         foreach (Transform c in stageRoot) Destroy(c.gameObject);
         exitDoor = null;
         doorPortal = null;
+        keyItem = null;
+        KeyState = KeyStage.Hidden;
         ExitOpen = false;
         if (IsBossStage) return;
 
@@ -116,8 +118,8 @@ public partial class StageController : MonoBehaviour
         exitDoor = Build.Spawn("ExitDoor", stageRoot);
         exitDoor.SetPositionAndRotation(CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(exitTheta)));
         doorPortal = Build.OwnMaterial(exitDoor, "Portal");
+        LockDoor();
         doorPortalColor = doorPortal.color;
-        exitDoor.gameObject.SetActive(false);
     }
 
     void SpawnWave(int wave)
@@ -248,7 +250,7 @@ public partial class StageController : MonoBehaviour
     // Returns true when a shield blocked the shot; the caller destroys it.
     public bool ProjectileHits(PlayerProjectile pr)
     {
-        int dmg = GameTuning.I.PlayerShotDamage * (pr.Powered ? GameTuning.I.PowerShotMult : 1); // decided when fired
+        int dmg = GameTuning.I.PlayerShotDamage;
         for (int j = enemies.Count - 1; j >= 0; j--)
         {
             var e = enemies[j];
@@ -329,14 +331,11 @@ public partial class StageController : MonoBehaviour
         // 5. Enemy bolts & boss missiles
         UpdateShots(player, dt);
 
-        // 5.5 Power item
-        UpdatePowerItem(player, dt);
-
         // 6. Particles
         UpdateParticles(dt);
         UpdateSmashedPlatforms(dt);
 
-        // 7. Boss clear timer, exit door
+        // 7. Boss clear timer, key, exit door
         if (bossClearTimer > 0f)
         {
             bossClearTimer -= dt;
@@ -345,13 +344,7 @@ public partial class StageController : MonoBehaviour
 
         if (exitDoor != null)
         {
-            if (!ExitOpen && enemies.Count == 0)
-            {
-                ExitOpen = true;
-                exitDoor.gameObject.SetActive(true);
-                SoundFX.ExitOpened();
-                SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 20);
-            }
+            UpdateKey(player, dt);
             if (ExitOpen)
             {
                 { var c = doorPortalColor; c.a += 0.3f * Mathf.Sin(Time.time * 6f); doorPortal.color = c; }
@@ -402,7 +395,6 @@ public partial class StageController : MonoBehaviour
         PlacePlayerAtStart();
         BuildExit();
         SpawnWave(stage);
-        ResetPowerItem();
         RememberStageStart();
     }
 }

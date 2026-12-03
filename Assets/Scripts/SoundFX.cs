@@ -8,10 +8,10 @@ public static class SoundFX
     enum Wave { Square, Saw, Triangle }
     const int Rate = 44100;
     static AudioSource src;
-    static AudioClip shoot, jump, enemyHit, playerHit, exitOpened, waveClear, push, bomb;
+    static AudioClip shoot, jump, enemyHit, playerHit, exitOpened, waveClear, push, bomb, keyPicked;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { src = null; shoot = jump = enemyHit = playerHit = exitOpened = waveClear = push = bomb = null; }
+    static void ResetStatics() { src = null; shoot = jump = enemyHit = playerHit = exitOpened = waveClear = push = bomb = keyPicked = null; }
 
     public static void Shoot() => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f));
     public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f));
@@ -20,6 +20,7 @@ public static class SoundFX
     public static void Push() => Play(ref push, () => Tone(95, 70, 0.09f, Wave.Square, 0.05f));  // mirror scraping along
     public static void Bomb() => Play(ref bomb, () => Tone(140, 40, 0.28f, Wave.Saw, 0.14f));  // boss bomb hits a floor
     public static void ExitOpened() => Play(ref exitOpened, () => Arp(new[] { 523.25f, 659.25f, 783.99f }, 0.065f, 1.05f, 0.15f, 0.13f));
+    public static void KeyPicked() => Play(ref keyPicked, () => Arp(new[] { 783.99f, 1046.5f, 1318.51f, 1567.98f }, 0.05f, 1.03f, 0.12f, 0.13f));
     public static void WaveClear() => Play(ref waveClear, () => Arp(new[] { 392f, 493.88f, 587.33f, 783.99f }, 0.08f, 1.02f, 0.18f, 0.11f));
 
     static void Play(ref AudioClip clip, System.Func<float[]> make)

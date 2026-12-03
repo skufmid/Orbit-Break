@@ -11,6 +11,9 @@ using UnityEngine.UI;
 public class GameUI : MonoBehaviour
 {
     const string BestKey = "orbit_breaker_best";
+
+    // HUD key icons (Assets/Art/UI/Key), set on the Game object in Main.unity: not appeared / appeared / taken.
+    public Texture2D KeyLocked, KeyAppeared, KeyCollected;
     static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
 
     Font font;
@@ -23,13 +26,18 @@ public class GameUI : MonoBehaviour
     GameObject banner, bossHud, startO, pauseO, overO;
     RectTransform bossFill;
     RawImage flash;
-    RectTransform powerArrow, canvasRt;
+    RectTransform keyArrow, canvasRt;
+    GameObject keyStat;
+    RawImage keyIcon;
+    static float keyPopT; // > 0: the key icon pops after a pick-up
     float flashT;
     int lastHp = -1, lastScore = -1, lastEnemies = -1; string lastStage, lastExit;
     GameState shown = (GameState)(-1);
 
     void Awake()
     {
+        if (KeyLocked == null || KeyAppeared == null || KeyCollected == null)
+            throw new MissingReferenceException("[OrbitBreaker] GameUI에 열쇠 아이콘(Assets/Art/UI/Key)이 지정되지 않았습니다.");
         font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
         MakeSprites();
         if (FindFirstObjectByType<EventSystem>() == null)
@@ -91,7 +99,12 @@ public class GameUI : MonoBehaviour
                 bossHpT.text = $"{sc.BossHp} / {sc.BossMaxHp}";
                 bossFill.anchorMax = new Vector2(Mathf.Clamp01(sc.BossHp / (float)sc.BossMaxHp), 1f);
             }
-            UpdatePowerArrow();
+            if (keyStat.activeSelf == sc.IsBossStage) keyStat.SetActive(!sc.IsBossStage);
+            var tex = sc.KeyState == StageController.KeyStage.Collected ? KeyCollected : sc.KeyState == StageController.KeyStage.Appeared ? KeyAppeared : KeyLocked;
+            if (keyIcon.texture != tex) keyIcon.texture = tex;
+            keyPopT -= Time.unscaledDeltaTime;
+            keyIcon.rectTransform.localScale = Vector3.one * (1f + 0.6f * Mathf.Max(0f, keyPopT) / 0.5f);
+            UpdateKeyArrow();
             string b = sc.BannerText;
             if (banner.activeSelf != (b != null)) banner.SetActive(b != null);
             if (b != null && bannerT.text != b) bannerT.text = b;
@@ -103,18 +116,20 @@ public class GameUI : MonoBehaviour
         flash.color = fc;
     }
 
-    // Power item marker: a down arrow above the item when it is on screen, else an arrow on the screen edge pointing at it.
-    void UpdatePowerArrow()
+    public static void FlashKey() => keyPopT = 0.5f;
+
+    // Key marker: a down arrow above the key when it is on screen, else an arrow on the screen edge pointing at it.
+    void UpdateKeyArrow()
     {
         var cam = Camera.main;
-        bool show = sc.PowerItemActive && cam != null && player != null;
-        if (powerArrow.gameObject.activeSelf != show) powerArrow.gameObject.SetActive(show);
+        bool show = sc.KeyItemActive && cam != null && player != null;
+        if (keyArrow.gameObject.activeSelf != show) keyArrow.gameObject.SetActive(show);
         if (!show) return;
 
         Vector2 size = canvasRt.rect.size;
         const float m = 36f; // edge margin (canvas units)
-        float diff = CylMath.AngleDiff(sc.PowerItemTheta, player.Theta);
-        Vector3 sp = cam.WorldToScreenPoint(sc.PowerItemWorld);
+        float diff = CylMath.AngleDiff(sc.KeyItemTheta, player.Theta);
+        Vector3 sp = cam.WorldToScreenPoint(sc.KeyItemWorld);
         Vector2 target = new Vector2(sp.x / Screen.width * size.x, sp.y / Screen.height * size.y);
         bool behind = Mathf.Abs(diff) > Mathf.PI * 0.5f || sp.z <= 0f; // past the cylinder's silhouette
         if (behind) target = new Vector2(diff > 0f ? size.x + 100f : -100f, Mathf.Clamp(target.y, m, size.y - m));
@@ -123,8 +138,8 @@ public class GameUI : MonoBehaviour
         Vector2 dir;
         if (pos == target) { pos.y = Mathf.Min(pos.y + 40f, size.y - m); dir = Vector2.down; } // on screen: hover above the item
         else dir = (target - pos).normalized;
-        powerArrow.anchoredPosition = pos;
-        powerArrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + 90f); // the glyph points down
+        keyArrow.anchoredPosition = pos;
+        keyArrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + 90f); // the glyph points down
     }
 
     // ---------- actions ----------
@@ -310,9 +325,9 @@ public class GameUI : MonoBehaviour
 
         BuildHud(root);
         canvasRt = (RectTransform)root;
-        powerArrow = Rt("PowerArrow", root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
-        Label(powerArrow, "▼", 30, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
-        powerArrow.gameObject.SetActive(false);
+        keyArrow = Rt("KeyArrow", root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
+        Label(keyArrow, "▼", 30, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
+        keyArrow.gameObject.SetActive(false);
         banner = Pill(root, "StageBanner", -132, C(0x10b981, 0.92f), "", C(0x06281e), 13, out bannerT);
         BuildBossHud(root);
         BuildOverlays(root);
@@ -351,6 +366,14 @@ public class GameUI : MonoBehaviour
         stageT = Stat(panel, "스테이지", "1-1");
         enemiesT = Stat(panel, "남은 적", "0");
         exitT = Stat(panel, "출구", "닫힘", 15);
+        var key = Node("KeyStat", panel);
+        Layout<VerticalLayoutGroup>(key.gameObject, 2);
+        Label(key, "열쇠", 11, C(0x94a3b8), FontStyle.Bold);
+        keyIcon = Node("KeyIcon", key).gameObject.AddComponent<RawImage>();
+        keyIcon.raycastTarget = false;
+        keyIcon.texture = KeyLocked;
+        Size(keyIcon.gameObject, 26, 26);
+        keyStat = key.gameObject;
 
         var actions = Rt("HudActions", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12), Vector2.zero);
         Layout<HorizontalLayoutGroup>(actions.gameObject, 8);

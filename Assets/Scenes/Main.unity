@@ -198,7 +198,6 @@ MonoBehaviour:
   Facing: 1
   Hp: 10
   Invuln: 0
-  PowerTime: 0
   OnGround: 0
 --- !u!4 &469051155
 Transform:
@@ -542,6 +541,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b38ba561e3a55749815bb32e3e8990a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameUI
+  KeyLocked: {fileID: 2800000, guid: ff5f8ad9186533b48ba061ab4454f33d, type: 3}
+  KeyAppeared: {fileID: 2800000, guid: f5d53b874adb2bb46a15c147243a4127, type: 3}
+  KeyCollected: {fileID: 2800000, guid: 3202ac0dfbb7c7b4a91db64920578b55, type: 3}
 --- !u!1 &2145895062
 GameObject:
   m_ObjectHideFlags: 0

@@ -34,7 +34,6 @@ public class GameTuning : ScriptableObject
     [Tooltip("점프 입력 버퍼 (초)")] public float JumpBufferTime = 0.14f;
     [Tooltip("발판을 떠난 뒤에도 점프되는 유예 (초)")] public float CoyoteTime = 0.11f;
     [Tooltip("발사 쿨다운 (초)")] public float ShootCooldown = 0.55f;
-    [Tooltip("공중에서 누른 발사를 기억했다가 착지 때 쏘는 시간 (초)")] public float FireBufferTime = 0.14f;
     [Tooltip("판정 키 (레이저 판정)")] public float PlayerHeight = 1.35f;
     [Tooltip("판정 반폭 (HTML 라디안, 레이저 판정)")] public float PlayerHalfAng = 0.085f;
 
@@ -196,21 +195,9 @@ public class GameTuning : ScriptableObject
     [Tooltip("공중 보스 중 카메라 화면 중심 (발 위)")] public float FlyBossCamCenter = 5f;
     [Tooltip("공중 보스 중 화면 위아래 반폭")] public float FlyBossCamHalfHeight = 6.5f;
 
-    [Header("파워 아이템")]
-    [Tooltip("스테이지 시작 후 생성 (초)")] public float PowerSpawnDelay = 5f;
-    [Tooltip("생성 후 깜박임 시작 (초)")] public float PowerBlinkAfter = 5f;
-    [Tooltip("깜박임 시작 후 사라짐 (초)")] public float PowerVanishAfterBlink = 10f;
-    [Tooltip("놓친 뒤 다시 생성 (초)")] public float PowerRespawnDelay = 5f;
-    [Tooltip("효과 시간 (초)")] public float PowerDuration = 10f;
-    [Tooltip("마지막 몇 초 오라가 깜박")] public float PowerEndBlink = 2f;
-    [Tooltip("내 탄 피해 배수")] public int PowerShotMult = 2;
-    [Tooltip("파워 중 받는 피해 (모든 피격)")] public int PowerDamageTaken = 1;
-    [Tooltip("일반 스테이지 생성 층 (최소, 바닥 = 0)")] public int PowerTierMin = 2;
-    [Tooltip("일반 스테이지 생성 층 (최대)")] public int PowerTierMax = 3;
-    [Tooltip("보스 스테이지: 플레이어에서 이만큼 칸 떨어진 곳 (최소)")] public int PowerBossMinCells = 5;
-    public int PowerBossMaxCells = 6;
-    [Tooltip("먹는 가로 거리 (칸)")] public float PowerPickupCells = 0.7f;
-    [Tooltip("먹는 세로 거리")] public float PowerPickupY = 1.0f;
+    [Header("열쇠")]
+    [Tooltip("먹는 가로 거리 (칸)")] public float KeyPickupCells = 0.7f;
+    [Tooltip("먹는 세로 거리")] public float KeyPickupY = 1.0f;
 
     [Header("하트")]
     [Tooltip("크기 배수 (판정 반지름 = 0.4 × 배수). 보이는 크기는 프리팹")] public float HeartScale = 1.3f;
@@ -242,6 +229,5 @@ public class GameTuning : ScriptableObject
     public float ProjMaxAngle => CylMath.Rad(ProjRangeCells);   // cells -> ring angle of the current stage
     public float ProjFadeStart => CylMath.Rad(ProjFadeCells);
     public float ProjNoHeartStart => CylMath.Rad(ProjRangeCells - ProjNoHeartLastCells);
-    public float PowerViewCells => CamVisibleCells / 2f; // cells left/right of the player that are on screen
     public float HeartRadius => 0.4f * HeartScale;       // cells, crystal body around its centre
 }

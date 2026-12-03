@@ -381,10 +381,6 @@ public partial class StageController : MonoBehaviour
         SoundFX.WaveClear();
         if (exitDoor != null) SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 22);
 
-        foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
-        foreach (var s in shots) Destroy(s.t.gameObject);
-        shots.Clear();
-
         RebuildStage();
         CameraFollow.PlayIntro();
     }
@@ -408,6 +404,12 @@ public partial class StageController : MonoBehaviour
     {
         int stage = GameManager.Instance.Stage;
         smashed.Clear(); // new Platform objects; old ones die with the rebuild
+        // Previous stage's leftovers must not show during the intro (particles only update while playing).
+        foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
+        foreach (var s in shots) Destroy(s.t.gameObject);
+        shots.Clear();
+        foreach (var pt in particles) { Destroy(pt.t.gameObject); Destroy(pt.mat); }
+        particles.Clear();
         World.Instance.BuildPlatforms(stage);
         PlacePlayerAtStart();
         BuildExit();

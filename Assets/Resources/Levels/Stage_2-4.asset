@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6fc7783137a036047ac5e2100e3775a9, type: 3}
+  m_Name: Stage_2-4
+  m_EditorClassIdentifier: Assembly-CSharp::LevelData
+  cells: 36
+  playerCell: 0
+  playerTier: 0
+  exitCell: 4
+  exitTier: 3
+  platforms:
+  - tier: 1
+    start: 13
+    length: 5
+  - tier: 2
+    start: 7
+    length: 6
+  - tier: 2
+    start: 28
+    length: 2
+  - tier: 3
+    start: 2
+    length: 4
+  - tier: 3
+    start: 12
+    length: 3
+  - tier: 4
+    start: 27
+    length: 3
+  enemies:
+  - type: 2
+    cell: 3
+    tier: 3
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 0
+    cell: 13
+    tier: 3
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 1
+    cell: 9
+    tier: 2
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 0
+    cell: 17
+    tier: 1
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 1
+  - type: 0
+    cell: 28
+    tier: 2
+    dir: 1
+    shieldSide: -1
+    stationary: 1
+    tierHop: 0
+  mirrors:
+  - cell: 28
+    tier: 0
+    slash: 0
+  - cell: 15
+    tier: 0
+    slash: 1
+  - cell: 17
+    tier: 2
+    slash: 0
+  - cell: 16
+    tier: 1
+    slash: 1
+  walls:
+  - cell: 29
+    row: 4
+    tier: 0
+    height: 2
+  hearts:
+  - cell: 28
+    tier: 4

@@ -15,83 +15,85 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: 12
+  exitCell: 34
   exitTier: 4
   platforms:
   - tier: 1
-    start: 4
+    start: 1
     length: 6
   - tier: 1
-    start: 13
-    length: 6
-  - tier: 1
-    start: 22
-    length: 6
-  - tier: 1
-    start: 31
-    length: 6
-  - tier: 2
-    start: 7
-    length: 5
-  - tier: 2
-    start: 16
-    length: 5
-  - tier: 2
-    start: 34
-    length: 5
-  - tier: 3
-    start: 6
-    length: 6
-  - tier: 3
-    start: 18
-    length: 6
-  - tier: 4
     start: 10
+    length: 6
+  - tier: 1
+    start: 19
+    length: 5
+  - tier: 1
+    start: 28
+    length: 6
+  - tier: 2
+    start: 5
+    length: 5
+  - tier: 2
+    start: 14
+    length: 5
+  - tier: 2
+    start: 24
+    length: 5
+  - tier: 2
+    start: 32
+    length: 5
+  - tier: 3
+    start: 3
+    length: 6
+  - tier: 3
+    start: 14
     length: 5
   - tier: 4
-    start: 22
-    length: 5
-  - tier: 4
-    start: 34
+    start: 33
     length: 5
   enemies:
   - type: 1
-    cell: 5
+    cell: 2
     tier: 1
     dir: 1
     shieldSide: -1
-  - type: 1
-    cell: 16
+    stationary: 0
+    tierHop: 0
+  - type: 0
+    cell: 32
     tier: 1
     dir: -1
     shieldSide: -1
+    stationary: 0
+    tierHop: 0
   - type: 0
-    cell: 24
-    tier: 1
-    dir: 1
-    shieldSide: -1
-  - type: 0
-    cell: 35
-    tier: 1
-    dir: -1
-    shieldSide: -1
-  - type: 0
-    cell: 9
+    cell: 7
     tier: 2
     dir: 1
     shieldSide: -1
-  - type: 0
-    cell: 17
-    tier: 2
-    dir: -1
-    shieldSide: -1
-  - type: 2
-    cell: 28
-    tier: 2
-    dir: -1
-    shieldSide: -1
-  - type: 4
-    cell: 23
+    stationary: 0
+    tierHop: 0
+  - type: 3
+    cell: 18
     tier: 3
     dir: -1
     shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 0
+    cell: 26
+    tier: 2
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  - type: 1
+    cell: 16
+    tier: 2
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+  mirrors: []
+  walls: []
+  hearts: []

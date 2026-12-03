@@ -42,19 +42,7 @@ MonoBehaviour:
   enemies:
   - type: 6
     cell: 18
-    tier: 3
+    tier: 0
     dir: 1
     shieldSide: -1
-  mirrors:
-  - cell: 6
-    tier: 0
-    slash: 1
-  - cell: 12
-    tier: 0
-    slash: 0
-  - cell: 24
-    tier: 0
-    slash: 1
-  - cell: 30
-    tier: 0
-    slash: 0
+  mirrors: []

@@ -2,15 +2,22 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Boss { public float theta, y, vy, speed, stateTimer, jumpTimer, attackElapsed, walkPhase, hoverY; public bool onGround = true, attacking, flying; public int dir = -1, hp, maxHp, attackFired, firstFloor = 1; public Transform t, legL, legR; public Material core; public Color coreIdle; }
+    class Boss { public float theta, y, vy, speed, stateTimer, jumpTimer, attackElapsed, walkPhase, hoverY; public bool onGround = true, attacking, flying; public int dir = -1, hp, maxHp, attackFired, firstFloor = 1; public Transform t; public Animation anim; public Material core; public Color coreIdle; }
 
-    // Looks: Prefabs/Boss or Prefabs/BossFlying (jets). LegL/LegR swing; the Visor glows red while attacking.
+    // Looks: Prefabs/Boss (CubeGolem model: Walk clip, Attack1_Punch while firing; its eye material Boss_Core glows red while attacking)
+    // or Prefabs/BossFlying (jets; its Visor glows red).
     void BuildBossMesh(Boss b)
     {
         b.t = Build.Spawn(b.flying ? "BossFlying" : "Boss", entityRoot);
-        b.legL = Build.Child(b.t, "LegL");
-        b.legR = Build.Child(b.t, "LegR");
-        b.core = Build.OwnMaterial(b.t, "Visor");
+        if (b.flying) b.core = Build.OwnMaterial(b.t, "Visor");
+        else
+        {
+            b.anim = b.t.GetComponentInChildren<Animation>();
+            if (b.anim == null || b.anim["Walk"] == null || b.anim["Attack1_Punch"] == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss'에 Walk·Attack1_Punch 클립이 있는 Animation이 없습니다.");
+            b.anim.Play("Walk");
+            b.core = System.Array.Find(Build.Child(b.t, "Model").GetComponentInChildren<Renderer>().materials, m => m.name.StartsWith("Boss_Core"));
+            if (b.core == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss' 모델에 Boss_Core(눈) 머티리얼이 없습니다.");
+        }
         b.coreIdle = b.core.color;
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
     }
@@ -23,7 +30,6 @@ public partial class StageController
             b.dir = CylMath.AngleDiff(player.Theta, b.theta) >= 0f ? 1 : -1;
             float nextB = CylMath.WrapAngle(b.theta + b.dir * b.speed * dt);
             if (!world.WallBlocks(nextB, b.y, GameTuning.I.BossContactTop)) b.theta = nextB;
-            b.walkPhase += dt * 8f;
 
             b.jumpTimer -= dt;
             if (b.jumpTimer <= 0f && b.onGround)
@@ -46,7 +52,6 @@ public partial class StageController
         else
         {
             // Stopped: fire one random floor both ways, wait 1.2s, then the other floor.
-            b.walkPhase = 0f;
             b.attackElapsed += dt;
             // Upper missile flies one tier above the lower one (HTML 3.55 = 1.15 + its 2.4 gap, now TierSpacing).
             float upper = GameTuning.I.BossMissileLowY + GameConstants.TierSpacing;
@@ -74,10 +79,8 @@ public partial class StageController
         }
 
         b.onGround = world.ResolveVertical(b.theta, ref b.y, ref b.vy, b.y, dt, null, out _);
-        b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
-        float swing = Mathf.Sin(b.walkPhase) * 0.4f * Mathf.Rad2Deg;
-        b.legL.localRotation = Quaternion.Euler(swing, 0, 0);
-        b.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
+        b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, b.dir));
+        b.anim.CrossFade(b.attacking ? "Attack1_Punch" : "Walk", 0.15f);
         b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;
 
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameTuning.I.BossContactArc) && player.Y >= b.y - GameTuning.I.BossContactBottom && player.Y <= b.y + GameTuning.I.BossContactTop)

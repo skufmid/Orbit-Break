@@ -218,6 +218,9 @@ public partial class StageController : MonoBehaviour
                 case LevelEnemyType.ShieldIdle:
                 case LevelEnemyType.ShieldSmart: SpawnShieldSoldier(p, le.type == LevelEnemyType.ShieldSmart, theta, dir, le.shieldSide >= 0 ? 1 : -1); break;
                 case LevelEnemyType.Breaker: SpawnBreaker(p, theta, dir); break;
+                case LevelEnemyType.Spider: SpawnSpider(p, theta, dir); break;
+                case LevelEnemyType.ShieldAbsorb: SpawnShieldVariant(p, theta, dir, false); break;
+                case LevelEnemyType.ShieldCharge: SpawnShieldVariant(p, theta, dir, true); break;
                 default: // Walker 0, Shooter 1, LaserDrone 2
                     SpawnBasic((int)le.type, theta, p, dir, info.world >= 2);
                     var b = enemies[enemies.Count - 1];
@@ -251,6 +254,7 @@ public partial class StageController : MonoBehaviour
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY)
             {
                 if (ShieldBlocks(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0x93c5fd, 14); return true; }
+                if (AbsorbCatches(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0xc084fc, 14); return true; }
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 SoundFX.EnemyHit();
@@ -260,7 +264,7 @@ public partial class StageController : MonoBehaviour
                     CancelBreak(e);
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
-                    AddScore(e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
+                    AddScore(e.spider ? GameTuning.I.ScoreSpider : e.absorb ? GameTuning.I.ScoreAbsorb : e.charger ? GameTuning.I.ScoreCharge : e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
             }
         }
@@ -306,6 +310,9 @@ public partial class StageController : MonoBehaviour
         {
             var e = enemies[i];
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
+            if (e.spider) { UpdateSpider(e, player, world, dt); continue; }
+            if (e.absorb) { UpdateAbsorbShield(e, player, dt); continue; }
+            if (e.charger) { UpdateChargeShield(e, player, world, dt); continue; }
             if (e.shield) { UpdateShieldSoldier(e, player, dt); continue; }
             if (e.breaker) { UpdateBreaker(e, player, world, dt); continue; }
             UpdateWalker(e, player, world, dt);

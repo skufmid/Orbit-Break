@@ -148,7 +148,7 @@ public class GameUI : MonoBehaviour
 
     void ShiftDebugStage(int d)
     {
-        debugStage = Mathf.Clamp(debugStage + d, 1, GameConstants.DebugMaxStage);
+        debugStage = Mathf.Clamp(debugStage + d, GameConstants.TestStage, GameConstants.DebugMaxStage);
         var i = GameManager.GetStageInfo(debugStage);
         debugStageT.text = "스테이지  " + (i.isBoss ? i.label + " BOSS" : i.label);
     }
@@ -404,8 +404,8 @@ public class GameUI : MonoBehaviour
             Size(plus.gameObject, 48, 40);
 #if UNITY_EDITOR
             // Level Editor's "Play this stage" presets the picker for the next Play.
-            int pick = UnityEditor.SessionState.GetInt("OrbitBreaker.PlayStage", 0);
-            if (pick > 0) { debugStage = pick; UnityEditor.SessionState.EraseInt("OrbitBreaker.PlayStage"); }
+            int pick = UnityEditor.SessionState.GetInt("OrbitBreaker.PlayStage", -1);
+            if (pick >= GameConstants.TestStage) { debugStage = pick; UnityEditor.SessionState.EraseInt("OrbitBreaker.PlayStage"); }
 #endif
             ShiftDebugStage(0);
             Pad(card, 10);

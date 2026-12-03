@@ -21,6 +21,7 @@ public class PlayerController : MonoBehaviour
 
     Platform standPlat, dropPlat; // standing platform / the one being dropped through (ignored until the next landing)
     float jumpBuffer, coyoteTime, shootCooldown, fireBuffer, shootAnim;
+    float pushTime, pushVel; // knock-back from a charging shield soldier (rad/s while pushTime > 0)
     bool shootHeld, moving;
     Transform model, powerAura;
     Animation anim;
@@ -73,6 +74,13 @@ public class PlayerController : MonoBehaviour
             Theta = CylMath.WrapAngle(Theta + moveDir * CylMath.Rad(GameTuning.I.PlayerSpeed) * dt);
             Theta = World.Instance.PushMirrors(Theta, Y, moveDir);
             Theta = World.Instance.BlockByWalls(Theta, prevTheta, Y);
+        }
+
+        if (pushTime > 0f)
+        {
+            pushTime -= dt;
+            float prevTheta = Theta;
+            Theta = World.Instance.BlockByWalls(CylMath.WrapAngle(Theta + pushVel * dt), prevTheta, Y);
         }
 
         // 2. Drop-through & jump (buffer + coyote)
@@ -164,10 +172,19 @@ public class PlayerController : MonoBehaviour
         if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);
     }
 
+    // Slides the player `cells` in theta direction `dir` over `time` seconds (on top of their own movement).
+    public void Push(int dir, float cells, float time)
+    {
+        pushVel = dir * CylMath.Rad(cells / time);
+        pushTime = time;
+    }
+
+    public bool BeingPushed => pushTime > 0f;
+
     // For stage transitions: advanceToNextStage puts the player at theta 0, y 0.5.
     public void ResetPosition(float y, float theta = 0f)
     {
-        Theta = theta; Y = y; Vy = 0f;
+        Theta = theta; Y = y; Vy = 0f; pushTime = 0f;
         CameraFollow.Snap();
         SyncTransform();
     }

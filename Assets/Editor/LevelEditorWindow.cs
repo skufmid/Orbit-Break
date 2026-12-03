@@ -59,7 +59,7 @@ public class LevelEditorWindow : EditorWindow
     {
         int t = target + dir;
         if (t == stage) t += dir;
-        return t >= 1 && t <= GameConstants.DebugMaxStage ? t : target;
+        return t >= GameConstants.TestStage && t <= GameConstants.DebugMaxStage ? t : target;
     }
 
     void Load()
@@ -157,7 +157,7 @@ public class LevelEditorWindow : EditorWindow
         using (new EditorGUILayout.HorizontalScope())
         {
             GUILayout.Label("스테이지", GUILayout.Width(52));
-            if (GUILayout.Button("−", GUILayout.Width(24)) && stage > 1) { stage--; Load(); }
+            if (GUILayout.Button("−", GUILayout.Width(24)) && stage > GameConstants.TestStage) { stage--; Load(); } // 1-1 − = TEST
             var info = Info(stage);
             GUILayout.Label(info.label + (info.isBoss ? " BOSS" : ""), EditorStyles.boldLabel, GUILayout.Width(70));
             if (GUILayout.Button("+", GUILayout.Width(24)) && stage < GameConstants.DebugMaxStage) { stage++; Load(); }
@@ -342,13 +342,17 @@ public class LevelEditorWindow : EditorWindow
         LevelEnemyType.ShieldIdle => 0x64748b,
         LevelEnemyType.ShieldSmart => 0x0f766e,
         LevelEnemyType.Breaker => 0xb45309,
+        LevelEnemyType.Spider => 0x7c3aed,
+        LevelEnemyType.ShieldAbsorb => 0xa855f7,
+        LevelEnemyType.ShieldCharge => 0xdc2626,
         _ => 0x9f1239,
     }, a);
 
     static string Short(LevelEnemyType t) => t switch
     {
         LevelEnemyType.Walker => "W", LevelEnemyType.Shooter => "S", LevelEnemyType.LaserDrone => "D",
-        LevelEnemyType.ShieldIdle => "Si", LevelEnemyType.ShieldSmart => "Ss", LevelEnemyType.Breaker => "Br", _ => "BOSS",
+        LevelEnemyType.ShieldIdle => "Si", LevelEnemyType.ShieldSmart => "Ss", LevelEnemyType.Breaker => "Br",
+        LevelEnemyType.Spider => "Sp", LevelEnemyType.ShieldAbsorb => "Sa", LevelEnemyType.ShieldCharge => "Sc", _ => "BOSS",
     };
 
     // ---------- Mouse ----------

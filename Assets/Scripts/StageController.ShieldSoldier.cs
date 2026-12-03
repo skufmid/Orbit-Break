@@ -12,7 +12,7 @@ public partial class StageController
             shield = true, smart = smart, theta = theta, y = p.y, plat = p, dir = dir, shieldSide = side,
             hp = GameTuning.I.ShieldHp,
         };
-        BuildShieldSoldierMesh(e);
+        BuildShieldSoldierMesh(e, e.smart ? "ShieldSoldierSmart" : "ShieldSoldierIdle");
         enemies.Add(e);
     }
 
@@ -26,11 +26,11 @@ public partial class StageController
         Destroy(best.mesh);
     }
 
-    // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart (ShieldBot model, shield held in front in its Idle clip).
-    // The code turns the soldier to face its shield side and flashes the shield amber.
-    void BuildShieldSoldierMesh(Enemy e)
+    // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart / ShieldAbsorb / ShieldCharge (ShieldBot model, shield held in
+    // front in its Idle clip). The code turns the soldier to face its shield side and flashes the shield amber.
+    void BuildShieldSoldierMesh(Enemy e, string prefab)
     {
-        e.t = Build.Spawn(e.smart ? "ShieldSoldierSmart" : "ShieldSoldierIdle", entityRoot);
+        e.t = Build.Spawn(prefab, entityRoot);
         e.shieldT = Build.Child(e.t, "Model/Mon_ShieldBot_Shield");
         e.shieldMat = e.shieldT.GetComponent<Renderer>().material;
         e.shieldColor = e.shieldMat.color;
@@ -47,18 +47,18 @@ public partial class StageController
 
     // A shot moving +theta arrives on the soldier's -theta side.
     // A vertical shot (Dir 0, after a mirror) comes from above/below and is never blocked.
-    static bool ShieldBlocks(Enemy e, PlayerProjectile pr) => e.shield && -pr.Dir == e.shieldSide;
+    static bool ShieldBlocks(Enemy e, PlayerProjectile pr) => (e.shield || e.charger) && -pr.Dir == e.shieldSide;
 
-    // Seconds until the soonest player shot on the soldier's hit band reaches it from each theta side
+    // Seconds until the soonest player shot on the hit band of a body with feet at y reaches it from each theta side
     // (minus = arriving on the -theta side, i.e. moving +theta). Shots wrap the ring, so distance is measured along travel.
-    static void ShieldArrivals(Enemy e, out float minus, out float plus)
+    static void ShotArrivals(Enemy e, float y, out float minus, out float plus)
     {
         minus = plus = float.MaxValue;
         float speed = CylMath.Rad(GameTuning.I.ProjSpeed);
         foreach (var pr in PlayerProjectile.All)
         {
             if (pr.HitTargets.Contains(e) || pr.Dir == 0) continue; // already hit it (piercing shots never hit twice) / vertical: shields ignore it
-            if (Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY)) >= GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY) continue;
+            if (Mathf.Abs(pr.Y - (y + GameTuning.I.EnemyHitCenterY)) >= GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY) continue;
             float t = Mathf.Repeat(CylMath.AngleDiff(e.theta, pr.Theta) * pr.Dir, Mathf.PI * 2f) / speed;
             if (pr.Dir > 0) minus = Mathf.Min(minus, t); else plus = Mathf.Min(plus, t);
         }
@@ -70,7 +70,7 @@ public partial class StageController
         {
             // Stands still. Covers a side a shot will reach within ShieldSmartTurnLead; with shots due from both sides it
             // keeps its side; otherwise it covers the player's side (shortest way round).
-            ShieldArrivals(e, out float minus, out float plus);
+            ShotArrivals(e, e.y, out float minus, out float plus);
             bool m = minus <= GameTuning.I.ShieldSmartTurnLead, pl = plus <= GameTuning.I.ShieldSmartTurnLead;
             float toPlayer = CylMath.AngleDiff(player.Theta, e.theta);
             // Once shots were due from both sides, hold until the open side is clear, so blocking the first one never turns it.

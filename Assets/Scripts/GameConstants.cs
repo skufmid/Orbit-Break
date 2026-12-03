@@ -29,6 +29,7 @@ public static class GameConstants
     public const float SpawnSafeY = 1.5f;
 
     public const float MaxDt = 0.05f;
+    public const int TestStage = 0;      // "TEST" (Levels/Stage_TEST): only via the start-screen picker / Level Editor; clearing it goes to 1-1
     public const int DebugMaxStage = 50; // start-screen debug stage picker upper bound
     public const bool ShowTestStagePicker = true; // TEMPORARY test feature: stage picker on the start screen in all builds. Set false for release.
 

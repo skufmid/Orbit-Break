@@ -114,6 +114,36 @@ public class GameTuning : ScriptableObject
     [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 5f;
     public int ScoreBreaker = 200;
 
+    [Header("근접 거미")]
+    public int SpiderHp = 4;
+    [Tooltip("순찰 (칸/초)")] public float SpiderSpeed = 3f;
+    [Tooltip("정면에서 오는 내 탄이 이 시간(초) 안에 닿으면 바로 위 플랫폼 밑으로 피한다 (뒤에서 오는 탄은 모른다)")] public float SpiderSenseTime = 0.5f;
+    [Tooltip("천장에 붙는 시간 (초)")] public float SpiderClimbTime = 0.15f;
+    [Tooltip("매달려 있는 시간 (초). 그동안 온 탄은 아래로 지나가고, 시간이 끝나면 무조건 내려온다")] public float SpiderHangTime = 0.7f;
+    [Tooltip("내려오는 시간 (초). 이 동안은 다시 못 붙는다")] public float SpiderDropTime = 0.5f;
+    [Tooltip("매달렸을 때 몸 판정이 올라가는 높이 (1.1 넘으면 같은 층 탄을 피함)")] public float SpiderHangHeight = 1.5f;
+    public int ScoreSpider = 150;
+
+    [Header("흡수 방패병")]
+    public int AbsorbHp = 6;
+    [Tooltip("가만히 있을 때 맞으면 방향과 상관없이 무조건 흡수하고 이 시간(초) 동안 회전한다")] public float AbsorbSpinTime = 1.5f;
+    [Tooltip("회전 속도 (도/초). 회전 중에는 방패 쪽으로 온 탄만 흡수, 등으로 온 탄은 맞는다")] public float AbsorbSpinSpeed = 540f;
+    [Tooltip("저장하는 탄 최대 수 (넘치면 흡수만 하고 저장 안 함)")] public int AbsorbMaxStored = 3;
+    [Tooltip("반사 탄 사이 간격 (초)")] public float AbsorbReleaseInterval = 0.2f;
+    [Tooltip("반사 탄 속도 (칸/초)")] public float AbsorbBoltSpeed = 8f;
+    public int ScoreAbsorb = 250;
+
+    [Header("돌진 방패병")]
+    public int ChargeHp = 6;
+    [Tooltip("같은 층에서 플레이어가 이 거리(칸) 안이면 돌진한다")] public float ChargeRange = 4f;
+    [Tooltip("돌진 전 예고 (초, 방패가 노랗게)")] public float ChargeTellTime = 0.4f;
+    [Tooltip("돌진 속도 (칸/초)")] public float ChargeSpeed = 10f;
+    [Tooltip("돌진 최대 거리 (칸). 자기 플랫폼 끝·벽에서도 멈춤")] public float ChargeDistance = 6f;
+    [Tooltip("밀어내는 거리 (칸)")] public float ChargePushCells = 4f;
+    [Tooltip("밀어내는 시간 (초)")] public float ChargePushTime = 0.25f;
+    [Tooltip("돌진 뒤 다시 돌진하기까지 (초)")] public float ChargeCooldown = 1.5f;
+    public int ScoreCharge = 250;
+
     [Header("보스 (지상)")]
     [Tooltip("체력 = 기본 + 월드당 × (월드-1)")] public int BossBaseHp = 30;
     public int BossHpPerWorld = 10;

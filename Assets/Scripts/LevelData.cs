@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss }
+public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss, Spider, ShieldAbsorb, ShieldCharge } // new types go last: assets store the number
 
 [Serializable] public class LevelPlatform { public int tier = 1, start, length = 5; }      // covers cells start..start+length-1 (may wrap)
 [Serializable] public class LevelEnemy

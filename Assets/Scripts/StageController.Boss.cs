@@ -84,7 +84,7 @@ public partial class StageController
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
     }
 
-    // Flying boss (2-4): hovers at its tier, drifts toward the player at FlyBossSpeed, stops to drop two volleys of bombs.
+    // Flying boss (2-5): hovers at its tier, drifts toward the player at FlyBossSpeed, stops to drop two volleys of bombs.
     void UpdateFlyingBoss(Boss b, PlayerController player, float dt)
     {
         if (!b.attacking)

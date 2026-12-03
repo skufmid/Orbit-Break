@@ -20,6 +20,7 @@ public static class GameConstants
 
     // Formula stages (no LevelData asset) and the editor's export of them
     public const int ShieldStartSide = -1;        // shield starts on -theta (left); that side's same-tier neighbour platform is removed
+    public const int StagesPerWorld = 5;          // X-1..X-4 normal, X-5 boss
     public const int BreakerFirstStage = 3;       // 1-3
     public const int EnemyBaseCount = 4;
     public const int EnemiesPerStage = 2;
@@ -28,7 +29,7 @@ public static class GameConstants
     public const float SpawnSafeY = 1.5f;
 
     public const float MaxDt = 0.05f;
-    public const int DebugMaxStage = 40; // start-screen debug stage picker upper bound
+    public const int DebugMaxStage = 50; // start-screen debug stage picker upper bound
     public const bool ShowTestStagePicker = true; // TEMPORARY test feature: stage picker on the start screen in all builds. Set false for release.
 
     // Colours (hex from the HTML)

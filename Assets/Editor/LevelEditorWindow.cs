@@ -164,9 +164,9 @@ public class LevelEditorWindow : EditorWindow
                 { AssetDatabase.MoveAssetToTrash(AssetPath(stage)); Load(); }
             }
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("1-1~1-4 수식에서 내보내기", GUILayout.Width(170))
-                && EditorUtility.DisplayDialog("수식에서 내보내기", "1-1, 1-2, 1-3, 1-4 에셋을 지금 수식 배치로 만듭니다(있으면 덮어씀).", "만들기", "취소"))
-            { for (int s = 1; s <= 4; s++) Export(s, false); Load(); }
+            if (GUILayout.Button("1-1~1-5 수식에서 내보내기", GUILayout.Width(170))
+                && EditorUtility.DisplayDialog("수식에서 내보내기", "1-1~1-5 에셋을 지금 수식 배치로 만듭니다(있으면 덮어씀).", "만들기", "취소"))
+            { for (int s = 1; s <= GameConstants.StagesPerWorld; s++) Export(s, false); Load(); }
         }
 
         if (level == null)
@@ -594,7 +594,7 @@ public class LevelEditorWindow : EditorWindow
         if (!d.HasPlatformCell(d.playerTier, d.playerCell)) m.Add($"플레이어 시작({d.playerCell}칸 {d.playerTier}층) 밑에 플랫폼이 없습니다.");
         bool hasBoss = d.enemies.Exists(e => e.type == LevelEnemyType.Boss);
         if (info.isBoss && !hasBoss) m.Add("보스가 없습니다.");
-        if (!info.isBoss && hasBoss) m.Add("보스는 보스 스테이지(W-4)에서만 처치 후 다음 스테이지로 넘어갑니다.");
+        if (!info.isBoss && hasBoss) m.Add("보스는 보스 스테이지(W-5)에서만 처치 후 다음 스테이지로 넘어갑니다.");
         if (!info.isBoss && d.enemies.Count == 0) m.Add("적이 없어 시작하자마자 출구가 열립니다.");
         foreach (var e in d.enemies)
             if (e.type != LevelEnemyType.LaserDrone && !(e.type == LevelEnemyType.Boss && e.tier > 0) && !d.HasPlatformCell(e.tier, e.cell)) m.Add($"{e.type} {e.cell}칸 {e.tier}층: 밑에 플랫폼이 없어 떨어집니다.");

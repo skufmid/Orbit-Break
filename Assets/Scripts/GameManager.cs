@@ -23,8 +23,9 @@ public class GameManager : MonoBehaviour
 
     public static StageInfo GetStageInfo(int w)
     {
-        int world = (w - 1) / 4 + 1, sub = (w - 1) % 4 + 1;
-        return new StageInfo { world = world, sub = sub, label = $"{world}-{sub}", isBoss = sub == 4 };
+        const int N = GameConstants.StagesPerWorld;
+        int world = (w - 1) / N + 1, sub = (w - 1) % N + 1;
+        return new StageInfo { world = world, sub = sub, label = $"{world}-{sub}", isBoss = sub == N };
     }
 
     public static float Dt => Mathf.Min(GameConstants.MaxDt, Time.deltaTime);

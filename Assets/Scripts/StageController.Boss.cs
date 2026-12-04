@@ -49,7 +49,13 @@ public partial class StageController
         {
             b.attackElapsed += dt;
             if (b.attackElapsed < g.BossChargeTell) { b.dir = toward; clip = "Attack3_Stomp"; } // tell: stands and stomps, eye red
-            else
+            else if (b.attackFired == 2) // after the dash: stands still, facing the dash direction (no turning)
+            {
+                clip = b.anim["Idle"] != null ? "Idle" : "Walk";
+                b.chargeLeft -= dt; // reused as the recovery timer
+                if (b.chargeLeft <= 0f) EndBossAttack(b);
+            }
+            else // dash: direction locked at the end of the tell, never turns toward the player
             {
                 clip = "Run";
                 if (b.attackFired == 0) // locks the direction and the distance: through the player's spot + overshoot
@@ -63,7 +69,7 @@ public partial class StageController
                 bool blocked = world.WallBlocks(next, b.y, g.BossContactTop);
                 if (!blocked) b.theta = next;
                 b.chargeLeft -= stepC;
-                if (blocked || b.chargeLeft <= 0f) EndBossAttack(b);
+                if (blocked || b.chargeLeft <= 0f) { b.attackFired = 2; b.chargeLeft = g.BossChargeRecover; }
             }
         }
         else

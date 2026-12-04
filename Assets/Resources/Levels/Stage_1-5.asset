@@ -19,41 +19,75 @@ MonoBehaviour:
   exitTier: 0
   platforms:
   - tier: 1
-    start: 1
-    length: 5
-    breakable: 1
-    breakOn: 5
-    breakAfter: 10
-  - tier: 1
-    start: 20
-    length: 5
-    breakable: 1
-    breakOn: 5
-    breakAfter: 10
-  - tier: 3
     start: 10
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 1
+    start: 30
+    length: 5
+    breakable: 1
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 2
+    start: 1
+    length: 5
+    breakable: 0
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 2
+    start: 20
+    length: 5
+    breakable: 0
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 3
+    start: 10
+    length: 5
+    breakable: 1
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
     start: 30
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 4
-    start: 1
-    length: 5
+    start: 0
+    length: 36
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
-  - tier: 4
-    start: 20
-    length: 5
-    breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 1
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   enemies:
   - type: 11
     cell: 18
@@ -62,7 +96,9 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 0
     tierHop: 0
+    breakTargets: []
   mirrors: []
   walls: []
   hearts: []
   ramps: []
+  spikes: []

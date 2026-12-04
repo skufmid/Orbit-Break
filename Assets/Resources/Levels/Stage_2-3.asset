@@ -15,7 +15,7 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: 4
+  exitCell: 2
   exitTier: 4
   platforms:
   - tier: 1
@@ -39,7 +39,7 @@ MonoBehaviour:
   - tier: 2
     start: 14
     length: 3
-    breakable: 1
+    breakable: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -55,8 +55,8 @@ MonoBehaviour:
     moveSpeed: 2
     movePhase: 0
   - tier: 4
-    start: 3
-    length: 3
+    start: 1
+    length: 5
     breakable: 0
     moving: 0
     moveAxis: 0
@@ -65,16 +65,16 @@ MonoBehaviour:
     movePhase: 0
   - tier: 4
     start: 7
-    length: 1
+    length: 3
     breakable: 0
     moving: 1
     moveAxis: 0
-    moveCells: 5
+    moveCells: 4
     moveSpeed: 2
     movePhase: 0
   - tier: 4
-    start: 13
-    length: 2
+    start: 15
+    length: 5
     breakable: 0
     moving: 0
     moveAxis: 0
@@ -82,12 +82,12 @@ MonoBehaviour:
     moveSpeed: 2
     movePhase: 0
   - tier: 4
-    start: 15
-    length: 1
+    start: 21
+    length: 3
     breakable: 0
     moving: 1
     moveAxis: 0
-    moveCells: 6
+    moveCells: 4
     moveSpeed: 2
     movePhase: 0
   - tier: 4
@@ -111,7 +111,7 @@ MonoBehaviour:
   - type: 8
     cell: 30
     tier: 4
-    dir: 1
+    dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
@@ -123,11 +123,12 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 0
     tierHop: 0
-    breakTargets: []
+    breakTargets:
+    - {x: 15, y: 2}
   - type: 8
     cell: 14
     tier: 2
-    dir: -1
+    dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
@@ -161,7 +162,5 @@ MonoBehaviour:
     tier: 0
   - cell: 21
     tier: 0
-  - cell: 3
-    tier: 4
   - cell: 32
     tier: 4

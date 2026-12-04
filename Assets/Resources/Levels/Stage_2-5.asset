@@ -19,20 +19,9 @@ MonoBehaviour:
   exitTier: 0
   platforms:
   - tier: 1
-    start: 2
-    length: 6
-    breakable: 0
-    breakOn: 0
-    breakAfter: 10
-    moving: 0
-    moveAxis: 0
-    moveCells: 4
-    moveSpeed: 2
-    movePhase: 0
-  - tier: 1
-    start: 11
-    length: 6
-    breakable: 0
+    start: 4
+    length: 4
+    breakable: 1
     breakOn: 0
     breakAfter: 10
     moving: 0
@@ -42,8 +31,8 @@ MonoBehaviour:
     movePhase: 0
   - tier: 1
     start: 20
-    length: 6
-    breakable: 0
+    length: 4
+    breakable: 1
     breakOn: 0
     breakAfter: 10
     moving: 0
@@ -53,8 +42,19 @@ MonoBehaviour:
     movePhase: 0
   - tier: 1
     start: 29
-    length: 6
-    breakable: 0
+    length: 5
+    breakable: 1
+    breakOn: 0
+    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 1
+    start: 38
+    length: 5
+    breakable: 1
     breakOn: 0
     breakAfter: 10
     moving: 0
@@ -63,7 +63,29 @@ MonoBehaviour:
     moveSpeed: 2
     movePhase: 0
   - tier: 2
-    start: 6
+    start: 9
+    length: 5
+    breakable: 1
+    breakOn: 0
+    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 2
+    start: 47
+    length: 5
+    breakable: 1
+    breakOn: 0
+    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 3
+    start: 17
     length: 5
     breakable: 0
     breakOn: 0
@@ -73,19 +95,8 @@ MonoBehaviour:
     moveCells: 4
     moveSpeed: 2
     movePhase: 0
-  - tier: 2
-    start: 18
-    length: 5
-    breakable: 0
-    breakOn: 0
-    breakAfter: 10
-    moving: 0
-    moveAxis: 0
-    moveCells: 4
-    moveSpeed: 2
-    movePhase: 0
-  - tier: 2
-    start: 30
+  - tier: 3
+    start: 39
     length: 5
     breakable: 0
     breakOn: 0
@@ -97,7 +108,7 @@ MonoBehaviour:
     movePhase: 0
   enemies:
   - type: 6
-    cell: 18
+    cell: 26
     tier: 0
     dir: 1
     shieldSide: -1
@@ -107,3 +118,22 @@ MonoBehaviour:
   walls: []
   hearts: []
   ramps: []
+  spikes:
+  - cell: 30
+    tier: 0
+  - cell: 31
+    tier: 0
+  - cell: 32
+    tier: 0
+  - cell: 5
+    tier: 0
+  - cell: 6
+    tier: 0
+  - cell: 7
+    tier: 0
+  - cell: 4
+    tier: 0
+  - cell: 29
+    tier: 0
+  - cell: 33
+    tier: 0

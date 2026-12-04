@@ -30,7 +30,7 @@ MonoBehaviour:
   - tier: 1
     start: 16
     length: 4
-    breakable: 0
+    breakable: 1
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -39,7 +39,7 @@ MonoBehaviour:
   - tier: 2
     start: 23
     length: 2
-    breakable: 0
+    breakable: 1
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -65,7 +65,7 @@ MonoBehaviour:
     movePhase: 0
   - tier: 3
     start: 19
-    length: 1
+    length: 2
     breakable: 0
     moving: 1
     moveAxis: 0
@@ -116,8 +116,9 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 0
     tierHop: 0
-    breakTargets: []
-  - type: 1
+    breakTargets:
+    - {x: 8, y: 4}
+  - type: 12
     cell: 16
     tier: 3
     dir: -1
@@ -125,18 +126,10 @@ MonoBehaviour:
     stationary: 0
     tierHop: 0
     breakTargets: []
-  - type: 1
-    cell: 17
-    tier: 3
-    dir: 1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-    breakTargets: []
-  - type: 4
+  - type: 3
     cell: 27
     tier: 2
-    dir: 1
+    dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0

@@ -183,7 +183,7 @@ public partial class StageController
     {
         if (king == null || (!king.airborne && king.plat == p && Mathf.Abs(king.y - p.y) < 0.05f)) return false;
         float d = CylMath.IsAngleInArc(king.theta, p.thetaStart, p.thetaEnd, p.isFullRing) ? 0f
-            : Mathf.Min(Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaStart)), Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaEnd))) * CylMath.PlayRadius;
+            : CylMath.ToCells(Mathf.Min(Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaStart)), Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaEnd))));
         return d <= GameTuning.I.KingBreakRange;
     }
 

@@ -103,7 +103,7 @@ public class World : MonoBehaviour
         var cyl = Build.MeshObject("Cylinder", platformRoot, Build.CylinderSide(CylMath.CylRadius, GameConstants.CylHeight, 64), cylMat);
         cyl.transform.localPosition = Vector3.up * (GameConstants.CylHeight / 2f - 2f);
         // Whole kit tiles around the ring (no seam), each about 9 cells wide and 7.5 units tall like the kit's pillars.
-        cylMat.mainTextureScale = new Vector2(Mathf.Max(1f, Mathf.Round(cells / 9f)), GameConstants.CylHeight / 7.5f);
+        cylMat.mainTextureScale = new Vector2(Mathf.Max(1f, Mathf.Round(GameConstants.DefaultCells / 9f)), GameConstants.CylHeight / 7.5f); // the cylinder is the same size on every stage
         var ring = Build.MeshObject("TopRing", platformRoot, Build.Torus(CylMath.CylRadius + 0.05f, 0.08f, 8, 64), ringMat);
         ring.transform.localPosition = Vector3.up * (GameConstants.CylHeight - 2.2f);
 
@@ -219,6 +219,7 @@ public class World : MonoBehaviour
     void CreateWallMesh(Wall w)
     {
         var t = Build.Spawn("Wall", platformRoot);
+        t.localScale = Vector3.Scale(t.localScale, new Vector3(CylMath.CellArc, 1f, 1f)); // one cell wide (narrower on stages with more cells)
         t.SetPositionAndRotation(CylMath.CylToWorld(w.theta, (w.y0 + w.y1) / 2f), Quaternion.LookRotation(-CylMath.Outward(w.theta), Vector3.up));
     }
 
@@ -286,7 +287,7 @@ public class World : MonoBehaviour
             else
             {
                 if (y <= w.y0 || y >= w.y1) continue;
-                d = CylMath.AngleDiff(w.theta - dir * CylMath.Rad(0.5f), theta) * dir * CylMath.PlayRadius; // to its near face
+                d = CylMath.ToCells(CylMath.AngleDiff(w.theta - dir * CylMath.Rad(0.5f), theta) * dir); // to its near face
             }
             if (d >= 0f && d < max) max = d;
         }

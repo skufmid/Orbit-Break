@@ -22,7 +22,7 @@ public partial class StageController
     void UpdateLaserDrone(Enemy e, PlayerController player, float dt)
     {
         float R = GameTuning.I.LaserRange;
-        float dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius; // cells, + = player to the right
+        float dx = CylMath.ToCells(CylMath.AngleDiff(player.Theta, e.theta)); // cells, + = player to the right
         float dy = player.Y - e.y;
         bool sameTier = Mathf.Abs(dy) < GameConstants.TierSpacing * 0.5f;
 
@@ -36,7 +36,7 @@ public partial class StageController
                 float next = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(e.speed * dt, CylMath.Rad(Mathf.Abs(dx) - stopAt)));
                 if (!World.Instance.WallBlocks(next, e.y + GameTuning.I.LaserEmitY - 0.4f, 0.8f)) e.theta = next; // hovers at a wall
             }
-            dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius;
+            dx = CylMath.ToCells(CylMath.AngleDiff(player.Theta, e.theta));
             bool inRange = sameTier
                 ? Mathf.Abs(dx) <= R - 2f + 0.05f
                 : Mathf.Abs(dx) <= GameTuning.I.LaserAlignCells && Mathf.Abs(dy) <= R;

@@ -819,7 +819,7 @@ public class LevelEditorWindow : EditorWindow
     {
         if (level == null || EditorApplication.isPlayingOrWillChangePlaymode || Event.current.type != EventType.Repaint) return;
         int n = level.cells;
-        float R = n / (Mathf.PI * 2f), cylR = R - GameConstants.WalkOffset, outR = cylR + 1.35f;
+        float R = GameConstants.DefaultCells / (Mathf.PI * 2f), cylR = R - GameConstants.WalkOffset, outR = cylR + 1.35f; // same cylinder for any cell count
         float Th(float cell) => cell * Mathf.PI * 2f / n;
         Handles.zTest = UnityEngine.Rendering.CompareFunction.LessEqual;
 

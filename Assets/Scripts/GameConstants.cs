@@ -4,7 +4,8 @@ using UnityEngine;
 // so they are not in the Inspector. Gameplay-feel numbers (speeds, HP, timers, hit sizes, scores...) are in GameTuning.
 public static class GameConstants
 {
-    // Grid: 1 cell = 1 unit. The walk circle (PlayRadius) is a whole number of cells; radii derive from it (CylMath).
+    // Grid: vertically 1 cell = 1 unit. Around the ring the cylinder is always the 36-cell size (walk circle 36 units long);
+    // a stage with more cells (LevelData.cells) splits it into narrower cells (CylMath.CellArc units each). Gameplay counts cells.
     public const int DefaultCells = 36;
     public static int StageCells(int stage) => DefaultCells; // per-stage circumference hook
     public const float WalkOffset = 0.72f;    // PlayRadius - cylinder radius (HTML)

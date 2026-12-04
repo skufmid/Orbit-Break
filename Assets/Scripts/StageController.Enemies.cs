@@ -55,7 +55,7 @@ public partial class StageController
         }
         else
         {
-            float dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius; // cells, + = player to the right
+            float dx = CylMath.ToCells(CylMath.AngleDiff(player.Theta, e.theta)); // cells, + = player to the right
             int tierDiff = Mathf.RoundToInt((player.Y - e.y) / H);
             bool ready = e.jumpCooldown <= 0f && player.OnGround;
             if (Mathf.Abs(dx) > 0.3f) e.dir = dx > 0f ? 1 : -1;

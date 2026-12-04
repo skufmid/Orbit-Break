@@ -126,11 +126,11 @@ public class PlayerProjectile : MonoBehaviour
                 foreach (var m in mirrors)
                 {
                     float ahead = VDir == 0 ? CylMath.AngleDiff(m.theta, Theta) * Dir : CylMath.Rad((m.y - Y) * VDir);
-                    float off = VDir == 0 ? Mathf.Abs(m.y - Y) : CylMath.PlayRadius * Mathf.Abs(CylMath.AngleDiff(m.theta, Theta));
+                    float off = VDir == 0 ? Mathf.Abs(m.y - Y) : CylMath.ToCells(Mathf.Abs(CylMath.AngleDiff(m.theta, Theta)));
                     if (ahead > 0f && ahead <= best && off < GameConstants.MirrorCatch) { hit = m; best = ahead; } // > 0: not the one it sits on
                 }
             if (VDir == 0) MoveAlong(best);
-            else Y += VDir * best * CylMath.PlayRadius;
+            else Y += VDir * CylMath.ToCells(best);
             step -= best;
             if (hit == null) return;
 

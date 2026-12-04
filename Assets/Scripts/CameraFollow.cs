@@ -7,7 +7,7 @@ public class CameraFollow : MonoBehaviour
 {
     static CameraFollow instance;
     float camTheta, camY; // camY smooths the player's feet height
-    float center, halfHeight; bool framed; // framing (screen centre above the feet, half height); eases to the stage's target
+    float center, halfHeight, pitch; bool framed; // framing (screen centre above the feet, half height); eases to the stage's target
     Camera cam;
     float introT = -1f;   // >= 0: stage-start intro running (seconds in)
     float introTheta, introY; // where the intro looks (exit door / boss)
@@ -70,12 +70,13 @@ public class CameraFollow : MonoBehaviour
         }
         // Derived from the cell count each frame (stages may change it): distance, height, aim and FOV.
         float dist = CylMath.CamDistance, depth = CylMath.CamDepth;
-        float height = GameTuning.I.CamPitch * depth;
         var g = GameTuning.I; var sc = StageController.Instance;
         bool fly = sc != null && sc.FlyingBossActive, boss = sc != null && sc.BossActive; // boss stages frame higher and wider
         float tc = fly ? g.FlyBossCamCenter : boss ? g.BossCamCenter : g.CamFrameCenter, th = fly ? g.FlyBossCamHalfHeight : boss ? g.BossCamHalfHeight : g.CamHalfHeight;
         float k = framed ? Mathf.Min(1f, Time.unscaledDeltaTime * 3f) : 1f;
-        center += (tc - center) * k; halfHeight += (th - halfHeight) * k; framed = true;
+        float tp = sc != null && sc.GroundBossActive ? g.BossCamPitch : g.CamPitch; // ground boss: camera higher, looking down
+        center += (tc - center) * k; halfHeight += (th - halfHeight) * k; pitch += (tp - pitch) * k; framed = true;
+        float height = pitch * depth;
         float feetY = camY;
         cam.fieldOfView = 2f * Mathf.Atan(halfHeight / depth) * Mathf.Rad2Deg;
         transform.position = CylMath.CylToWorld(camTheta, feetY + height, dist);

@@ -23,6 +23,7 @@ public partial class StageController : MonoBehaviour
     }
     public bool BossActive => boss != null || king != null;
     public bool FlyingBossActive => boss != null && boss.flying;
+    public bool GroundBossActive => boss != null && !boss.flying;
     public int BossHp => boss != null ? boss.hp : king != null ? king.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : king != null ? kingMaxHp : 0;
     public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : lockedMsgTimer > 0f ? "모든 적을 처치하고 열쇠를 얻어야 합니다." : ExitOpen ? "문이 열렸습니다! 출구로 들어가세요"

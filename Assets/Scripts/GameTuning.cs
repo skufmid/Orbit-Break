@@ -223,6 +223,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("폭탄 간격 (칸)")] public float BombSpreadCells = 2f;
     [Tooltip("보스 스테이지(지상 보스·왕거미) 카메라 화면 중심 (발 위)")] public float BossCamCenter = 3.2f;
     [Tooltip("보스 스테이지 화면 위아래 반폭")] public float BossCamHalfHeight = 6f;
+    [Tooltip("지상 보스(2-5 등) 카메라 높이 / 깊이: 클수록 더 위에서 내려다봄 (보통 CamPitch 0.16)")] public float BossCamPitch = 1.0f;
     [Tooltip("공중 보스 중 카메라 화면 중심 (발 위)")] public float FlyBossCamCenter = 5f;
     [Tooltip("공중 보스 중 화면 위아래 반폭")] public float FlyBossCamHalfHeight = 6.5f;
 

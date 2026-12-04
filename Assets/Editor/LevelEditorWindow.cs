@@ -571,7 +571,7 @@ public class LevelEditorWindow : EditorWindow
         level.platforms.Sort((a, b) => a.tier != b.tier ? a.tier.CompareTo(b.tier) : a.start.CompareTo(b.start));
     }
 
-    static readonly string[] BreakNames = { "조건 없음 (지면 파괴병만)", "적을 모두 처치하면", "열쇠를 먹으면", "시작 후 N초 뒤", "이 플랫폼 위의 적을 모두 처치하면" };
+    static readonly string[] BreakNames = { "조건 없음 (지면 파괴병만)", "적을 모두 처치하면", "열쇠를 먹으면", "시작 후 N초 뒤", "이 플랫폼 위의 적을 모두 처치하면", "왕거미가 다가오면 (매번)" };
 
     // Normal / yellow toggle and, for yellow, its break condition. inline: one toolbar row (paint brush), else inspector rows.
     const int MoverRim = 0x2dd4bf; // GameTuning.MovingPlatformRim's default
@@ -784,6 +784,8 @@ public class LevelEditorWindow : EditorWindow
             int high = rp.dir > 0 ? d.Wrap(rp.start + rp.length) : d.Wrap(rp.start - 1);
             if (!d.HasPlatformCell(rp.tier + 1, high)) m.Add($"경사로 {rp.tier}층 {rp.start}칸: 높은 쪽 끝 다음 칸({high}칸 {rp.tier + 1}층)에 플랫폼이 없어 올라가서 설 곳이 없습니다.");
         }
+        if (d.platforms.Exists(p => p.breakable && p.breakOn == PlatformBreak.KingNear) && !d.enemies.Exists(e => e.type == LevelEnemyType.KingSpider))
+            m.Add("'왕거미가 다가오면' 조건의 노란 플랫폼이 있는데 왕거미가 없어 부서지지 않습니다.");
         foreach (var p in d.platforms)
             if (p.breakable && p.breakOn == PlatformBreak.EnemiesOnItDead && !d.enemies.Exists(e => e.tier == p.tier && d.Wrap(e.cell - p.start) < p.length))
                 m.Add($"노란 플랫폼 {p.tier}층 {p.start}칸: '이 플랫폼 위의 적' 조건인데 위에서 시작하는 적이 없어 부서지지 않습니다.");

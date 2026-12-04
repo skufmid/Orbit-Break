@@ -5,7 +5,7 @@ using UnityEngine;
 public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss, Spider, ShieldAbsorb, ShieldCharge, ShooterBack, KingSpider } // new types go last: assets store the number
 
 // When a yellow (breakable) platform breaks by itself, besides a platform breaker's hammer. It comes back PlatformRespawnTime later either way.
-public enum PlatformBreak { None, AllEnemiesDead, KeyTaken, AfterSeconds, EnemiesOnItDead } // new values go last: assets store the number
+public enum PlatformBreak { None, AllEnemiesDead, KeyTaken, AfterSeconds, EnemiesOnItDead, KingNear } // new values go last: assets store the number
 
 public enum MoveAxis { Around, Vertical } // new values go last: assets store the number
 

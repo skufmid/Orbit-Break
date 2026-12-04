@@ -21,14 +21,14 @@ MonoBehaviour:
   - tier: 1
     start: 1
     length: 5
-    breakable: 0
-    breakOn: 0
+    breakable: 1
+    breakOn: 5
     breakAfter: 10
   - tier: 1
     start: 20
     length: 5
-    breakable: 0
-    breakOn: 0
+    breakable: 1
+    breakOn: 5
     breakAfter: 10
   - tier: 3
     start: 10

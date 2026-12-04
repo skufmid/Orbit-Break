@@ -165,7 +165,9 @@ public partial class StageController
     {
         foreach (var p in World.Instance.Platforms)
         {
-            if (!p.breakable || p.breakOn == PlatformBreak.None || p.breakFired) continue;
+            if (!p.breakable || p.breakOn == PlatformBreak.None) continue;
+            if (p.breakOn == PlatformBreak.KingNear) { if (!p.broken && KingNear(p)) SmashPlatform(p); continue; } // every time it comes close
+            if (p.breakFired) continue;
             bool now = p.breakOn == PlatformBreak.AllEnemiesDead ? enemies.Count == 0 && boss == null
                 : p.breakOn == PlatformBreak.KeyTaken ? KeyState == KeyStage.Collected
                 : p.breakOn == PlatformBreak.EnemiesOnItDead ? RidersDead(p)
@@ -174,6 +176,15 @@ public partial class StageController
             p.breakFired = true;
             if (!p.broken) SmashPlatform(p);
         }
+    }
+
+    // The king spider within KingBreakRange cells of p's ends (or under / over it), and not standing on p itself.
+    bool KingNear(Platform p)
+    {
+        if (king == null || (!king.airborne && king.plat == p && Mathf.Abs(king.y - p.y) < 0.05f)) return false;
+        float d = CylMath.IsAngleInArc(king.theta, p.thetaStart, p.thetaEnd, p.isFullRing) ? 0f
+            : Mathf.Min(Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaStart)), Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaEnd))) * CylMath.PlayRadius;
+        return d <= GameTuning.I.KingBreakRange;
     }
 
     // Every enemy that started on p is dead (none started there: never).

@@ -66,7 +66,7 @@ public partial class StageController
         }
 
         int gap = Mathf.Max(1, Mathf.RoundToInt((e.ceil.y - e.baseY) / GameConstants.TierSpacing));
-        float hang = g.SpiderHangHeight + (gap - 1) * GameConstants.TierSpacing; // the body ends up under that platform, as for one tier
+        float hang = e.kingSpider ? KingHang(e) : g.SpiderHangHeight + (gap - 1) * GameConstants.TierSpacing; // the body ends up under that platform, as for one tier
         if (e.state == 1 && (e.lift += hang / (g.SpiderClimbTime * gap) * dt) >= hang) { e.lift = hang; e.state = 2; e.stateTimer = g.SpiderHangTime; }
         else if (e.state == 2 && (e.stateTimer -= dt) <= 0f) e.state = 3; // fixed hang: a shot timed for the drop gets it
         else if (e.state == 3 && (e.lift -= hang / (g.SpiderDropTime * gap) * dt) <= 0f)

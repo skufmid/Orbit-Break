@@ -7,15 +7,15 @@ public static class CylMath
 {
     const float TwoPi = Mathf.PI * 2f;
 
-    // Current stage's circumference in cells; World.BuildPlatforms sets it. The cylinder itself never changes size: a stage
-    // with more cells cuts the same circle into more, narrower cells (angle per cell = 2 pi / Cells).
+    // Current stage's circumference in cells; World.BuildPlatforms sets it. Everything radius-dependent reads from here.
     public static int Cells { get; private set; } = GameConstants.DefaultCells;
-    public static float PlayRadius => GameConstants.DefaultCells / TwoPi;   // walk circle = 36 units long on every stage
-    public static float CylRadius => PlayRadius - GameConstants.WalkOffset;
-    public static float CellArc => TwoPi * PlayRadius / Cells;              // world units per cell around the walk circle (1 at 36 cells)
-    // Fixed framing (same view of the same cylinder on every stage): CamVisibleCells counts 36-cell-stage cells.
+    public static float PlayRadius => Cells / TwoPi;                        // walk circle = Cells units long
+    public static float CylRadius => PlayRadius - GameConstants.WalkOffset;  // back edge of the playfield ring (platforms, floor, warnings)
+    // The tower mesh in the middle is always the 36-cell size; on a bigger stage the playfield ring sits farther out and the
+    // space between the tower and CylRadius is open void. Equal to CylRadius at 36 cells.
+    public static float TowerRadius => GameConstants.DefaultCells / TwoPi - GameConstants.WalkOffset;
     // +0.5 cell so the outermost counted cells are not exactly on the silhouette.
-    public static float CamDistance => PlayRadius / Mathf.Max(0.05f, Mathf.Cos(Mathf.PI * (GameTuning.I.CamVisibleCells + 0.5f) / GameConstants.DefaultCells));
+    public static float CamDistance => PlayRadius / Mathf.Max(0.05f, Mathf.Cos(Mathf.PI * (GameTuning.I.CamVisibleCells + 0.5f) / Cells));
     public static float CamDepth => CamDistance - PlayRadius; // camera to walk ring (player)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -23,9 +23,8 @@ public static class CylMath
     public static void SetCells(int cells) => Cells = cells;
 
     public static float CellToTheta(float cell) => WrapAngle(cell * TwoPi / Cells); // integer cell = cell centre
-    public static float Rad(float cellsPerSecOrCells) => cellsPerSecOrCells * TwoPi / Cells; // cells (or cells/s) -> angle
-    public static float ToCells(float angle) => angle * Cells / TwoPi;                         // angle -> cells
-    public static float Arc(float htmlRad) => htmlRad * GameConstants.HtmlPlayRadius / PlayRadius; // HTML angle, same world arc length (hit sizes stay world-size)
+    public static float Rad(float cellsPerSecOrCells) => cellsPerSecOrCells / PlayRadius; // arc length -> angle
+    public static float Arc(float htmlRad) => htmlRad * GameConstants.HtmlPlayRadius / PlayRadius; // HTML angle, same arc length
 
     public static float WrapAngle(float a)
     {

@@ -819,13 +819,15 @@ public class LevelEditorWindow : EditorWindow
     {
         if (level == null || EditorApplication.isPlayingOrWillChangePlaymode || Event.current.type != EventType.Repaint) return;
         int n = level.cells;
-        float R = GameConstants.DefaultCells / (Mathf.PI * 2f), cylR = R - GameConstants.WalkOffset, outR = cylR + 1.35f; // same cylinder for any cell count
+        float R = n / (Mathf.PI * 2f), cylR = R - GameConstants.WalkOffset, outR = cylR + 1.35f;
+        float towerR = GameConstants.DefaultCells / (Mathf.PI * 2f) - GameConstants.WalkOffset; // the tower mesh is always this size
         float Th(float cell) => cell * Mathf.PI * 2f / n;
         Handles.zTest = UnityEngine.Rendering.CompareFunction.LessEqual;
 
         Handles.color = C(0x334155, 0.6f);
-        for (int t = 0; t <= MaxTier; t++) Handles.DrawWireDisc(Vector3.up * t * 2f, Vector3.up, cylR);
-        for (int c = 0; c < n; c += 6) Handles.DrawLine(Cyl(Th(c - 0.5f), 0, cylR), Cyl(Th(c - 0.5f), MaxTier * 2f, cylR));
+        for (int t = 0; t <= MaxTier; t++) Handles.DrawWireDisc(Vector3.up * t * 2f, Vector3.up, towerR);
+        if (cylR > towerR + 0.01f) for (int t = 0; t <= MaxTier; t++) Handles.DrawWireDisc(Vector3.up * t * 2f, Vector3.up, cylR); // back edge of the ring (gap inside)
+        for (int c = 0; c < n; c += 6) Handles.DrawLine(Cyl(Th(c - 0.5f), 0, towerR), Cyl(Th(c - 0.5f), MaxTier * 2f, towerR));
         Handles.color = C(0x0ea5e9);
         Handles.DrawWireDisc(Vector3.zero, Vector3.up, outR);
         var lbl = new GUIStyle(EditorStyles.miniBoldLabel) { normal = { textColor = Color.white } };

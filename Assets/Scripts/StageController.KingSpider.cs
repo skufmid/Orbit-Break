@@ -18,7 +18,7 @@ using UnityEngine;
 // Hanging lap: if the player stands at tier KingHangLapMinTier or higher when a lap charge starts and there is a ceiling or
 // platform underside in its cling range (KingClingMinTiers..Max) above it, it climbs there instead (SpiderClimbTime per tier),
 // crouches KingLapTell upside down, runs the full lap at that hanging height (straight across gaps, on a web line) and drops
-// back at the climb speed. The red ring then glows at the height of its hanging body.
+// back at the climb speed. The red ring then glows on the top surface of that tier (where a player up there stands).
 public partial class StageController
 {
     Enemy king;
@@ -208,7 +208,7 @@ public partial class StageController
         else if (e.kingAttack == 8 && (e.lift -= climb * dt) <= 0f) { e.lift = 0f; e.y = e.baseY; KingEndAttack(e); }
 
         if (e.kingAttack == 0) { e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir)); return; }
-        if (e.kingAttack >= 6 && e.kingAttack <= 7) KingLapWarn(dt, e.baseY + e.lift + g.EnemyHitCenterY * e.hitScale); // ring at its body
+        if (e.kingAttack >= 5 && e.kingAttack <= 7) KingLapWarn(dt, e.ceil.y + g.KingLapWarnHeight); // ring on the tops at the tier it hangs from (platform / ceiling tops, floating across the gaps)
         e.y = e.baseY + e.lift; // hit box follows the body
         float k = e.lift / Mathf.Max(hang, 0.01f), ceilingFeet = e.ceil.y - e.baseY - e.ceil.thickness;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.baseY + k * ceilingFeet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
@@ -267,7 +267,7 @@ public partial class StageController
             kingWarn.transform.position = new Vector3(0f, g.KingLapWarnHeight, 0f); // just above the floor top, no z-fighting
             kingWarnT = 0f;
         }
-        kingWarn.transform.position = new Vector3(0f, height >= 0f ? height : g.KingLapWarnHeight, 0f); // floor lap: just above the floor; hanging lap: at its body
+        kingWarn.transform.position = new Vector3(0f, height >= 0f ? height : g.KingLapWarnHeight, 0f); // floor lap: just above the floor; hanging lap: just above the tops it hangs under
         kingWarnT += dt;
         float pulse = 0.75f + 0.25f * Mathf.Sin(kingWarnT * Mathf.PI * 2f * g.KingLapWarnPulse);
         var c = kingWarnMat.color; c.a = g.KingLapWarnAlpha * Mathf.Clamp01(kingWarnT / g.KingLapWarnFadeIn) * pulse;

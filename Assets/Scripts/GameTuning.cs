@@ -177,6 +177,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("플레이어가 이만큼(층) 위·아래에 서 있으면 한 층 점프로 올라가거나 뚫고 내려간다")] public int KingHopTiers = 1;
     [Tooltip("층 점프 전 웅크리는 시간 (초)")] public float KingHopTell = 0.35f;
     [Tooltip("층 점프 뒤 다음 점프까지 (초)")] public float KingHopCooldown = 1.5f;
+    [Tooltip("한 바퀴 돌진 중 Walk 애니메이션 배속 (거미 Walk 배속에 곱함)")] public float KingLapAnimSpeed = 2.5f;
+    [Tooltip("착지 동작(Landing 클립)을 이만큼(초) 보여준 뒤 다시 걷기·서기로")] public float KingLandingHold = 0.6f;
 
     [Header("보스 (지상)")]
     [Tooltip("체력 = 기본 + 월드당 × (월드-1)")] public int BossBaseHp = 30;

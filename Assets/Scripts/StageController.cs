@@ -142,6 +142,7 @@ public partial class StageController : MonoBehaviour
         enemies.Clear();
         riders.Clear();
         king = null;
+        if (kingCorpse != null) { Destroy(kingCorpse); kingCorpse = null; }
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }
         bossClearTimer = 0f;
 
@@ -283,7 +284,7 @@ public partial class StageController : MonoBehaviour
                 if (e.hp <= 0)
                 {
                     CancelBreak(e);
-                    Destroy(e.t.gameObject);
+                    if (e != king) Destroy(e.t.gameObject); // the king's body stays for its Death clip (KingSpiderDied)
                     enemies.RemoveAt(j);
                     lastKillTheta = e.theta; lastKillY = e.y; lastKillSet = true; // the key appears here when this was the last one
                     if (e == king) { KingSpiderDied(e); continue; }

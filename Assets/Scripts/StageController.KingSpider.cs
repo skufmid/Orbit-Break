@@ -1,19 +1,22 @@
 using UnityEngine;
 
-// King spider: the 1-5 boss (LevelEnemyType.KingSpider, Prefabs/KingSpider = AI Spider model, bigger). Uses the boss HP bar
+// King spider: the 1-5 boss (LevelEnemyType.KingSpider, Prefabs/KingSpider = the Mech model: Idle, Walk, WalkBack, Landing, Death clips). Uses the boss HP bar
 // and ends the boss stage when it dies. It keeps about KingKeepCells from the player (walks up, backs off) and always faces them, so a shot from the player's side
 // is "at its face": under a platform KingClingTiers above (3..4 tiers) it dodges like the Spider (SpiderDodge); elsewhere,
 // from behind (a shot around the ring) or while it drops, it gets hit. When the player stands one tier (or more) above or
 // below, it crouches for KingHopTell and jumps up through a platform above it / drops through its own (KingHopCooldown between).
 // Every KingAttackInterval it attacks, alternating:
-// - lap charge: on a platform it first hops down through it to the floor; crouches for KingLapTell (Pounce clip, red sparks),
+// - lap charge: on a platform it first hops down through it to the floor; crouches for KingLapTell (Landing clip, red sparks),
 //   then runs one full lap of the floor at KingLapSpeed toward the player and stops where it started (KingLapDamage on contact),
 // - big shots: KingBigShotCount large slow bolts at the player, flying at tier KingBigShotTier's shot height, KingBigShotGap apart.
 // It dodges (hangs under a ceiling) only between attacks, never during one. Touching it hurts. No attacks while it hangs.
+// Clips: Walk / WalkBack approaching / backing off (Idle standing), Walk sped up for the lap, Landing after every landing and as
+// the crouch before a hop or the lap, Idle through the big-shot wind-up; on death the body stays and plays Death.
 public partial class StageController
 {
     Enemy king;
     int kingMaxHp;
+    GameObject kingCorpse; // the dead king playing Death until the next stage
 
     void SpawnKingSpider(Platform p, float theta, int dir)
     {
@@ -24,9 +27,10 @@ public partial class StageController
             speed = CylMath.Rad(g.KingSpeed), hitScale = g.KingHitScale, cooldown = g.KingFirstAttackDelay,
         };
         BuildSpiderMesh(e, "KingSpider");
-        foreach (var clip in new[] { "Stab", "Pounce" })
+        foreach (var clip in new[] { "WalkBack", "Landing", "Death" })
             if (e.anim[clip] == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 'KingSpider'에 {clip} 클립이 없습니다.");
-        e.anim["Stab"].wrapMode = WrapMode.Once;
+        e.anim["WalkBack"].speed = GameTuning.I.WalkerAnimSpeed;
+        e.anim["Landing"].wrapMode = e.anim["Death"].wrapMode = WrapMode.ClampForever;
         enemies.Add(e);
         king = e;
         kingMaxHp = e.hp;
@@ -50,6 +54,8 @@ public partial class StageController
         SpawnExplosion(e.theta, e.y + 1f, 0xfbbf24, 28);
         SpawnExplosion(e.theta, e.y + 2f, 0xa855f7, 28);
         AddScore(GameTuning.I.ScoreBoss);
+        if (e.lift < 0.05f) { kingCorpse = e.t.gameObject; e.anim.CrossFade("Death", 0.1f); } // on its feet: stays and collapses
+        else Destroy(e.t.gameObject); // killed hanging under a ceiling: just explodes
         SoundFX.WaveClear();
         bossClearTimer = GameTuning.I.BossClearDelay;
         king = null;
@@ -83,6 +89,7 @@ public partial class StageController
             if ((e.stateTimer -= dt) <= 0f)
             {
                 e.kingAttack = 3; e.chargeLeft = Mathf.PI * 2f; e.dir = toward;
+                e.anim["Walk"].speed = g.WalkerAnimSpeed * g.KingLapAnimSpeed;
                 e.anim.CrossFade("Walk", 0.05f);
             }
         }
@@ -99,7 +106,6 @@ public partial class StageController
             e.dir = toward;
             if ((e.stateTimer -= dt) <= 0f)
             {
-                e.anim.Stop("Stab"); e.anim.CrossFade("Stab", 0.05f);
                 var t = Build.Spawn("EnemyBolt", entityRoot);
                 t.localScale *= g.KingBigShotScale;
                 AddShot(new Shot
@@ -117,7 +123,6 @@ public partial class StageController
         {
             if ((e.hopTell -= dt) <= 0f)
             {
-                e.anim.CrossFade("Walk", 0.1f);
                 if (e.hopDir > 0) { e.vy = g.JumpVel; e.airborne = true; } // straight up through the one-way platform above
                 else { e.y -= 0.1f; prevY = e.y; e.vy = 0f; e.airborne = true; } // drop through its own platform
                 e.jumpCooldown = g.KingHopCooldown;
@@ -127,7 +132,7 @@ public partial class StageController
         else if (KingWantsHop(e, player, world, out int hop))
         {
             e.hopDir = hop; e.hopTell = g.KingHopTell;
-            e.anim.CrossFade("Pounce", 0.05f); // crouch
+            KingPlay(e, "Landing", true); // crouch
         }
         else
         {
@@ -139,14 +144,21 @@ public partial class StageController
                 float next = CylMath.WrapAngle(e.theta + move * e.speed * dt);
                 if (!world.WallBlocks(next, e.y)) e.theta = next;
             }
+            if (!e.anim.IsPlaying("Landing") || e.anim["Landing"].time >= g.KingLandingHold) // let a landing settle first
+                e.anim.CrossFade(move == 0 ? "Idle" : move == e.dir ? "Walk" : "WalkBack", 0.15f);
             if ((e.cooldown -= dt) <= 0f)
             {
                 e.stored ^= 1; // alternates lap charge / big shots
                 if (e.stored == 1) { if (e.y < 0.05f) KingLapTell(e); else e.kingAttack = 1; }
-                else { e.kingAttack = 4; e.shotsLeft = g.KingBigShotCount; e.stateTimer = g.KingBigShotTell; e.anim.CrossFade("Pounce", 0.05f); }
+                else { e.kingAttack = 4; e.shotsLeft = g.KingBigShotCount; e.stateTimer = g.KingBigShotTell; e.anim.CrossFade("Idle", 0.1f); }
             }
         }
-        if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, skip, out var landedOn)) { e.airborne = false; if (landedOn != null) e.plat = landedOn; }
+        bool wasAirborne = e.airborne;
+        if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, skip, out var landedOn))
+        {
+            e.airborne = false; if (landedOn != null) e.plat = landedOn;
+            if (wasAirborne) KingPlay(e, "Landing", true);
+        }
         else e.airborne = true;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
         if (touching) player.Damage("왕거미와 충돌했습니다.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
@@ -155,12 +167,19 @@ public partial class StageController
     void KingLapTell(Enemy e)
     {
         e.kingAttack = 2; e.stateTimer = GameTuning.I.KingLapTell;
-        e.anim.CrossFade("Pounce", 0.05f);
+        if (!e.anim.IsPlaying("Landing")) KingPlay(e, "Landing", true); // crouch (already crouched when it just jumped down)
+    }
+
+    static void KingPlay(Enemy e, string clip, bool restart)
+    {
+        if (restart) e.anim[clip].time = 0f;
+        e.anim.CrossFade(clip, 0.05f);
     }
 
     void KingEndAttack(Enemy e)
     {
         e.kingAttack = 0; e.chargeLeft = 0f; e.cooldown = GameTuning.I.KingAttackInterval;
+        e.anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
         e.anim.CrossFade("Walk", 0.1f);
     }
 }

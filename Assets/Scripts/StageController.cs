@@ -31,7 +31,6 @@ public partial class StageController : MonoBehaviour
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
     float lockedMsgTimer;           // > 0: "locked door" banner showing (set when the player walks up to the locked door)
     bool atLockedDoor;              // player stood at the locked door last frame (the banner shows once per arrival)
-    float stageTime;                // seconds of play since this stage (re)started (PlatformBreak.AfterSeconds)
     int stageStartScore; // restored by a heart restart
 
     readonly List<Enemy> enemies = new List<Enemy>();
@@ -69,7 +68,6 @@ public partial class StageController : MonoBehaviour
     void RememberStageStart()
     {
         heartTimer = 0f;
-        stageTime = 0f;
         stageStartScore = GameManager.Instance != null ? GameManager.Instance.Score : 0;
     }
 
@@ -142,6 +140,7 @@ public partial class StageController : MonoBehaviour
         foreach (var e in enemies) Destroy(e.t.gameObject);
         enemies.Clear();
         riders.Clear();
+        standPlat = null; // its platform object is gone with the rebuild
         king = null;
         KingLapWarnOff();
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }
@@ -168,7 +167,7 @@ public partial class StageController : MonoBehaviour
             SpawnShieldSoldier(sp, info.sub == 2, CylMath.CellToTheta(sp.startCell + sp.lengthCells / 2), GameConstants.ShieldStartSide, GameConstants.ShieldStartSide);
         }
         // Extra platform breaker on the second tier-1 platform, every normal stage from 1-3.
-        if (wave >= GameConstants.BreakerFirstStage) SpawnBreaker(plats[2], CylMath.CellToTheta(plats[2].startCell + plats[2].lengthCells / 2), 1);
+        if (wave >= GameConstants.BreakerFirstStage) SpawnBreaker(plats[2], CylMath.CellToTheta(plats[2].startCell + plats[2].lengthCells / 2), 1, FormulaBreakerTargets(plats, plats[2]));
     }
 
     public static bool FormulaHasShield(StageInfo info) => info.world == 1 && info.sub <= 2;
@@ -237,7 +236,7 @@ public partial class StageController : MonoBehaviour
                 case LevelEnemyType.Boss: if (boss == null) SpawnBoss(theta, y, info); break;
                 case LevelEnemyType.ShieldIdle:
                 case LevelEnemyType.ShieldSmart: SpawnShieldSoldier(p, le.type == LevelEnemyType.ShieldSmart, theta, dir, le.shieldSide >= 0 ? 1 : -1); break;
-                case LevelEnemyType.Breaker: SpawnBreaker(p, theta, dir); break;
+                case LevelEnemyType.Breaker: SpawnBreaker(p, theta, dir, BreakerTargets(le, world)); break;
                 case LevelEnemyType.Spider: SpawnSpider(p, theta, dir); break;
                 case LevelEnemyType.KingSpider: if (king == null) SpawnKingSpider(p, theta, dir); break;
                 case LevelEnemyType.ShieldAbsorb: SpawnShieldVariant(p, theta, dir, false); break;
@@ -250,7 +249,7 @@ public partial class StageController : MonoBehaviour
                     break;
             }
             if (le.stationary && LevelEnemy.CanBeStationary(le.type)) MakeStationary(enemies[enemies.Count - 1]);
-            if (enemies.Count > before && p.breakable) riders.Add((p, enemies[enemies.Count - 1])); // PlatformBreak.EnemiesOnItDead
+            if (enemies.Count > before && p.breakable) riders.Add((p, enemies[enemies.Count - 1])); // yellow rule: breaks once these all die
         }
     }
 
@@ -357,8 +356,7 @@ public partial class StageController : MonoBehaviour
         // 6. Particles
         UpdateParticles(dt);
         UpdateSmashedPlatforms(dt);
-        stageTime += dt;
-        UpdateBreakConditions();
+        UpdateBreakConditions(player, dt);
         if (world.SpikeAt(player.Theta, player.Y) != null) player.Damage("가시에 찔렸습니다.", GameTuning.I.SpikeDamage); // invuln frames as any hit
 
         // 7. Boss clear timer, key, exit door

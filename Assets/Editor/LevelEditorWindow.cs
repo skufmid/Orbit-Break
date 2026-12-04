@@ -38,7 +38,8 @@ public class LevelEditorWindow : EditorWindow
     int rampDir = 1, rampLen = 4; // new ramps
     int selected = SelNone;
     bool paintOn; // platform drag: painting (true) or erasing (false), decided by the first cell
-    readonly LevelPlatform brush = new LevelPlatform(); // kind of platform the paint tool lays (normal or yellow + break condition)
+    readonly LevelPlatform brush = new LevelPlatform(); // kind of platform the paint tool lays (normal, yellow or moving)
+    bool pickTargets; // selected breaker: grid clicks toggle its target platforms
     Vector2 scroll;
 
     [MenuItem("Orbit Breaker/Level Editor")]
@@ -383,6 +384,25 @@ public class LevelEditorWindow : EditorWindow
                     EditorGUI.DrawRect(new Rect(e.shieldSide < 0 ? pr.x : pr.xMax - 4, pr.y, 4, pr.height), C(0x3b82f6, a));
             }
         }
+        if (Event.current.type == EventType.Repaint) // breaker -> its target platforms: orange links (red = no normal platform there)
+            for (int i = 0; i < level.enemies.Count; i++)
+            {
+                var e = level.enemies[i];
+                if (e.type != LevelEnemyType.Breaker) continue;
+                bool sel = selected == i;
+                var from = new Vector3(X(r, e.cell) + Cell * 0.5f, Y(r, e.tier * 2 + 0.5f));
+                foreach (var t in e.breakTargets)
+                {
+                    var lp = KindAt(t.y, t.x);
+                    bool ok = lp != null && !lp.breakable;
+                    Handles.color = C(ok ? 0xf97316 : 0xef4444, sel ? 0.95f : 0.4f);
+                    var to = ok ? new Vector3(X(r, lp.start) + lp.length * Cell * 0.5f, Y(r, lp.tier * 2) + Cell * 0.2f) : new Vector3(X(r, t.x) + Cell * 0.5f, Y(r, t.y * 2) + Cell * 0.2f);
+                    Handles.DrawAAPolyLine(sel ? 3f : 2f, from, to);
+                    if (sel && ok)
+                        for (int k = 0; k < lp.length; k++)
+                            Handles.DrawSolidRectangleWithOutline(new Rect(X(r, level.Wrap(lp.start + k)), Y(r, lp.tier * 2), Cell, Cell * 0.4f), Color.clear, C(0xf97316));
+                }
+            }
     }
 
     Rect Piece(Rect r, int col, int tier, int w, int h, Color color, string text, bool sel) => PieceRow(r, col, tier * 2, w, h, color, text, sel);
@@ -469,6 +489,11 @@ public class LevelEditorWindow : EditorWindow
         if (!CellAt(r, ev.mousePosition, out int col, out int tier)) return;
         bool down = ev.type == EventType.MouseDown;
         if (down) Undo.IncrementCurrentGroup();
+        if (pickTargets && ev.button == 0 && SelBreaker() != null)
+        {
+            if (down) ToggleBreakTarget(SelBreaker(), col, tier);
+            ev.Use(); Repaint(); return;
+        }
 
         if (ev.button == 1) { if (down) EraseAt(col, tier); }
         else if (ev.button == 0)
@@ -536,6 +561,17 @@ public class LevelEditorWindow : EditorWindow
         Repaint();
     }
 
+    LevelEnemy SelBreaker() => selected >= 0 && selected < level.enemies.Count && level.enemies[selected].type == LevelEnemyType.Breaker ? level.enemies[selected] : null;
+
+    // Pick mode: clicking a normal platform adds it to / removes it from the breaker's targets (floor, yellow and its own: ignored).
+    void ToggleBreakTarget(LevelEnemy br, int col, int tier)
+    {
+        var p = KindAt(tier, col);
+        if (p == null || p.breakable || (p.tier == br.tier && level.Wrap(br.cell - p.start) < p.length)) return;
+        Record("Breaker target");
+        if (br.breakTargets.RemoveAll(t => t.y == p.tier && level.Wrap(t.x - p.start) < p.length) == 0) br.breakTargets.Add(new Vector2Int(col, tier));
+    }
+
     void MoveSelected(int col, int tier)
     {
         if (selected == SelNone || PlatSel >= 0) return; // platforms are repainted, not dragged
@@ -567,7 +603,7 @@ public class LevelEditorWindow : EditorWindow
 
     LevelPlatform KindAt(int tier, int col) => tier > 0 ? level.platforms.Find(p => p.tier == tier && level.Wrap(col - p.start) < p.length) : null;
 
-    // Rebuilds the tier's platforms from its cells: consecutive cells of the same kind (normal / yellow + condition) = one
+    // Rebuilds the tier's platforms from its cells: consecutive cells of the same kind (normal / yellow / moving) = one
     // platform, runs may cross the seam. kind null = no platform on that cell.
     void SetPlatformCell(int tier, int col, LevelPlatform kind)
     {
@@ -590,9 +626,7 @@ public class LevelEditorWindow : EditorWindow
         level.platforms.Sort((a, b) => a.tier != b.tier ? a.tier.CompareTo(b.tier) : a.start.CompareTo(b.start));
     }
 
-    static readonly string[] BreakNames = { "조건 없음 (지면 파괴병만)", "적을 모두 처치하면", "열쇠를 먹으면", "시작 후 N초 뒤", "이 플랫폼 위의 적을 모두 처치하면", "왕거미가 다가오면 (매번)" };
-
-    // Normal / yellow toggle and, for yellow, its break condition. inline: one toolbar row (paint brush), else inspector rows.
+    // Moving / yellow toggles (yellow platforms all break by the same fixed rules). inline: one toolbar row (paint brush), else inspector rows.
     const int MoverRim = 0x2dd4bf; // GameTuning.MovingPlatformRim's default
     static readonly string[] AxisNames = { "좌우 (링을 따라)", "위아래" };
 
@@ -603,12 +637,7 @@ public class LevelEditorWindow : EditorWindow
         bool brk = k.breakable;
         if (!mov) brk = inline ? GUILayout.Toggle(k.breakable, "노란 플랫폼 (부서짐)", GUILayout.Width(130)) : EditorGUILayout.Toggle("노란 플랫폼 (부서짐)", k.breakable);
         else brk = false; // a moving platform never breaks
-        var on = k.breakOn; float after = k.breakAfter;
-        if (brk)
-        {
-            on = (PlatformBreak)(inline ? EditorGUILayout.Popup((int)k.breakOn, BreakNames, GUILayout.Width(150)) : EditorGUILayout.Popup("스스로 부서지는 조건", (int)k.breakOn, BreakNames));
-            if (on == PlatformBreak.AfterSeconds) after = Mathf.Max(0f, inline ? EditorGUILayout.FloatField(k.breakAfter, GUILayout.Width(40)) : EditorGUILayout.FloatField("초", k.breakAfter));
-        }
+        if (brk && !inline) EditorGUILayout.LabelField("부서지는 경우", "플레이어가 1초 서 있으면 / 위에서 시작한 적이 모두 죽으면 / 보스가 지나가면 (5초 뒤 복구)", EditorStyles.wordWrappedMiniLabel);
         var axis = k.moveAxis; int cells = k.moveCells; float speed = k.moveSpeed, phase = k.movePhase;
         if (mov)
         {
@@ -630,7 +659,7 @@ public class LevelEditorWindow : EditorWindow
         }
         if (!EditorGUI.EndChangeCheck()) return false;
         if (!inline) Record("Edit platform");
-        k.breakable = brk; k.breakOn = on; k.breakAfter = after;
+        k.breakable = brk;
         k.moving = mov; k.moveAxis = axis; k.moveCells = cells; k.moveSpeed = speed; k.movePhase = phase;
         return true;
     }
@@ -641,6 +670,7 @@ public class LevelEditorWindow : EditorWindow
     {
         EditorGUILayout.Space(4);
         if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count || PlatSel >= level.platforms.Count || RampSel >= level.ramps.Count || SpikeSel >= level.spikes.Count) selected = SelNone; // undo removed it
+        if (SelBreaker() == null) pickTargets = false;
         if (RampSel >= 0)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -752,7 +782,7 @@ public class LevelEditorWindow : EditorWindow
             int dir = EditorGUILayout.Popup("처음 방향", e.dir > 0 ? 1 : 0, new[] { "‹ 왼쪽 (-1)", "오른쪽 › (+1)" }) == 1 ? 1 : -1;
             bool still = e.stationary;
             if (LevelEnemy.CanBeStationary(type))
-                still = EditorGUILayout.Toggle(new GUIContent("이동 안 함", type == LevelEnemyType.Breaker ? "걷지 않고 제자리에서 옆 플랫폼을 내려침" : "옆으로 움직이지 않음(공격·낙하는 그대로)"), e.stationary);
+                still = EditorGUILayout.Toggle(new GUIContent("이동 안 함", type == LevelEnemyType.Breaker ? "걷지 않고 제자리에서 대상 플랫폼을 내려침" : "옆으로 움직이지 않음(공격·낙하는 그대로)"), e.stationary);
             bool hop = e.tierHop;
             if (type == LevelEnemyType.Walker)
                 using (new EditorGUI.DisabledScope(still))
@@ -766,6 +796,12 @@ public class LevelEditorWindow : EditorWindow
             {
                 Record("Edit enemy");
                 e.type = type; e.cell = level.Wrap(cell); e.tier = tier; e.dir = dir; e.shieldSide = side; e.stationary = still; e.tierHop = hop;
+            }
+            if (e.type == LevelEnemyType.Breaker)
+            {
+                pickTargets = GUILayout.Toggle(pickTargets, pickTargets ? "부술 플랫폼 지정 중 — 격자에서 보통 플랫폼 클릭 = 넣기/빼기 (끄려면 다시 클릭)" : "부술 플랫폼 지정하기", "Button");
+                EditorGUILayout.LabelField("부술 플랫폼", e.breakTargets.Count == 0 ? "없음 (아무것도 안 부숨)" : string.Join(", ", e.breakTargets.ConvertAll(t => $"{t.y}층 {t.x}칸")), EditorStyles.wordWrappedMiniLabel);
+                if (e.breakTargets.Count > 0 && GUILayout.Button("모두 빼기", GUILayout.Width(90))) { Record("Breaker targets"); e.breakTargets.Clear(); }
             }
             if (GUILayout.Button("이 적 삭제", GUILayout.Width(90))) { Record("Delete enemy"); level.enemies.RemoveAt(selected); selected = SelNone; }
         }
@@ -805,7 +841,16 @@ public class LevelEditorWindow : EditorWindow
             if (!d.mirrors.Exists(mi => d.HasPlatformCell(mi.tier, mi.cell))) m.Add("공중 보스는 거울로 위로 꺾은 탄에만 맞는데, 밀 수 있는(플랫폼 위) 거울이 없습니다.");
         }
         foreach (var e in d.enemies)
-            if (e.type == LevelEnemyType.Breaker && !d.platforms.Exists(p => p.breakable && p.tier == e.tier)) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 같은 층에 노란(부서지는) 플랫폼이 없어 아무것도 못 부숩니다.");
+        {
+            if (e.type != LevelEnemyType.Breaker) continue;
+            if (e.tier == 0 || !d.HasPlatformCell(e.tier, e.cell)) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 플랫폼 위가 아니라(바닥) 아무것도 못 부숩니다.");
+            else if (e.breakTargets.Count == 0) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 부술 플랫폼이 지정되지 않아 아무것도 못 부숩니다.");
+            foreach (var t in e.breakTargets)
+            {
+                var tp = d.platforms.Find(p => p.tier == t.y && d.Wrap(t.x - p.start) < p.length);
+                if (tp == null || tp.breakable) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 대상 {t.y}층 {t.x}칸에 보통 플랫폼이 없어 무시됩니다.");
+            }
+        }
         foreach (var p in d.platforms)
             if (p.moving)
             {
@@ -818,12 +863,6 @@ public class LevelEditorWindow : EditorWindow
             int high = rp.dir > 0 ? d.Wrap(rp.start + rp.length) : d.Wrap(rp.start - 1);
             if (!d.HasPlatformCell(rp.tier + 1, high)) m.Add($"경사로 {rp.tier}층 {rp.start}칸: 높은 쪽 끝 다음 칸({high}칸 {rp.tier + 1}층)에 플랫폼이 없어 올라가서 설 곳이 없습니다.");
         }
-        if (d.platforms.Exists(p => p.breakable && p.breakOn == PlatformBreak.KingNear) && !d.enemies.Exists(e => e.type == LevelEnemyType.KingSpider))
-            m.Add("'왕거미가 다가오면' 조건의 노란 플랫폼이 있는데 왕거미가 없어 부서지지 않습니다.");
-        foreach (var p in d.platforms)
-            if (p.breakable && p.breakOn == PlatformBreak.EnemiesOnItDead && !d.enemies.Exists(e => e.tier == p.tier && d.Wrap(e.cell - p.start) < p.length))
-                m.Add($"노란 플랫폼 {p.tier}층 {p.start}칸: '이 플랫폼 위의 적' 조건인데 위에서 시작하는 적이 없어 부서지지 않습니다.");
-        if (info.isBoss && d.platforms.Exists(p => p.breakable && p.breakOn == PlatformBreak.KeyTaken)) m.Add("보스 스테이지엔 열쇠가 없어 '열쇠를 먹으면' 조건은 일어나지 않습니다.");
         for (int t = 1; t < top; t++)
             if (!d.platforms.Exists(p => p.tier == t)) m.Add($"{t}층에 플랫폼이 없어 그 위층으로 올라갈 수 없습니다 (점프는 한 층만).");
         return m;

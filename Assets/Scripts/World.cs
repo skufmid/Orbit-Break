@@ -6,9 +6,9 @@ public class Platform
     public float thetaStart, thetaEnd, y, thickness;
     public bool isFullRing;
     public int startCell, lengthCells; // grid: covers cells startCell .. startCell+lengthCells-1 (cell centres)
-    public bool broken;   // smashed (breaker or breakOn): invisible and not landable until restored
-    public bool breakable; // yellow: the only kind that can break
-    public PlatformBreak breakOn; public float breakAfter; public bool breakFired; // level condition (fires once per stage start)
+    public bool broken;   // smashed (yellow rules or a breaker's hammer): invisible and not landable until restored
+    public bool breakable; // yellow: breaks by the fixed yellow rules (StageController.UpdateBreakConditions)
+    public bool breakFired; // yellow: its starting enemies all died (that rule fires once per stage start)
     public GameObject mesh;
 }
 
@@ -122,7 +122,7 @@ public class World : MonoBehaviour
 
         var list = new List<LevelPlatform>();
         if (level != null) list.AddRange(level.platforms);
-        else foreach (var (tier, start, len) in FormulaPlatforms(stage, cells)) list.Add(new LevelPlatform { tier = tier, start = start, length = len, breakable = FormulaBreakable(stage, tier) });
+        else foreach (var (tier, start, len) in FormulaPlatforms(stage, cells)) list.Add(new LevelPlatform { tier = tier, start = start, length = len });
         int topTier = 0;
         foreach (var t in list) topTier = Mathf.Max(topTier, t.tier);
         foreach (var lp in list)
@@ -130,7 +130,6 @@ public class World : MonoBehaviour
             if (lp.moving && lp.moveCells != 0 && lp.moveSpeed > 0f) { AddMovingPlatform(lp); continue; }
             var p = MakePlatform(lp.tier, lp.start, lp.length);
             p.breakable = lp.breakable;
-            if (lp.breakable) { p.breakOn = lp.breakOn; p.breakAfter = lp.breakAfter; }
             Platforms.Add(p);
             if (p.breakable) CreateCurvedPlatformMesh(p, 0xca8a04, 0xfde047); // yellow = breakable
             else CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8);
@@ -162,12 +161,8 @@ public class World : MonoBehaviour
             foreach (var ls in level.spikes)
             {
                 var s = new Spike { theta = CylMath.CellToTheta(ls.cell), y = ls.tier * GameConstants.TierSpacing };
-                foreach (var p in Platforms) // the platform under it, at its drawn spot (a moving one may already be offset)
-                {
-                    var m = p as MovingPlatform;
-                    float py = m != null ? m.baseY : p.y, ps = m != null ? m.baseStart : p.thetaStart, pe = m != null ? m.baseEnd : p.thetaEnd;
-                    if (Mathf.Abs(py - s.y) < 0.01f && CylMath.IsAngleInArc(s.theta, ps, pe, p.isFullRing)) { s.plat = p; if (m != null) s.rel = CylMath.AngleDiff(s.theta, m.baseStart); break; }
-                }
+                s.plat = PlatformAtBase(s.theta, s.y); // the platform under it, at its drawn spot (a moving one may already be offset)
+                if (s.plat is MovingPlatform m) s.rel = CylMath.AngleDiff(s.theta, m.baseStart);
                 s.t = Build.Spawn("Spike", platformRoot);
                 Spikes.Add(s);
                 PlaceSpike(s);
@@ -251,6 +246,18 @@ public class World : MonoBehaviour
         if (s.plat is MovingPlatform m) { s.theta = CylMath.WrapAngle(m.thetaStart + s.rel); s.y = m.y; }
         s.t.SetPositionAndRotation(CylMath.CylToWorld(s.theta, s.y), Quaternion.LookRotation(-CylMath.Outward(s.theta), Vector3.up));
         if (s.t.gameObject.activeSelf != s.Active) s.t.gameObject.SetActive(s.Active);
+    }
+
+    // The platform laid out at (theta, y) in the level: a moving one at its drawn spot wherever it is now. Null if none.
+    public Platform PlatformAtBase(float theta, float y)
+    {
+        foreach (var p in Platforms)
+        {
+            var m = p as MovingPlatform;
+            float py = m != null ? m.baseY : p.y, ps = m != null ? m.baseStart : p.thetaStart, pe = m != null ? m.baseEnd : p.thetaEnd;
+            if (Mathf.Abs(py - y) < 0.01f && CylMath.IsAngleInArc(theta, ps, pe, p.isFullRing)) return p;
+        }
+        return null;
     }
 
     // Is the player's feet box (feet y, theta) in a spike row? Returns it (else null).
@@ -409,9 +416,6 @@ public class World : MonoBehaviour
             thetaStart = full ? 0f : CylMath.CellToTheta(start - 0.5f), thetaEnd = full ? Mathf.PI * 2f : CylMath.CellToTheta(start + len - 0.5f),
         };
     }
-
-    // Formula stages keep their platform breaker (on tier 1 from BreakerFirstStage) busy: their tier-1 platforms are breakable.
-    public static bool FormulaBreakable(int stage, int tier) => tier == 1 && stage >= GameConstants.BreakerFirstStage && !GameManager.GetStageInfo(stage).isBoss;
 
     // Formula layout (stages without a LevelData asset): (tier, start cell, length) in spawn order, ground excluded.
     public static List<(int tier, int start, int len)> FormulaPlatforms(int stage, int cells)

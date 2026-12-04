@@ -118,6 +118,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("내려치기 (초)")] public float BreakerSwingTime = 0.15f;
     [Tooltip("파괴 후 다음 파괴까지 (초)")] public float BreakerCooldown = 3f;
     [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 5f;
+    [Tooltip("노란 플랫폼: 플레이어가 그 위에 이만큼(초) 계속 서 있으면 부서짐 (그동안 깜박임, 내려가면 처음부터 다시 셈)")] public float YellowStandTime = 1f;
     [Tooltip("움직이는 플랫폼 테두리 색 (16진수 RGB, 보통 플랫폼은 하늘색)")] public int MovingPlatformRim = 0x2dd4bf;
     public int ScoreBreaker = 200;
 
@@ -184,7 +185,6 @@ public class GameTuning : ScriptableObject
     [Tooltip("한 바퀴 돌진 경고 링 높이 (바닥 윗면 위, z-fighting 방지)")] public float KingLapWarnHeight = 0.03f;
     [Tooltip("한 바퀴 돌진 중 Walk 애니메이션 배속 (거미 Walk 배속에 곱함)")] public float KingLapAnimSpeed = 2.5f;
     [Tooltip("착지 웅크림(Pounce 클립)을 이만큼(초) 보여준 뒤 다시 걷기·서기로")] public float KingLandingHold = 0.6f;
-    [Tooltip("'보스가 다가오면' 조건의 노란 플랫폼: 왕거미가 플랫폼 끝에서 이 거리(칸) 안에 들어오면 부서짐 (5초 뒤 복구, 또 다가오면 또 부서짐)")] public float KingBreakRange = 2f;
 
     [Header("보스 (지상)")]
     [Tooltip("체력 = 기본 + 월드당 × (월드-1)")] public int BossBaseHp = 30;

@@ -1,26 +1,48 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Platform breaker: patrols its platform; when the player stands on the neighbouring platform of the same tier it walks to
-// the end of its platform facing it, raises the hammer (BreakerTellTime) and slams it down; the target (blinking since the
-// decision) breaks on impact - even if the player already left.
+// Platform breaker: patrols its platform; when the player stands on one of its target platforms (normal platforms picked in
+// the level editor; formula stages: the next platform left and right on its tier) it walks to the end of its platform on that
+// side, raises the hammer (BreakerTellTime) and slams it down; the target (blinking since the decision) breaks on impact -
+// even if the player already left. It never breaks yellow platforms, the floor or its own platform.
+// Yellow platforms break by fixed rules instead (UpdateBreakConditions): the player stands on one YellowStandTime s, all the
+// enemies that started on it die, or a boss passes over / under / through it.
 // Smashed platforms vanish (not landable, everything on them falls) and come back PlatformRespawnTime later.
 // Platforms are one-way (land from above only), so a platform reappearing can never trap anyone inside it.
 public partial class StageController
 {
     readonly List<(Platform p, float t)> smashed = new List<(Platform, float)>();
     readonly List<(Platform p, Enemy e)> riders = new List<(Platform, Enemy)>(); // enemies that started on a yellow platform
+    Platform standPlat; float standTime; // yellow platform the player is standing on, and for how long
 
-    void SpawnBreaker(Platform p, float theta, int dir)
+    void SpawnBreaker(Platform p, float theta, int dir, List<Platform> targets)
     {
+        targets.RemoveAll(t => t == null || t == p || t.isFullRing || t.breakable); // never the floor, its own or a yellow one
         var e = new Enemy
         {
-            breaker = true, theta = theta, y = p.y, plat = p, dir = dir,
+            breaker = true, theta = theta, y = p.y, plat = p, dir = dir, breakTargets = targets,
             hp = GameTuning.I.BreakerHp, speed = CylMath.Rad(GameTuning.I.BreakerSpeed),
         };
         BuildBreakerMesh(e);
         enemies.Add(e);
     }
+
+    // Level breaker: the platforms holding its target cells (LevelEnemy.breakTargets), each once.
+    static List<Platform> BreakerTargets(LevelEnemy le, World world)
+    {
+        var list = new List<Platform>();
+        if (le.breakTargets != null)
+            foreach (var c in le.breakTargets)
+            {
+                var t = world.PlatformAtBase(CylMath.CellToTheta(c.x), c.y * GameConstants.TierSpacing);
+                if (t != null && !list.Contains(t)) list.Add(t);
+            }
+        return list;
+    }
+
+    // Formula stages (no level asset): the next platform left and right of its own on the same tier (may be null / the same one).
+    public static List<Platform> FormulaBreakerTargets(List<Platform> plats, Platform own) =>
+        new List<Platform> { NeighbourOnTier(plats, own, 1), NeighbourOnTier(plats, own, -1) };
 
     // Look: Prefabs/PlatformBreaker (Phantom Halo model from monster.blend): Walk/Idle clips, and the code scrubs its Smash
     // clip so the raise fills the tell and the hammer lands exactly at the end of the swing.
@@ -55,16 +77,17 @@ public partial class StageController
         if (!e.anim.IsPlaying(clip)) e.anim.CrossFade(clip, 0.15f);
     }
 
-    // The player's platform if they stand on the next platform left or right of the breaker's, same tier; else null.
+    // The player's platform if it is one of the breaker's targets (side = which end of its own platform faces it); else null.
+    // A breaker on the floor has no platform end to stand at, so it never smashes.
     static Platform BreakTargetFor(Enemy e, PlayerController player, World world, out int side)
     {
         side = 0;
-        if (e.plat == null || e.plat.isFullRing || !player.OnGround || Mathf.Abs(player.Y - e.plat.y) > 0.1f) return null;
+        if (e.plat == null || e.plat.isFullRing || e.breakTargets == null || e.breakTargets.Count == 0 || !player.OnGround) return null;
         var standing = PlatformAt(world, player.Theta, player.Y);
-        if (standing == null || standing == e.plat || standing.isFullRing || !standing.breakable) return null; // only yellow platforms break
-        foreach (int d in new[] { 1, -1 })
-            if (NeighbourOnTier(world.Platforms, e.plat, d) == standing) { side = d; return standing; }
-        return null;
+        if (standing == null || standing == e.plat || !e.breakTargets.Contains(standing)) return null;
+        float mid = CylMath.WrapAngle(standing.thetaStart + CylMath.AngleDiff(standing.thetaEnd, standing.thetaStart) * 0.5f);
+        side = CylMath.AngleDiff(mid, e.theta) >= 0f ? 1 : -1;
+        return standing;
     }
 
     // Next platform of the same tier beyond `own` in direction `side` (+1/-1); smashed ones still count.
@@ -108,7 +131,7 @@ public partial class StageController
                 {
                     e.anim["Smash"].speed = 1f; // play the recovery from the impact frame
                     float hit = e.dir > 0 ? e.breakTarget.thetaStart : e.breakTarget.thetaEnd; // target's near edge
-                    SpawnExplosion(hit, e.y + 0.2f, 0xfbbf24, 12);
+                    SpawnExplosion(hit, e.breakTarget.y + 0.2f, 0xfbbf24, 12);
                     SmashPlatform(e.breakTarget);
                     e.breakTarget = null;
                     e.breakCooldown = GameTuning.I.BreakerCooldown;
@@ -140,7 +163,7 @@ public partial class StageController
 
     void SmashPlatform(Platform p)
     {
-        if (p.broken) return; // a condition and a hammer on the same platform
+        if (p.broken) return; // two rules (or a rule and a hammer) on the same platform
         p.broken = true;
         p.mesh.SetActive(false);
         smashed.Add((p, GameTuning.I.PlatformRespawnTime));
@@ -160,32 +183,45 @@ public partial class StageController
         }
     }
 
-    // Level conditions on yellow platforms (LevelPlatform.breakOn): each breaks once when its condition first holds.
-    void UpdateBreakConditions()
+    // Yellow platforms, one rule set for all: each breaks (and comes back PlatformRespawnTime later) when
+    // 1. the player has stood on it YellowStandTime s in a row (it blinks meanwhile; stepping off resets the count),
+    // 2. every enemy that started on it is dead (once; never if none started there),
+    // 3. a boss (ground boss, flying boss, king spider) is over, under or in it (every time it passes).
+    void UpdateBreakConditions(PlayerController player, float dt)
     {
-        foreach (var p in World.Instance.Platforms)
+        var world = World.Instance;
+        var on = player.OnGround ? PlatformAt(world, player.Theta, player.Y) : null;
+        if (on != null && !on.breakable) on = null;
+        if (on != standPlat)
         {
-            if (!p.breakable || p.breakOn == PlatformBreak.None) continue;
-            if (p.breakOn == PlatformBreak.KingNear) { if (!p.broken && KingNear(p)) SmashPlatform(p); continue; } // every time it comes close
-            if (p.breakFired) continue;
-            bool now = p.breakOn == PlatformBreak.AllEnemiesDead ? enemies.Count == 0 && boss == null
-                : p.breakOn == PlatformBreak.KeyTaken ? KeyState == KeyStage.Collected
-                : p.breakOn == PlatformBreak.EnemiesOnItDead ? RidersDead(p)
-                : stageTime >= p.breakAfter;
-            if (!now) continue;
-            p.breakFired = true;
-            if (!p.broken) SmashPlatform(p);
+            if (standPlat != null && standPlat.mesh != null && !standPlat.broken) standPlat.mesh.SetActive(true); // stepped off in time: stop blinking
+            standPlat = on; standTime = 0f;
+        }
+        if (standPlat != null)
+        {
+            standTime += dt;
+            standPlat.mesh.SetActive(Mathf.Repeat(standTime * 8f, 1f) < 0.6f);
+            if (standTime >= GameTuning.I.YellowStandTime) { var p = standPlat; standPlat = null; SmashPlatform(p); }
+        }
+        foreach (var p in world.Platforms)
+        {
+            if (!p.breakable || p.broken) continue;
+            if (!p.breakFired && RidersDead(p)) { p.breakFired = true; SmashPlatform(p); }
+            else if (BossPasses(p)) SmashPlatform(p);
         }
     }
 
-    // The king spider within KingBreakRange cells of p's ends (or under / over it), and not standing on p itself.
-    bool KingNear(Platform p)
+    // A boss body horizontally over, under or in p, at any height. The king standing on p itself does not count.
+    bool BossPasses(Platform p)
     {
+        var g = GameTuning.I;
+        if (boss != null && Overlaps(p, boss.theta, CylMath.Arc(g.BossContactArc))) return true;
         if (king == null || (!king.airborne && king.plat == p && Mathf.Abs(king.y - p.y) < 0.05f)) return false;
-        float d = CylMath.IsAngleInArc(king.theta, p.thetaStart, p.thetaEnd, p.isFullRing) ? 0f
-            : Mathf.Min(Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaStart)), Mathf.Abs(CylMath.AngleDiff(king.theta, p.thetaEnd))) * CylMath.PlayRadius;
-        return d <= GameTuning.I.KingBreakRange;
+        return Overlaps(p, king.theta, CylMath.Arc(g.EnemyContactArc * king.hitScale));
     }
+
+    static bool Overlaps(Platform p, float theta, float half) => CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing)
+        || Mathf.Min(Mathf.Abs(CylMath.AngleDiff(theta, p.thetaStart)), Mathf.Abs(CylMath.AngleDiff(theta, p.thetaEnd))) < half;
 
     // Every enemy that started on p is dead (none started there: never).
     bool RidersDead(Platform p)

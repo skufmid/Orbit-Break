@@ -110,11 +110,7 @@ public partial class StageController
         b.anim.CrossFade(clip, 0.15f);
         b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;
 
-        float half = CylMath.Arc(g.BossContactArc);
-        foreach (var p in world.Platforms) // body overlaps a yellow platform (walks into / under it, or stands on it): smash it
-            if (p.breakable && !p.broken && p.y > b.y - 0.05f && p.y - p.thickness < b.y + g.BossContactTop
-                && (CylMath.IsAngleInArc(b.theta, p.thetaStart, p.thetaEnd, p.isFullRing) || Mathf.Min(Mathf.Abs(CylMath.AngleDiff(b.theta, p.thetaStart)), Mathf.Abs(CylMath.AngleDiff(b.theta, p.thetaEnd))) < half))
-                SmashPlatform(p);
+        float half = CylMath.Arc(g.BossContactArc); // (yellow platforms it passes break in UpdateBreakConditions)
 
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < half && player.Y >= b.y - g.BossContactBottom && player.Y <= b.y + g.BossContactTop)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");

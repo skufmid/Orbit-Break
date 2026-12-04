@@ -134,7 +134,7 @@ public class World : MonoBehaviour
 
         var ground = MakePlatform(0, 0, cells);
         Platforms.Add(ground);
-        CreateCurvedPlatformMesh(ground, 0x0f172a, 0x0ea5e9);
+        CreateCurvedPlatformMesh(ground, 0x0f172a, 0x0ea5e9, KitLook.Ring);
 
         var list = new List<LevelPlatform>();
         if (level != null) list.AddRange(level.platforms);
@@ -148,15 +148,15 @@ public class World : MonoBehaviour
                 var c = MakePlatform(lp.tier, lp.start, lp.length);
                 c.thickness = GameTuning.I.CeilingThickness; // top at the tier line, hangs down from it
                 Ceilings.Add(c);
-                CreateCurvedPlatformMesh(c, 0x0b1020, 0xf97316); // near-black slab, orange rim = "no way up"
+                CreateCurvedPlatformMesh(c, 0x0b1020, 0xf97316, KitLook.Tile); // near-black slab, orange rim = "no way up"
                 continue;
             }
             if (lp.moving && lp.moveCells != 0 && lp.moveSpeed > 0f) { AddMovingPlatform(lp); continue; }
             var p = MakePlatform(lp.tier, lp.start, lp.length);
             p.breakable = lp.breakable;
             Platforms.Add(p);
-            if (p.breakable) CreateCurvedPlatformMesh(p, 0xca8a04, 0xfde047); // yellow = breakable
-            else CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8);
+            if (p.breakable) CreateCurvedPlatformMesh(p, 0xca8a04, 0xfde047, KitLook.Disc); // yellow = breakable
+            else CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8, KitLook.Arc);
             if (lp.tier == topTier) TopTierPlatforms.Add(p);
         }
         if (level != null)
@@ -212,7 +212,7 @@ public class World : MonoBehaviour
             baseStart = b.thetaStart, baseEnd = b.thetaEnd, baseY = b.y,
         };
         Platforms.Add(m);
-        CreateCurvedPlatformMesh(m, 0x1e293b, GameTuning.I.MovingPlatformRim); // same block, its own rim colour
+        CreateCurvedPlatformMesh(m, 0x1e293b, GameTuning.I.MovingPlatformRim, KitLook.Arc); // same block, its own rim colour
         PlaceMovingPlatform(m, m.Offset(0f));
         m.dTheta = m.dy = 0f;
     }
@@ -468,32 +468,60 @@ public class World : MonoBehaviour
         return m;
     }
 
-    // Kit look (jsp_cyber_kit ledge): Platform_Top / Platform_Side textures tinted per variant (key = block + rim colour).
-    readonly Dictionary<(int, int, bool), Material> kitMatCache = new Dictionary<(int, int, bool), Material>();
+    // Kit platform looks (jsp_cyber_kit JSP_Platform_*), rebuilt along each platform so footprint and tiling stay exact:
+    // Arc = ordinary/moving platforms (circuit-rect top, glowing outer rim, light flowing on the outer face),
+    // Ring = the floor ring (same top, rims on both edges, violet flow), Disc = yellow breakable ones (kaleido top, dense flow),
+    // Tile = ceiling pieces (circuit-rect underside split into one glowing-edged tile per cell).
+    enum KitLook { Arc, Ring, Disc, Tile }
 
-    Material KitMat(int colorHex, int rimHex, bool top)
+    readonly Dictionary<(KitLook, int, int), Material> kitTopCache = new Dictionary<(KitLook, int, int), Material>();
+    readonly Dictionary<(KitLook, int), Material> kitFlowCache = new Dictionary<(KitLook, int), Material>();
+
+    static Material LoadKit(string name)
     {
-        if (kitMatCache.TryGetValue((colorHex, rimHex, top), out var m)) return m;
-        var path = top ? "Prefabs/Materials/Platform_Top" : "Prefabs/Materials/Platform_Side";
-        var src = Resources.Load<Material>(path);
-        if (src == null) throw new MissingReferenceException($"[OrbitBreaker] 머티리얼이 없습니다: Assets/Resources/{path}.mat");
-        m = new Material(src) { color = GameConstants.Hex(colorHex) * 1.35f }; // greyscale kit texture (~0.75) times the old block colour
-        m.SetColor("_EmissionColor", GameConstants.Hex(rimHex) * 1.5f); // the kit's light dashes take the rim colour
-        return kitMatCache[(colorHex, rimHex, top)] = m;
+        var src = Resources.Load<Material>("Prefabs/Materials/" + name);
+        if (src == null) throw new MissingReferenceException($"[OrbitBreaker] 머티리얼이 없습니다: Assets/Resources/Prefabs/Materials/{name}.mat");
+        return src;
+    }
+
+    // Top (or Tile underside): kit texture tinted by the variant colour, its light marks in the rim colour.
+    Material KitTop(KitLook look, int colorHex, int rimHex)
+    {
+        if (kitTopCache.TryGetValue((look, colorHex, rimHex), out var m)) return m;
+        m = new Material(LoadKit(look == KitLook.Disc ? "PlatKit_Kaleido" : "PlatKit_Rects")) { color = GameConstants.Hex(colorHex) * 2.2f }; // dark kit texture lifted to the variant colour
+        m.SetColor("_EmissionColor", GameConstants.Hex(rimHex) * 1.3f);
+        return kitTopCache[(look, colorHex, rimHex)] = m;
+    }
+
+    // Additive light pulses on the outer face (the kit's Flow material), in the rim colour.
+    Material KitFlow(KitLook look, int rimHex)
+    {
+        if (kitFlowCache.TryGetValue((look, rimHex), out var m)) return m;
+        m = new Material(LoadKit(look == KitLook.Disc ? "PlatKit_FlowDense" : "PlatKit_FlowSparse"));
+        var c = look == KitLook.Ring ? GameConstants.Hex(0xa78bfa) : GameConstants.Hex(rimHex); // floor ring: the kit's violet flow
+        m.SetColor("_Color", c);
+        m.SetColor("_HotColor", Color.Lerp(c, Color.white, 0.75f));
+        m.SetFloat("_Speed", GameTuning.I.TowerFlowSpeed);
+        m.SetFloat("_Intensity", GameTuning.I.PlatformFlowIntensity);
+        return kitFlowCache[(look, rimHex)] = m;
     }
 
     // One mesh per platform in world space (a moving platform turns/lifts its object). Same footprint as before: top at p.y,
-    // p.thickness deep, CylRadius-0.05 .. CylRadius+1.35. Textures repeat once per cell (u = cells along the walk circle,
-    // whole numbers at cell edges), so any length has no seam. Submeshes: top, sides/bottom/ends, unlit rim strip.
-    void CreateCurvedPlatformMesh(Platform p, int colorHex, int rimHex)
+    // p.thickness deep, CylRadius-0.05 .. CylRadius+1.35. Kit textures are square, about one platform width (1.4) per repeat,
+    // and a whole number of repeats goes round the ring at any cell count, so nothing seams (full rings included).
+    // Submeshes: 0 top, 1 sides/bottom/ends (variant colour), 2 unlit rim / tile edges, 3 additive flow on the outer face.
+    void CreateCurvedPlatformMesh(Platform p, int colorHex, int rimHex, KitLook look)
     {
-        const float RimW = 0.1f, RimH = 0.07f;
+        const float RimW = 0.1f, RimH = 0.07f, SeamW = 0.05f;
         float innerR = CylMath.CylRadius - 0.05f, outerR = CylMath.CylRadius + 1.35f, rimR = outerR - RimW;
+        bool innerRim = look == KitLook.Ring;
+        float topIn = innerRim ? innerR + RimW : innerR;
         float arcLen = p.isFullRing ? Mathf.PI * 2f : CylMath.WrapAngle(p.thetaEnd - p.thetaStart);
         float start = p.isFullRing ? 0f : p.thetaStart, top = p.y, bot = p.y - p.thickness, lip = top - RimH;
+        float f = Mathf.Max(1f, Mathf.Round(CylMath.Cells / 1.4f)) / CylMath.Cells; // texture repeats per cell (whole number per lap)
         int segs = Mathf.Max(4, Mathf.CeilToInt(arcLen * CylMath.PlayRadius * 4f)); // 4 per cell
         var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>();
-        var tri = new[] { new List<int>(), new List<int>(), new List<int>() };
+        var tri = new[] { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
         // Quad a-b-c-d with per-corner normals; winding picked so the face shows on its normal's side.
         void Quad(int sub, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
@@ -505,28 +533,47 @@ public class World : MonoBehaviour
             else tri[sub].AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
         }
         Vector3 P(float th, float y, float r) => CylMath.CylToWorld(th, y, r);
+        float V(float r) => (r - innerR) * f; // across the width, same scale as along it (1 unit = 1 cell)
 
         for (int i = 0; i < segs; i++)
         {
             float a0 = start + arcLen * i / segs, a1 = start + arcLen * (i + 1) / segs;
-            float u0 = (a0 - start) * CylMath.PlayRadius, u1 = (a1 - start) * CylMath.PlayRadius;
+            float c0 = (a0 - start) * CylMath.PlayRadius, c1 = (a1 - start) * CylMath.PlayRadius; // cells from the start edge
+            float u0 = c0 * f, u1 = c1 * f;
             Vector3 o0 = CylMath.Outward(a0), o1 = CylMath.Outward(a1);
-            float sideTop = (lip - bot) / (top - bot);
-            // top (kit top texture: u along the ring, v inner -> outer)
-            Quad(0, P(a0, top, innerR), P(a1, top, innerR), P(a1, top, rimR), P(a0, top, rimR), Vector3.up, Vector3.up, Vector3.up, Vector3.up,
-                new Vector2(u0, 0f), new Vector2(u1, 0f), new Vector2(u1, 1f), new Vector2(u0, 1f));
-            // outer side below the rim, inner side, bottom (kit side texture)
+            float vb = 0f, vl = (lip - bot) * f;
+            // top (kit texture: u along the ring, v inner -> outer)
+            Quad(0, P(a0, top, topIn), P(a1, top, topIn), P(a1, top, rimR), P(a0, top, rimR), Vector3.up, Vector3.up, Vector3.up, Vector3.up,
+                new Vector2(u0, V(topIn)), new Vector2(u1, V(topIn)), new Vector2(u1, V(rimR)), new Vector2(u0, V(rimR)));
+            // outer side below the rim (+ its flow overlay), inner side, bottom (Tile: kit texture underneath)
             Quad(1, P(a0, bot, outerR), P(a1, bot, outerR), P(a1, lip, outerR), P(a0, lip, outerR), o0, o1, o1, o0,
-                new Vector2(u0, 0f), new Vector2(u1, 0f), new Vector2(u1, sideTop), new Vector2(u0, sideTop));
+                new Vector2(u0, vb), new Vector2(u1, vb), new Vector2(u1, vl), new Vector2(u0, vl));
+            Quad(3, P(a0, bot, outerR), P(a1, bot, outerR), P(a1, lip, outerR), P(a0, lip, outerR), o0, o1, o1, o0,
+                new Vector2(u0, vb), new Vector2(u1, vb), new Vector2(u1, vl), new Vector2(u0, vl));
             Quad(1, P(a0, bot, innerR), P(a0, top, innerR), P(a1, top, innerR), P(a1, bot, innerR), -o0, -o0, -o1, -o1,
                 new Vector2(u0, 0f), new Vector2(u0, 1f), new Vector2(u1, 1f), new Vector2(u1, 0f));
-            Quad(1, P(a0, bot, innerR), P(a0, bot, outerR), P(a1, bot, outerR), P(a1, bot, innerR), Vector3.down, Vector3.down, Vector3.down, Vector3.down,
-                new Vector2(u0, 0f), new Vector2(u0, 1f), new Vector2(u1, 1f), new Vector2(u1, 0f));
-            // rim strip: top band and outer lip
+            Quad(look == KitLook.Tile ? 0 : 1, P(a0, bot, innerR), P(a0, bot, outerR), P(a1, bot, outerR), P(a1, bot, innerR), Vector3.down, Vector3.down, Vector3.down, Vector3.down,
+                new Vector2(u0, V(innerR)), new Vector2(u0, V(outerR)), new Vector2(u1, V(outerR)), new Vector2(u1, V(innerR)));
+            // rim strip: top band and outer lip (Ring: the same on the inner edge)
             Quad(2, P(a0, top, rimR), P(a1, top, rimR), P(a1, top, outerR), P(a0, top, outerR), Vector3.up, Vector3.up, Vector3.up, Vector3.up,
                 Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
             Quad(2, P(a0, lip, outerR), P(a1, lip, outerR), P(a1, top, outerR), P(a0, top, outerR), o0, o1, o1, o0,
                 Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            if (innerRim)
+                Quad(2, P(a0, top, innerR), P(a1, top, innerR), P(a1, top, topIn), P(a0, top, topIn), Vector3.up, Vector3.up, Vector3.up, Vector3.up,
+                    Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+        }
+        if (look == KitLook.Tile) // one glowing edge per cell boundary on the underside (the kit tile's light frame), just below it
+        {
+            float yb = bot - 0.004f;
+            int seams = Mathf.RoundToInt(arcLen * CylMath.PlayRadius) + (p.isFullRing ? 0 : 1);
+            for (int k = 0; k < seams; k++)
+            {
+                float th = start + k / CylMath.PlayRadius, h = SeamW / CylMath.PlayRadius;
+                if (!p.isFullRing && (th - h < start - 1e-4f || th + h > start + arcLen + 1e-4f)) th = Mathf.Clamp(th, start + h, start + arcLen - h);
+                Quad(2, P(th - h, yb, innerR), P(th - h, yb, outerR), P(th + h, yb, outerR), P(th + h, yb, innerR), Vector3.down, Vector3.down, Vector3.down, Vector3.down,
+                    Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            }
         }
         if (!p.isFullRing) // end caps
             foreach (var (th, dir) in new[] { (start, -1f), (start + arcLen, 1f) })
@@ -539,12 +586,12 @@ public class World : MonoBehaviour
         var mesh = new Mesh { name = "KitPlatform" };
         if (v.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv);
-        mesh.subMeshCount = 3;
-        for (int k = 0; k < 3; k++) mesh.SetTriangles(tri[k], k);
+        mesh.subMeshCount = 4;
+        for (int k = 0; k < 4; k++) mesh.SetTriangles(tri[k], k);
         mesh.RecalculateTangents();
         mesh.RecalculateBounds();
         var go = Build.MeshObject("Platform", platformRoot, mesh, null);
-        go.GetComponent<MeshRenderer>().sharedMaterials = new[] { KitMat(colorHex, rimHex, true), KitMat(colorHex, rimHex, false), CachedMat(rimHex, false) };
+        go.GetComponent<MeshRenderer>().sharedMaterials = new[] { KitTop(look, colorHex, rimHex), CachedMat(colorHex, true), CachedMat(rimHex, false), KitFlow(look, rimHex) };
         p.mesh = go;
     }
 

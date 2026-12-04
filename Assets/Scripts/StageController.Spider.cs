@@ -47,7 +47,7 @@ public partial class StageController
     }
 
     // Climb / hang / drop under a platform minTiers..maxTiers above. Returns false while the spider is on its feet and free
-    // to do its own thing (state 0). Climb and drop take SpiderClimbTime / SpiderDropTime per tier of the gap.
+    // to do its own thing (state 0). Climb and drop both take SpiderClimbTime per tier of the gap (same speed up and down).
     bool SpiderDodge(Enemy e, World world, float dt, int minTiers, int maxTiers)
     {
         var g = GameTuning.I;
@@ -69,7 +69,7 @@ public partial class StageController
         float hang = e.kingSpider ? KingHang(e) : g.SpiderHangHeight + (gap - 1) * GameConstants.TierSpacing; // the body ends up under that platform, as for one tier
         if (e.state == 1 && (e.lift += hang / (g.SpiderClimbTime * gap) * dt) >= hang) { e.lift = hang; e.state = 2; e.stateTimer = g.SpiderHangTime; }
         else if (e.state == 2 && (e.stateTimer -= dt) <= 0f) e.state = 3; // fixed hang: a shot timed for the drop gets it
-        else if (e.state == 3 && (e.lift -= hang / (g.SpiderDropTime * gap) * dt) <= 0f)
+        else if (e.state == 3 && (e.lift -= hang / (g.SpiderClimbTime * gap) * dt) <= 0f)
         {
             e.lift = 0f; e.state = 0;
             e.anim.CrossFade("Walk", 0.1f);

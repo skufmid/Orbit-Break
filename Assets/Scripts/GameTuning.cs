@@ -133,9 +133,8 @@ public class GameTuning : ScriptableObject
     public int SpiderHp = 4;
     [Tooltip("순찰 (칸/초)")] public float SpiderSpeed = 3f;
     [Tooltip("정면에서 오는 내 탄이 이 시간(초) 안에 닿으면 바로 위 플랫폼 밑으로 피한다 (뒤에서 오는 탄은 모른다)")] public float SpiderSenseTime = 0.5f;
-    [Tooltip("천장에 붙는 시간 (초)")] public float SpiderClimbTime = 0.15f;
+    [Tooltip("천장으로 오르는 시간 = 내려오는 시간 (초, 층 차이 1층마다; 거미·왕거미 공통). 예전 오르기 0.15·내리기 0.5")] public float SpiderClimbTime = 0.1154f;
     [Tooltip("매달려 있는 시간 (초). 그동안 온 탄은 아래로 지나가고, 시간이 끝나면 무조건 내려온다")] public float SpiderHangTime = 0.7f;
-    [Tooltip("내려오는 시간 (초). 이 동안은 다시 못 붙는다")] public float SpiderDropTime = 0.5f;
     [Tooltip("매달렸을 때 몸 판정이 올라가는 높이 (1.1 넘으면 같은 층 탄을 피함)")] public float SpiderHangHeight = 1.5f;
     [Tooltip("크기 배수 (보이는 크기와 맞는 판정 함께, 프리팹 Spider 루트 크기와 같게)")] public float SpiderScale = 0.7f;
     [Tooltip("거꾸로 붙을 수 있는 위 플랫폼: 최소 층 차이 (가장 가까운 것)")] public int SpiderClingMinTiers = 1;

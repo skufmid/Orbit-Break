@@ -51,7 +51,9 @@ public partial class StageController
             if (b.attackElapsed < g.BossChargeTell) { b.dir = toward; clip = "Attack3_Stomp"; } // tell: stands and stomps, eye red
             else if (b.attackFired == 2) // dash ended: slides on, slowing down (ease-out), same locked direction
             {
-                clip = "Run";
+                clip = b.anim["Idle"] != null ? "Idle" : "Walk"; // feet planted while the body skids: reads as a slide, not more running
+                if (Random.value < dt * 30f) // dust kicked up at the front foot, outside the body mesh
+                    SpawnExplosion(b.theta + b.dir * CylMath.Arc(g.BossContactArc), b.y + 0.35f, 0xd6d3d1, 2);
                 float T = Mathf.Max(g.BossChargeSlideTime, 0.01f);
                 float u0 = 1f - b.chargeLeft / T; b.chargeLeft -= dt; float u1 = Mathf.Min(1f - b.chargeLeft / T, 1f);
                 float stepS = g.BossChargeSlide * ((1f - u0) * (1f - u0) - (1f - u1) * (1f - u1));
@@ -81,7 +83,7 @@ public partial class StageController
                 if (!blocked) b.theta = next;
                 b.chargeLeft -= stepC;
                 if (blocked) { b.attackFired = 3; b.chargeLeft = g.BossChargeRecover; } // a wall: no slide
-                else if (b.chargeLeft <= 0f) { b.attackFired = 2; b.chargeLeft = g.BossChargeSlideTime; SpawnExplosion(b.theta, b.y + 0.15f, 0x9ca3af, 6); } // feet dust
+                else if (b.chargeLeft <= 0f) { b.attackFired = 2; b.chargeLeft = g.BossChargeSlideTime; SpawnExplosion(b.theta + b.dir * CylMath.Arc(g.BossContactArc), b.y + 0.35f, 0xd6d3d1, 8); } // dust burst at the front foot
             }
         }
         else

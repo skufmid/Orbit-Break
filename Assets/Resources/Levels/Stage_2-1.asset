@@ -13,72 +13,126 @@ MonoBehaviour:
   m_Name: Stage_2-1
   m_EditorClassIdentifier: Assembly-CSharp::LevelData
   cells: 36
-  playerCell: 0
+  playerCell: 1
   playerTier: 0
-  exitCell: 8
+  exitCell: 21
   exitTier: 3
   platforms:
   - tier: 1
     start: 4
     length: 4
+    breakable: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 1
     start: 24
     length: 6
+    breakable: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 2
     start: 12
-    length: 4
+    length: 5
+    breakable: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 2
     start: 28
     length: 5
+    breakable: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
     start: 5
     length: 5
+    breakable: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
-    start: 17
-    length: 2
+    start: 20
+    length: 4
+    breakable: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   enemies:
-  - type: 4
-    cell: 18
+  - type: 1
+    cell: 7
+    tier: 3
+    dir: -1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+    breakTargets: []
+  - type: 1
+    cell: 8
     tier: 3
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
+    breakTargets: []
+  - type: 4
+    cell: 12
+    tier: 2
+    dir: -1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+    breakTargets: []
   - type: 1
-    cell: 26
+    cell: 14
+    tier: 2
+    dir: -1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+    breakTargets: []
+  - type: 3
+    cell: 25
     tier: 1
     dir: -1
     shieldSide: -1
     stationary: 0
     tierHop: 0
-  - type: 0
-    cell: 6
-    tier: 0
+    breakTargets: []
+  - type: 4
+    cell: 28
+    tier: 1
     dir: 1
     shieldSide: -1
     stationary: 0
     tierHop: 0
-  - type: 1
-    cell: 31
-    tier: 2
-    dir: 1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  - type: 1
-    cell: 14
-    tier: 2
-    dir: 1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-  mirrors:
-  - cell: 16
-    tier: 0
-    slash: 1
-  walls:
-  - cell: 5
-    row: 6
-    tier: 0
-    height: 2
+    breakTargets: []
+  mirrors: []
+  walls: []
   hearts: []
+  ramps: []
+  spikes:
+  - cell: 11
+    tier: 0
+  - cell: 12
+    tier: 0
+  - cell: 17
+    tier: 0
+  - cell: 18
+    tier: 0
+  - cell: 19
+    tier: 0

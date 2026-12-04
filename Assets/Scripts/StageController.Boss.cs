@@ -56,7 +56,9 @@ public partial class StageController
                     SpawnExplosion(b.theta + b.dir * CylMath.Arc(g.BossContactArc), b.y + 0.35f, 0xd6d3d1, 2);
                 float T = Mathf.Max(g.BossChargeSlideTime, 0.01f);
                 float u0 = 1f - b.chargeLeft / T; b.chargeLeft -= dt; float u1 = Mathf.Min(1f - b.chargeLeft / T, 1f);
-                float stepS = g.BossChargeSlide * ((1f - u0) * (1f - u0) - (1f - u1) * (1f - u1));
+                // distance covered = D * (1 - (1-u)^k); k picked so the start speed equals the dash speed (sheds most speed early, then creeps)
+                float k = Mathf.Max(g.BossChargeSpeed * T / Mathf.Max(g.BossChargeSlide, 0.01f), 1f);
+                float stepS = g.BossChargeSlide * (Mathf.Pow(1f - u0, k) - Mathf.Pow(1f - u1, k));
                 float next = CylMath.WrapAngle(b.theta + b.dir * CylMath.Rad(stepS));
                 bool blocked = world.WallBlocks(next, b.y, g.BossContactTop);
                 if (!blocked) b.theta = next;

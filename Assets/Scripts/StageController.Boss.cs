@@ -49,7 +49,18 @@ public partial class StageController
         {
             b.attackElapsed += dt;
             if (b.attackElapsed < g.BossChargeTell) { b.dir = toward; clip = "Attack3_Stomp"; } // tell: stands and stomps, eye red
-            else if (b.attackFired == 2) // after the dash: stands still, facing the dash direction (no turning)
+            else if (b.attackFired == 2) // dash ended: slides on, slowing down (ease-out), same locked direction
+            {
+                clip = "Run";
+                float T = Mathf.Max(g.BossChargeSlideTime, 0.01f);
+                float u0 = 1f - b.chargeLeft / T; b.chargeLeft -= dt; float u1 = Mathf.Min(1f - b.chargeLeft / T, 1f);
+                float stepS = g.BossChargeSlide * ((1f - u0) * (1f - u0) - (1f - u1) * (1f - u1));
+                float next = CylMath.WrapAngle(b.theta + b.dir * CylMath.Rad(stepS));
+                bool blocked = world.WallBlocks(next, b.y, g.BossContactTop);
+                if (!blocked) b.theta = next;
+                if (blocked || b.chargeLeft <= 0f) { b.attackFired = 3; b.chargeLeft = g.BossChargeRecover; }
+            }
+            else if (b.attackFired == 3) // after the slide: stands still, facing the dash direction (no turning)
             {
                 clip = b.anim["Idle"] != null ? "Idle" : "Walk";
                 b.chargeLeft -= dt; // reused as the recovery timer
@@ -61,7 +72,7 @@ public partial class StageController
                 if (b.attackFired == 0) // locks the direction and the distance: through the player's spot + overshoot
                 {
                     b.attackFired = 1;
-                    b.chargeLeft = Mathf.Min(Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) * CylMath.PlayRadius + g.BossChargeOvershoot, CylMath.Cells / 2f);
+                    b.chargeLeft = Mathf.Min((Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) * CylMath.PlayRadius + g.BossChargeOvershoot) * g.BossChargeDistanceScale, CylMath.Cells / 2f);
                     SoundFX.Jump();
                 }
                 float stepC = Mathf.Min(g.BossChargeSpeed * dt, b.chargeLeft);
@@ -69,7 +80,8 @@ public partial class StageController
                 bool blocked = world.WallBlocks(next, b.y, g.BossContactTop);
                 if (!blocked) b.theta = next;
                 b.chargeLeft -= stepC;
-                if (blocked || b.chargeLeft <= 0f) { b.attackFired = 2; b.chargeLeft = g.BossChargeRecover; }
+                if (blocked) { b.attackFired = 3; b.chargeLeft = g.BossChargeRecover; } // a wall: no slide
+                else if (b.chargeLeft <= 0f) { b.attackFired = 2; b.chargeLeft = g.BossChargeSlideTime; SpawnExplosion(b.theta, b.y + 0.15f, 0x9ca3af, 6); } // feet dust
             }
         }
         else

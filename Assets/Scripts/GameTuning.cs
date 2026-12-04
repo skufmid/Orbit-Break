@@ -196,6 +196,9 @@ public class GameTuning : ScriptableObject
     [Tooltip("돌진 예고: 멈춰서 발 구르기 (초)")] public float BossChargeTell = 0.7f;
     [Tooltip("돌진 속도 (칸/초)")] public float BossChargeSpeed = 16f;
     [Tooltip("돌진이 예고 끝 때 플레이어 자리를 지나 더 가는 거리 (칸). 벽에 닿으면 바로 멈춤")] public float BossChargeOvershoot = 3f;
+    [Tooltip("돌진 거리 배율: (플레이어 자리까지 + 지나가는 거리) × 이 값, 최대 반 바퀴. 1 = 예전 거리")] public float BossChargeDistanceScale = 2f;
+    [Tooltip("돌진 끝에 관성으로 더 미끄러지는 거리 (칸). 0 = 바로 멈춤. 벽에 닿으면 바로 멈춤")] public float BossChargeSlide = 1.5f;
+    [Tooltip("미끄러지는 시간 (초). 점점 느려짐")] public float BossChargeSlideTime = 0.3f;
     [Tooltip("돌진이 멈춘 뒤 제자리에 가만히 서 있는 시간 (초). 이동·방향 전환·공격 없음")] public float BossChargeRecover = 1f;
     [Tooltip("미사일 공격: 첫 발까지 (초)")] public float BossMissileTell = 0.4f;
     [Tooltip("미사일 수 (플레이어 쪽으로)")] public int BossMissileCount = 3;

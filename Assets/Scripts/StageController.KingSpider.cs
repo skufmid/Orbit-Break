@@ -7,7 +7,8 @@ using UnityEngine;
 // at that tier in the stage: floor only. Changing level = climb / drop at the spiders' shared speed (SpiderClimbTime per tier).
 // On its level it always walks toward the player (KingSpeed), never backs off. On the floor, unbreakable tier-1 platforms in
 // its way are hopped onto and run over (KingObstacleHopTime up / down); yellow ones it simply passes through (boss-pass rule
-// breaks them). On the ceiling its hit box already clears the tier below (KingCeilTier - 1) platform tops, so it needs no hop.
+// breaks them). On the ceiling it mirrors that: an unbreakable platform of the tier below (KingCeilTier - 1) in its way is hopped
+// down to, still upside down; it runs along that platform's underside and hops back up at its end (kingHop < 0 = that dip).
 // Between attacks a shot coming at its face sends it up to the ceiling (dodge); it stays there afterwards.
 // Every KingAttackInterval it attacks, alternating; each attack first moves it to the ceiling if the player stands at tier
 // KingHangLapMinTier or higher (and a ceiling exists), else to the floor:
@@ -53,6 +54,17 @@ public partial class StageController
         foreach (var p in world.Platforms) if (!p.isFullRing && !(p is MovingPlatform) && Mathf.Abs(p.y - y) < 0.1f) return p;
         foreach (var c in world.Ceilings) if (Mathf.Abs(c.y - y) < 0.1f) return c;
         return null;
+    }
+
+    // Ceiling level: how far below the ceiling hang it hangs from the underside of an unbreakable tier-(KingCeilTier - 1) platform
+    // overlapping its body here (it runs along under it), else 0.
+    float KingCeilObstacleDip(World world, Enemy e, float halfArc)
+    {
+        float y = (GameTuning.I.KingCeilTier - 1) * GameConstants.TierSpacing, dip = 0f;
+        foreach (var p in world.Platforms)
+            if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f && Overlaps(p, e.theta, halfArc))
+                dip = Mathf.Max(dip, (e.ceil.y - e.ceil.thickness) - (p.y - p.thickness));
+        return dip;
     }
 
     // Floor level: top of an unbreakable tier-1 platform overlapping its body here (it runs over it), else 0.
@@ -159,15 +171,19 @@ public partial class StageController
             }
         }
 
-        // Floor level: ride over unbreakable tier-1 platforms (hop on, run along, drop off)
-        if (e.lift <= 0f && e.state == 0)
-            e.kingHop = Mathf.MoveTowards(e.kingHop, KingObstacleTop(world, e.theta, halfArc), GameConstants.TierSpacing / g.KingObstacleHopTime * dt);
+        // Floor: ride over unbreakable tier-1 platforms (hop on, run along, drop off). Ceiling: the mirror image under the tier below.
+        if (e.state == 0)
+        {
+            float hopTo = e.lift <= 0f ? KingObstacleTop(world, e.theta, halfArc) : e.ceil != null ? -KingCeilObstacleDip(world, e, halfArc) : 0f;
+            e.kingHop = Mathf.MoveTowards(e.kingHop, hopTo, GameConstants.TierSpacing / g.KingObstacleHopTime * dt);
+        }
 
         if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp && e.ceil != null ? e.ceil.y + g.KingLapWarnHeight : -1f);
-        e.y = e.kingHop + e.lift; // hit box follows the body
+        e.y = e.kingHop + e.lift; // hit box (and contact) follows the body, lowered too while it hangs under a tier-3 platform
         float k = hang > 0f ? e.lift / hang : 0f, ceilingFeet = e.ceil != null ? e.ceil.y - e.ceil.thickness : 0f;
-        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.kingHop + k * (ceilingFeet - e.kingHop)), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
-        KingWebLine(e, e.lift > 0.01f ? e.kingHop + k * (ceilingFeet - e.kingHop) : -1f);
+        float feet = Mathf.Lerp(Mathf.Max(e.kingHop, 0f), ceilingFeet + Mathf.Min(e.kingHop, 0f), k); // floor hop up / ceiling hop down
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, feet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
+        KingWebLine(e, e.lift > 0.01f ? feet : -1f);
         bool touching = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < halfArc && Mathf.Abs(player.Y - e.y) < g.EnemyContactY * e.hitScale;
         if (touching) player.Damage("왕거미와 충돌했습니다.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
     }

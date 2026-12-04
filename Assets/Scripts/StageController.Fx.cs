@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; }
+    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; } // size scales the hit box; damage 0 = EnemyDamage
     class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
 
     void AddShot(Shot s)
@@ -58,11 +58,12 @@ public partial class StageController
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
             if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { SpawnExplosion(s.theta, s.y, 0xa78bfa, 8); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             if (s.missile) s.t.rotation = CylMath.Facing(s.theta, s.dir);
-            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY)
+            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc * s.size) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY * s.size)
             {
                 Destroy(s.t.gameObject);
                 shots.RemoveAt(i);
-                player.Damage("적의 에너지탄에 피격되었습니다.");
+                if (s.damage > 0) player.Damage("적의 에너지탄에 피격되었습니다.", s.damage);
+                else player.Damage("적의 에너지탄에 피격되었습니다.");
             }
         }
     }

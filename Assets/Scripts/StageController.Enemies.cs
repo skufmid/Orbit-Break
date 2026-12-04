@@ -15,7 +15,7 @@ public partial class StageController
         // spider (state 0 walk, 1 climb, 2 hang, 3 drop; lift = height above baseY), absorb shield (state 0 idle, 1 spin,
         // 2 release; stored = shots held), charge shield (state 0 watch, 1 wind-up, 2 charge; chargeLeft = rad left)
         public bool spider, kingSpider, absorb, charger, back; public float hitScale = 1f; public int state, stored; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft; public Animation anim;
-        public Platform ceil; public float hopTell; public int hopDir; // spider: platform it clings under; king spider: crouch before a tier hop (dir +1 up / -1 down)
+        public Platform ceil; public float hopTell; public int hopDir; public int kingAttack, shotsLeft; // king attack: 0 none, 1 getting down, 2 lap tell, 3 lap charge, 4 big shots // spider: platform it clings under; king spider: crouch before a tier hop (dir +1 up / -1 down)
     }
 
 

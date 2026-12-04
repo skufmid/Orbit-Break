@@ -4,10 +4,12 @@ using UnityEngine;
 // and ends the boss stage when it dies. It keeps about KingKeepCells from the player (walks up, backs off) and always faces them, so a shot from the player's side
 // is "at its face": under a platform KingClingTiers above (3..4 tiers) it dodges like the Spider (SpiderDodge); elsewhere,
 // from behind (a shot around the ring) or while it drops, it gets hit. When the player stands one tier (or more) above or
-// below, it crouches for KingHopTell and jumps up through a platform above it / drops through its own (KingHopCooldown between). Every KingAttackInterval it attacks, alternating:
-// - web spit: a bolt at the player along its tier (Stab clip),
-// - pounce: crouches for KingPounceTell (Pounce clip, sparks at its feet), then dashes KingPounceCells at the player.
-// Touching it hurts. No attacks while it hangs.
+// below, it crouches for KingHopTell and jumps up through a platform above it / drops through its own (KingHopCooldown between).
+// Every KingAttackInterval it attacks, alternating:
+// - lap charge: on a platform it first hops down through it to the floor; crouches for KingLapTell (Pounce clip, red sparks),
+//   then runs one full lap of the floor at KingLapSpeed toward the player and stops where it started (KingLapDamage on contact),
+// - big shots: KingBigShotCount large slow bolts at the player, flying at tier KingBigShotTier's shot height, KingBigShotGap apart.
+// It dodges (hangs under a ceiling) only between attacks, never during one. Touching it hurts. No attacks while it hangs.
 public partial class StageController
 {
     Enemy king;
@@ -57,7 +59,7 @@ public partial class StageController
     {
         var g = GameTuning.I;
         bool touching = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.EnemyContactArc * e.hitScale) && Mathf.Abs(player.Y - e.baseY) < g.EnemyContactY * e.hitScale;
-        if (SpiderDodge(e, world, dt, g.KingClingMinTiers, g.KingClingMaxTiers))
+        if ((e.kingAttack == 0 || e.state != 0) && SpiderDodge(e, world, dt, g.KingClingMinTiers, g.KingClingMaxTiers)) // dodges only between attacks
         {
             if (e.lift < 0.5f && touching) player.Damage("왕거미와 충돌했습니다.");
             return;
@@ -68,17 +70,48 @@ public partial class StageController
         float toPlayer = CylMath.AngleDiff(player.Theta, e.theta);
         int toward = toPlayer >= 0f ? 1 : -1;
 
-        if (e.chargeLeft > 0f) // pouncing
+        Platform skip = null;
+        if (e.kingAttack == 1) // lap charge from a platform: hop down through it until it stands on the floor
         {
-            float step = CylMath.Rad(g.KingPounceSpeed) * dt;
-            float next = CylMath.WrapAngle(e.theta + e.dir * step);
-            if ((e.chargeLeft -= step) <= 0f || world.WallBlocks(next, e.y)) { e.chargeLeft = 0f; e.anim.CrossFade("Walk", 0.1f); }
-            else e.theta = next;
+            if (!e.airborne && e.y < 0.05f) KingLapTell(e);
+            else if (!e.airborne) { e.vy = g.KingDropHopVel; e.airborne = true; }
+            skip = e.plat;
         }
-        else if (e.stateTimer > 0f) // pounce wind-up: crouched, sparks at its feet
+        else if (e.kingAttack == 2) // lap tell: crouched, sparks at its feet
         {
             if (Mathf.Repeat(e.stateTimer, 0.12f) < dt) SpawnExplosion(e.theta, e.y + 0.2f, 0xef4444, 4);
-            if ((e.stateTimer -= dt) <= 0f) e.chargeLeft = CylMath.Rad(g.KingPounceCells);
+            if ((e.stateTimer -= dt) <= 0f)
+            {
+                e.kingAttack = 3; e.chargeLeft = Mathf.PI * 2f; e.dir = toward;
+                e.anim.CrossFade("Walk", 0.05f);
+            }
+        }
+        else if (e.kingAttack == 3) // lap charge: one full lap of the floor, ends where it started
+        {
+            float step = Mathf.Min(CylMath.Rad(g.KingLapSpeed) * dt, e.chargeLeft);
+            float next = CylMath.WrapAngle(e.theta + e.dir * step);
+            if (world.WallBlocks(next, e.y)) KingEndAttack(e);
+            else { e.theta = next; if ((e.chargeLeft -= step) <= 0f) KingEndAttack(e); }
+            if (Mathf.Repeat(e.chargeLeft, CylMath.Rad(1.5f)) < CylMath.Rad(g.KingLapSpeed) * dt) SpawnExplosion(e.theta, 0.2f, 0xef4444, 3); // dust trail
+        }
+        else if (e.kingAttack == 4) // big shots, KingBigShotGap apart, each aimed at the player
+        {
+            e.dir = toward;
+            if ((e.stateTimer -= dt) <= 0f)
+            {
+                e.anim.Stop("Stab"); e.anim.CrossFade("Stab", 0.05f);
+                var t = Build.Spawn("EnemyBolt", entityRoot);
+                t.localScale *= g.KingBigShotScale;
+                AddShot(new Shot
+                {
+                    theta = CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(1f)), y = g.KingBigShotTier * GameConstants.TierSpacing + GameConstants.ShotHeight,
+                    dir = e.dir, speed = CylMath.Rad(g.KingBigShotSpeed), life = g.KingBigShotRangeCells / g.KingBigShotSpeed, t = t,
+                    size = g.KingBigShotScale, damage = g.KingBigShotDamage,
+                });
+                SpawnExplosion(e.theta, e.y + 1.2f, 0xa855f7, 8);
+                if (--e.shotsLeft <= 0) KingEndAttack(e);
+                else e.stateTimer = g.KingBigShotGap;
+            }
         }
         else if (e.hopTell > 0f) // crouched before a tier hop
         {
@@ -108,21 +141,26 @@ public partial class StageController
             }
             if ((e.cooldown -= dt) <= 0f)
             {
-                e.cooldown = g.KingAttackInterval;
-                e.stored ^= 1; // alternates spit / pounce
-                if (e.stored == 1)
-                {
-                    e.anim.CrossFade("Stab", 0.05f);
-                    e.anim.CrossFadeQueued("Walk", 0.1f);
-                    var t = Build.Spawn("EnemyBolt", entityRoot);
-                    AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + e.dir * CylMath.Arc(0.3f)), y = e.y + 0.85f, dir = e.dir, speed = CylMath.Rad(g.KingSpitSpeed), life = g.EnemyBoltLife, t = t });
-                }
-                else { e.stateTimer = g.KingPounceTell; e.anim.CrossFade("Pounce", 0.05f); }
+                e.stored ^= 1; // alternates lap charge / big shots
+                if (e.stored == 1) { if (e.y < 0.05f) KingLapTell(e); else e.kingAttack = 1; }
+                else { e.kingAttack = 4; e.shotsLeft = g.KingBigShotCount; e.stateTimer = g.KingBigShotTell; e.anim.CrossFade("Pounce", 0.05f); }
             }
         }
-        if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, null, out var landedOn)) { e.airborne = false; if (landedOn != null) e.plat = landedOn; }
+        if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, skip, out var landedOn)) { e.airborne = false; if (landedOn != null) e.plat = landedOn; }
         else e.airborne = true;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
-        if (touching) player.Damage("왕거미와 충돌했습니다.");
+        if (touching) player.Damage("왕거미와 충돌했습니다.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
+    }
+
+    void KingLapTell(Enemy e)
+    {
+        e.kingAttack = 2; e.stateTimer = GameTuning.I.KingLapTell;
+        e.anim.CrossFade("Pounce", 0.05f);
+    }
+
+    void KingEndAttack(Enemy e)
+    {
+        e.kingAttack = 0; e.chargeLeft = 0f; e.cooldown = GameTuning.I.KingAttackInterval;
+        e.anim.CrossFade("Walk", 0.1f);
     }
 }

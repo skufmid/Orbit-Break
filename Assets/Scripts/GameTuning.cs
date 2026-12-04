@@ -126,6 +126,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("내려치기 (초)")] public float BreakerSwingTime = 0.15f;
     [Tooltip("파괴 후 다음 파괴까지 (초)")] public float BreakerCooldown = 3f;
     [Tooltip("보스 스테이지(X-5)에서 가운데 원기둥(보이는 것만)의 반지름 배수. 판정·플랫폼·카메라는 그대로")] public float BossTowerScale = 0.5f;
+    [Tooltip("가운데 원기둥 회로선을 타고 올라가는 불빛의 속도 (1 = 킷과 같음). 스테이지를 다시 만들 때 적용")] public float TowerFlowSpeed = 1f;
+    [Tooltip("그 불빛의 밝기 (0 = 끔). 스테이지를 다시 만들 때 적용")] public float TowerFlowIntensity = 0.06f;
     [Tooltip("천장 두께 (윗면은 층 선, 여기서 아래로). 점프하면 아랫면에 머리가 닿음")] public float CeilingThickness = 0.45f;
     [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 4f;
     [Tooltip("노란 플랫폼: 플레이어가 한 번이라도 밟으면 이만큼(초) 뒤 부서짐 (그동안 깜박임, 내려가거나 다시 밟아도 그대로 셈)")] public float YellowStandTime = 1f;

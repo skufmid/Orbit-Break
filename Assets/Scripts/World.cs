@@ -64,7 +64,7 @@ public class World : MonoBehaviour
     public readonly List<Spike> Spikes = new List<Spike>();
 
     Transform platformRoot;
-    Material cylMat, ringMat;
+    Material cylMat, ringMat, flowMat;
     readonly Dictionary<int, Material> matCache = new Dictionary<int, Material>();
 
     void Awake()
@@ -81,6 +81,9 @@ public class World : MonoBehaviour
         var kit = Resources.Load<Material>("Prefabs/Materials/Cylinder_CyberKit");
         if (kit == null) throw new MissingReferenceException("[OrbitBreaker] 머티리얼이 없습니다: Assets/Resources/Prefabs/Materials/Cylinder_CyberKit.mat");
         cylMat = new Material(kit);
+        var flow = Resources.Load<Material>("Prefabs/Materials/Tower_Flow");
+        if (flow == null) throw new MissingReferenceException("[OrbitBreaker] 머티리얼이 없습니다: Assets/Resources/Prefabs/Materials/Tower_Flow.mat");
+        flowMat = new Material(flow);
         ringMat = Build.Unlit(GameConstants.Hex(0x38bdf8));
 
         platformRoot = new GameObject("Platforms").transform;
@@ -120,6 +123,12 @@ public class World : MonoBehaviour
         cyl.transform.localPosition = Vector3.up * (GameConstants.CylHeight / 2f - 2f);
         // Whole kit tiles around the ring (no seam), each about 9 cells wide and 7.5 units tall like the kit's pillars.
         cylMat.mainTextureScale = new Vector2(Mathf.Max(1f, Mathf.Round(GameConstants.DefaultCells * towerScale / 9f)), GameConstants.CylHeight / 7.5f); // fewer tiles on a thinner tower: same tile width
+        // Rising light (kit flow layer): additive shell just outside the tower, same tiles so the lines sit on the kit panels.
+        var flowShell = Build.MeshObject("TowerFlow", platformRoot, Build.CylinderSide(towerR + 0.02f, GameConstants.CylHeight, 64), flowMat);
+        flowShell.transform.localPosition = cyl.transform.localPosition;
+        flowMat.SetTextureScale("_LinesTex", cylMat.mainTextureScale);
+        flowMat.SetFloat("_Speed", GameTuning.I.TowerFlowSpeed);
+        flowMat.SetFloat("_Intensity", GameTuning.I.TowerFlowIntensity);
         var ring = Build.MeshObject("TopRing", platformRoot, Build.Torus(towerR + 0.05f, 0.08f, 8, 64), ringMat); // crowns the tower
         ring.transform.localPosition = Vector3.up * (GameConstants.CylHeight - 2.2f);
 

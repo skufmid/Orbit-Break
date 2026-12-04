@@ -168,15 +168,16 @@ public class GameTuning : ScriptableObject
     public int KingHp = 24;
     [Tooltip("플레이어를 따라 걷는 속도 (칸/초)")] public float KingSpeed = 3f;
     [Tooltip("몸·판정 크기 배수 (내 탄 판정, 접촉, 돌진 접촉, 매달릴 때 높이). 보이는 크기는 프리팹 루트(1.365)와 같게")] public float KingHitScale = 1.365f;
-    [Tooltip("플레이어와 이 거리(칸)를 유지한다: 멀면 다가오고 1칸 넘게 가까우면 물러난다 (몸으로 들이받는 건 덮치기뿐)")] public float KingKeepCells = 4f;
     [Tooltip("첫 공격까지 (초)")] public float KingFirstAttackDelay = 2f;
     [Tooltip("공격이 끝나고 다음 공격까지 (초). 한 바퀴 돌진 → 큰 투사체 번갈아. 이 사이에만 천장으로 피한다")] public float KingAttackInterval = 2.5f;
     [Tooltip("한 바퀴 돌진 전 웅크리는 예고 (초)")] public float KingLapTell = 0.6f;
     [Tooltip("한 바퀴 돌진 속도 (칸/초). 36칸 둘레면 2초에 한 바퀴")] public float KingLapSpeed = 18f;
-    [Tooltip("돌진을 시작할 때 플레이어가 이 층 이상이고 매달릴 천장(KingClingMinTiers~Max 위)이 있으면, 천장에 매달린 채 그 높이로 한 바퀴 돈다")] public int KingHangLapMinTier = 2;
+    [Tooltip("공격(한 바퀴 돌진·큰 투사체)을 시작할 때 플레이어가 이 층 이상이면 천장에서, 아니면 바닥에서 한다")] public int KingHangLapMinTier = 2;
+    [Tooltip("왕거미가 거꾸로 매달리는 천장 층 (그 층의 플랫폼·천장 밑면 높이로 링을 돈다, 끊긴 곳은 거미줄로). 그 층에 아무것도 없으면 늘 바닥")] public int KingCeilTier = 4;
+    [Tooltip("천장에서 쏘는 큰 투사체가 날아가는 층 (그 층에 선 플레이어 높이)")] public int KingCeilShotTier = 3;
+    [Tooltip("바닥에서 안 부서지는 1층 플랫폼에 올라타거나 내려오는 시간 (초, 2 높이)")] public float KingObstacleHopTime = 0.2f;
     [Tooltip("매달린 돌진 중 발 위로 그리는 거미줄 길이")] public float KingWebLength = 3f;
     [Tooltip("한 바퀴 돌진에 부딪혔을 때 피해")] public int KingLapDamage = 2;
-    [Tooltip("1층 플랫폼 위에서 돌진을 시작할 때 바닥으로 뛰어내리는 점프 초속")] public float KingDropHopVel = 8f;
     [Tooltip("큰 투사체 개수")] public int KingBigShotCount = 3;
     [Tooltip("큰 투사체 사이 간격 (초)")] public float KingBigShotGap = 0.8f;
     [Tooltip("첫 큰 투사체 전 예고 (초)")] public float KingBigShotTell = 0.5f;
@@ -185,17 +186,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("큰 투사체가 날아가는 층 (그 층에 선 플레이어 높이). 0 = 바닥")] public int KingBigShotTier = 0;
     [Tooltip("큰 투사체 사거리 (칸)")] public float KingBigShotRangeCells = 36f;
     [Tooltip("큰 투사체 피해")] public int KingBigShotDamage = 2;
-    [Tooltip("왕거미가 거꾸로 붙는 위 플랫폼: 최소 층 차이")] public int KingClingMinTiers = 3;
-    [Tooltip("왕거미가 거꾸로 붙는 위 플랫폼: 최대 층 차이")] public int KingClingMaxTiers = 4;
-    [Tooltip("플레이어가 이만큼(층) 위·아래에 서 있으면 한 층 점프로 올라가거나 뚫고 내려간다")] public int KingHopTiers = 1;
-    [Tooltip("층 점프 전 웅크리는 시간 (초)")] public float KingHopTell = 0.35f;
-    [Tooltip("층 점프 뒤 다음 점프까지 (초)")] public float KingHopCooldown = 1.5f;
     [Tooltip("한 바퀴 돌진 경고: 바닥 빨간 링이 다 켜질 때까지 (초). 돌진을 시작하면(뛰어내리기 포함) 켜지고 한 바퀴가 끝나면 꺼진다")] public float KingLapWarnFadeIn = 0.3f;
     [Tooltip("한 바퀴 돌진 경고 링의 최대 불투명도 (0~1)")] public float KingLapWarnAlpha = 0.6f;
     [Tooltip("한 바퀴 돌진 경고 링이 깜빡이는 속도 (회/초)")] public float KingLapWarnPulse = 3f;
     [Tooltip("한 바퀴 돌진 경고 링 높이 (바닥 윗면 위, z-fighting 방지)")] public float KingLapWarnHeight = 0.03f;
     [Tooltip("한 바퀴 돌진 중 Walk 애니메이션 배속 (거미 Walk 배속에 곱함)")] public float KingLapAnimSpeed = 2.5f;
-    [Tooltip("착지 웅크림(Pounce 클립)을 이만큼(초) 보여준 뒤 다시 걷기·서기로")] public float KingLandingHold = 0.6f;
 
     [Header("보스 (지상)")]
     [Tooltip("체력 = 기본 + 월드당 × (월드-1)")] public int BossBaseHp = 30;

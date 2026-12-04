@@ -54,6 +54,9 @@ public class World : MonoBehaviour
 
     public readonly List<Platform> Platforms = new List<Platform>();
     public readonly List<Platform> TopTierPlatforms = new List<Platform>(); // exit door goes on TopTierPlatforms[0]
+    // LevelPlatform.ceiling pieces: not in Platforms (nothing lands on them, enemies and breakers never see them);
+    // only head bumps (ResolveVertical) and spider / king spider clinging (StageController.CeilingAbove) use them.
+    public readonly List<Platform> Ceilings = new List<Platform>();
     public readonly List<Mirror> Mirrors = new List<Mirror>();
     public readonly List<Wall> Walls = new List<Wall>();
     public readonly List<Heart> Hearts = new List<Heart>();
@@ -99,6 +102,7 @@ public class World : MonoBehaviour
         }
         Platforms.Clear();
         TopTierPlatforms.Clear();
+        Ceilings.Clear();
         Mirrors.Clear();
         Walls.Clear();
         Hearts.Clear();
@@ -130,6 +134,14 @@ public class World : MonoBehaviour
         foreach (var t in list) topTier = Mathf.Max(topTier, t.tier);
         foreach (var lp in list)
         {
+            if (lp.ceiling)
+            {
+                var c = MakePlatform(lp.tier, lp.start, lp.length);
+                c.thickness = GameTuning.I.CeilingThickness; // top at the tier line, hangs down from it
+                Ceilings.Add(c);
+                CreateCurvedPlatformMesh(c, 0x0b1020, 0xf97316); // near-black slab, orange rim = "no way up"
+                continue;
+            }
             if (lp.moving && lp.moveCells != 0 && lp.moveSpeed > 0f) { AddMovingPlatform(lp); continue; }
             var p = MakePlatform(lp.tier, lp.start, lp.length);
             p.breakable = lp.breakable;
@@ -593,6 +605,12 @@ public class World : MonoBehaviour
             if (vy <= 0f && !landed && prevY >= w.y1 - 0.08f && nextY <= w.y1) { nextY = w.y1; vy = 0f; landed = true; }
             else if (vy > 0f && prevY + GameConstants.BodyHeight <= w.y0 + 0.05f && nextY + GameConstants.BodyHeight > w.y0) { nextY = w.y0 - GameConstants.BodyHeight; vy = 0f; }
         }
+
+        // Ceilings: solid from below only (a head bump); from above nothing lands on them.
+        foreach (var c in Ceilings)
+            if (vy > 0f && CylMath.IsAngleInArc(theta, c.thetaStart, c.thetaEnd, c.isFullRing)
+                && prevY + GameConstants.BodyHeight <= c.y - c.thickness + 0.05f && nextY + GameConstants.BodyHeight > c.y - c.thickness)
+            { nextY = c.y - c.thickness - GameConstants.BodyHeight; vy = 0f; }
 
         if (nextY < 0f) // safety floor
         {

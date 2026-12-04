@@ -40,8 +40,11 @@ public partial class StageController
     {
         for (int k = minTiers; k <= maxTiers; k++)
         {
-            var p = PlatformAt(world, theta, y + k * GameConstants.TierSpacing);
+            float cy = y + k * GameConstants.TierSpacing;
+            var p = PlatformAt(world, theta, cy);
             if (p != null) return p;
+            foreach (var c in world.Ceilings) // a ceiling piece is as good as a platform's underside
+                if (Mathf.Abs(c.y - cy) < 0.1f && CylMath.IsAngleInArc(theta, c.thetaStart, c.thetaEnd, c.isFullRing)) return c;
         }
         return null;
     }
@@ -79,7 +82,7 @@ public partial class StageController
         e.y = e.baseY + e.lift; // hit box follows the body
         float k = e.lift / hang;
         // Flips over onto the underside of the platform above (feet up, hanging under it).
-        float ceilingFeet = e.ceil.y - e.baseY - 0.36f;
+        float ceilingFeet = e.ceil.y - e.baseY - e.ceil.thickness; // feet on the underside (platform 0.36, ceiling thicker)
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.baseY + k * ceilingFeet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
         return true;
     }

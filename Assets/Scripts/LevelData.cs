@@ -10,6 +10,9 @@ public enum MoveAxis { Around, Vertical } // new values go last: assets store th
 {
     public int tier = 1, start, length = 5;
     public bool breakable;          // yellow: breaks by the fixed yellow rules (player stands 1 s / its starting enemies die / a boss passes)
+    // Ceiling: solid from below (heads bump into it), nothing lands on it; spiders and the king spider cling under it.
+    // Never moving or breakable. Missing in older assets = a normal platform.
+    public bool ceiling;
     // Moving (never breakable): goes back and forth between where it is drawn and moveCells away, at moveSpeed cells/s.
     // Around: along the ring (+ = toward higher cells), Vertical: up (+) / down (-) in cells (2 cells = 1 tier).
     // movePhase 0..1: where in the round trip it starts (0 = at its drawn spot heading out, 0.5 = at the far end heading back).
@@ -19,11 +22,11 @@ public enum MoveAxis { Around, Vertical } // new values go last: assets store th
     public int moveCells = 4;
     public float moveSpeed = 2f;
     public float movePhase;
-    public bool SameKind(LevelPlatform o) => breakable == o.breakable
+    public bool SameKind(LevelPlatform o) => breakable == o.breakable && ceiling == o.ceiling
         && moving == o.moving && (!moving || (moveAxis == o.moveAxis && moveCells == o.moveCells && moveSpeed == o.moveSpeed && movePhase == o.movePhase));
     public void CopyKind(LevelPlatform k)
     {
-        breakable = k.breakable;
+        breakable = k.breakable; ceiling = k.ceiling;
         moving = k.moving; moveAxis = k.moveAxis; moveCells = k.moveCells; moveSpeed = k.moveSpeed; movePhase = k.movePhase;
     }
 }
@@ -94,7 +97,7 @@ public class LevelData : ScriptableObject
     {
         if (tier == 0) return true;
         foreach (var p in platforms)
-            if (p.tier == tier && Wrap(cell - p.start) < p.length) return true;
+            if (p.tier == tier && !p.ceiling && Wrap(cell - p.start) < p.length) return true; // a ceiling holds nothing up
         return false;
     }
 

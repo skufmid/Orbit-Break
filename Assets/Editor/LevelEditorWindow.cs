@@ -285,8 +285,8 @@ public class LevelEditorWindow : EditorWindow
                     int c = level.Wrap(p.start + k);
                     if (!Show(c)) continue;
                     var pr = new Rect(X(r, Col(c)), Y(r, p.tier * 2), Cell, Cell * 0.4f);
-                    EditorGUI.DrawRect(pr, C(p.breakable ? 0xca8a04 : 0x1e293b, a));
-                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(p.breakable ? 0xfde047 : p.moving ? MoverRim : 0x38bdf8, a));
+                    EditorGUI.DrawRect(pr, C(p.ceiling ? 0x0b1020 : p.breakable ? 0xca8a04 : 0x1e293b, a));
+                    EditorGUI.DrawRect(new Rect(pr.x, p.ceiling ? pr.yMax - 3 : pr.y, pr.width, 3), C(p.ceiling ? 0xf97316 : p.breakable ? 0xfde047 : p.moving ? MoverRim : 0x38bdf8, a)); // ceiling: rim on its underside
                     if (pass == 0 && selected == SelPlat0 - level.platforms.IndexOf(p)) EditorGUI.DrawRect(new Rect(pr.x, pr.yMax - 2, pr.width, 2), Color.white);
                 }
             foreach (var p in level.platforms) // moving: faint copy at the far end of its trip, and a line along the trip
@@ -512,7 +512,7 @@ public class LevelEditorWindow : EditorWindow
                     break;
                 case Tool.Erase:
                     if (down) EraseAt(col, tier);
-                    else if (tier > 0 && level.HasPlatformCell(tier, col)) { Record("Erase"); SetPlatformCell(tier, col, null); selected = SelNone; }
+                    else if (tier > 0 && KindAt(tier, col) != null) { Record("Erase"); SetPlatformCell(tier, col, null); selected = SelNone; }
                     break;
                 case Tool.PlayerStart: Record("Player start"); level.playerCell = col; level.playerTier = tier; selected = SelPlayer; break;
                 case Tool.Exit: Record("Exit"); level.exitCell = col; level.exitTier = tier; selected = SelExit; break;
@@ -568,7 +568,7 @@ public class LevelEditorWindow : EditorWindow
     void ToggleBreakTarget(LevelEnemy br, int col, int tier)
     {
         var p = KindAt(tier, col);
-        if (p == null || p.breakable || (p.tier == br.tier && level.Wrap(br.cell - p.start) < p.length)) return;
+        if (p == null || p.breakable || p.ceiling || (p.tier == br.tier && level.Wrap(br.cell - p.start) < p.length)) return;
         Record("Breaker target");
         if (br.breakTargets.RemoveAll(t => t.y == p.tier && level.Wrap(t.x - p.start) < p.length) == 0) br.breakTargets.Add(new Vector2Int(col, tier));
     }
@@ -634,10 +634,13 @@ public class LevelEditorWindow : EditorWindow
     bool KindFields(LevelPlatform k, bool inline)
     {
         EditorGUI.BeginChangeCheck();
-        bool mov = inline ? GUILayout.Toggle(k.moving, "움직임", GUILayout.Width(60)) : EditorGUILayout.Toggle("움직이는 플랫폼", k.moving);
-        bool brk = k.breakable;
-        if (!mov) brk = inline ? GUILayout.Toggle(k.breakable, "노란 플랫폼 (부서짐)", GUILayout.Width(130)) : EditorGUILayout.Toggle("노란 플랫폼 (부서짐)", k.breakable);
-        else brk = false; // a moving platform never breaks
+        bool ceil = inline ? GUILayout.Toggle(k.ceiling, new GUIContent("천장", "밑에서 점프하면 머리가 닿고 올라설 수 없음. 거미·왕거미가 매달림"), GUILayout.Width(50)) : EditorGUILayout.Toggle(new GUIContent("천장", "밑에서 점프하면 머리가 닿고 올라설 수 없음(위에서도 못 섬). 거미·왕거미가 매달림"), k.ceiling);
+        bool mov = false, brk = false; // a ceiling never moves or breaks
+        if (!ceil)
+        {
+            mov = inline ? GUILayout.Toggle(k.moving, "움직임", GUILayout.Width(60)) : EditorGUILayout.Toggle("움직이는 플랫폼", k.moving);
+            if (!mov) brk = inline ? GUILayout.Toggle(k.breakable, "노란 플랫폼 (부서짐)", GUILayout.Width(130)) : EditorGUILayout.Toggle("노란 플랫폼 (부서짐)", k.breakable);
+        }
         if (brk && !inline) EditorGUILayout.LabelField("부서지는 경우", "플레이어가 밟으면 1초 뒤 / 위에서 시작한 적이 모두 죽으면 / 보스가 지나가면 (4초 뒤 복구)", EditorStyles.wordWrappedMiniLabel);
         var axis = k.moveAxis; int cells = k.moveCells; float speed = k.moveSpeed, phase = k.movePhase;
         if (mov)
@@ -660,7 +663,7 @@ public class LevelEditorWindow : EditorWindow
         }
         if (!EditorGUI.EndChangeCheck()) return false;
         if (!inline) Record("Edit platform");
-        k.breakable = brk;
+        k.breakable = brk; k.ceiling = ceil;
         k.moving = mov; k.moveAxis = axis; k.moveCells = cells; k.moveSpeed = speed; k.movePhase = phase;
         return true;
     }
@@ -849,7 +852,7 @@ public class LevelEditorWindow : EditorWindow
             foreach (var t in e.breakTargets)
             {
                 var tp = d.platforms.Find(p => p.tier == t.y && d.Wrap(t.x - p.start) < p.length);
-                if (tp == null || tp.breakable) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 대상 {t.y}층 {t.x}칸에 보통 플랫폼이 없어 무시됩니다.");
+                if (tp == null || tp.breakable || tp.ceiling) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 대상 {t.y}층 {t.x}칸에 보통 플랫폼이 없어 무시됩니다.");
             }
         }
         foreach (var p in d.platforms)
@@ -865,7 +868,7 @@ public class LevelEditorWindow : EditorWindow
             if (!d.HasPlatformCell(rp.tier + 1, high)) m.Add($"경사로 {rp.tier}층 {rp.start}칸: 높은 쪽 끝 다음 칸({high}칸 {rp.tier + 1}층)에 플랫폼이 없어 올라가서 설 곳이 없습니다.");
         }
         for (int t = 1; t < top; t++)
-            if (!d.platforms.Exists(p => p.tier == t)) m.Add($"{t}층에 플랫폼이 없어 그 위층으로 올라갈 수 없습니다 (점프는 한 층만).");
+            if (!d.platforms.Exists(p => p.tier == t && !p.ceiling)) m.Add($"{t}층에 플랫폼이 없어 그 위층으로 올라갈 수 없습니다 (점프는 한 층만).");
         return m;
     }
 
@@ -915,11 +918,11 @@ public class LevelEditorWindow : EditorWindow
             for (int i = 0; i < seg; i++)
             {
                 float a0 = Th(p.start - 0.5f + p.length * (float)i / seg), a1 = Th(p.start - 0.5f + p.length * (float)(i + 1) / seg);
-                Handles.color = C(p.breakable ? 0xca8a04 : 0x1e293b, 0.95f);
+                Handles.color = C(p.ceiling ? 0x0b1020 : p.breakable ? 0xca8a04 : 0x1e293b, 0.95f);
                 Handles.DrawAAConvexPolygon(Cyl(a0, y, cylR), Cyl(a0, y, outR), Cyl(a1, y, outR), Cyl(a1, y, cylR));
                 rim[i] = Cyl(a0, y + 0.02f, outR); rim[i + 1] = Cyl(a1, y + 0.02f, outR);
             }
-            Handles.color = C(p.breakable ? 0xfde047 : p.moving ? MoverRim : 0x38bdf8);
+            Handles.color = C(p.ceiling ? 0xf97316 : p.breakable ? 0xfde047 : p.moving ? MoverRim : 0x38bdf8);
             Handles.DrawAAPolyLine(4f, rim);
         }
 

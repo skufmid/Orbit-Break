@@ -45,7 +45,7 @@ public class PlayerProjectile : MonoBehaviour
         }
         go.transform.SetPositionAndRotation(CylMath.CylToWorld(pr.Theta, pr.Y) + pr.visOffset, CylMath.Facing(pr.Theta, dir));
         All.Add(pr);
-        SoundFX.Shoot();
+        SoundFX.PlayerShot();
         return pr;
     }
 

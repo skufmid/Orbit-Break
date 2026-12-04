@@ -1,19 +1,67 @@
 using UnityEngine;
 
-// Port of the HTML SoundFX: tones are synthesised into AudioClips at first use (no audio files).
+// Port of the HTML SoundFX: tones are synthesised into AudioClips at first use. Exceptions from Resources/Audio:
+// the BGM (OB - Intro once, then OB - Main theme looping; never restarted by stage changes or a retry) and the player's
+// gunshot (one of OB - GUN1..5 at random, never the same one twice in a row).
 public static class SoundFX
 {
     public static bool Muted;
 
     enum Wave { Square, Saw, Triangle }
     const int Rate = 44100;
-    static AudioSource src;
+    static AudioSource src, bgm, bgmIntro;
+    static AudioClip[] guns;
+    static int lastGun = -1;
     static AudioClip shoot, jump, enemyHit, playerHit, exitOpened, waveClear, push, bomb, keyPicked;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { src = null; shoot = jump = enemyHit = playerHit = exitOpened = waveClear = push = bomb = keyPicked = null; }
+    static void ResetStatics() { src = bgm = bgmIntro = null; guns = null; lastGun = -1; shoot = jump = enemyHit = playerHit = exitOpened = waveClear = push = bomb = keyPicked = null; }
 
     public static void Shoot() => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f));
+    // Player gun: a random one of the five recorded shots, never the one just played. PlayOneShot lets rapid shots overlap.
+    public static void PlayerShot()
+    {
+        if (Muted) return;
+        if (guns == null)
+        {
+            guns = new AudioClip[5];
+            for (int i = 0; i < 5; i++) guns[i] = Resources.Load<AudioClip>($"Audio/OB - GUN{i + 1}");
+        }
+        int n = Random.Range(0, lastGun < 0 ? guns.Length : guns.Length - 1);
+        if (lastGun >= 0 && n >= lastGun) n++; // skip the last one
+        lastGun = n;
+        if (guns[n] != null) Source().PlayOneShot(guns[n], GameTuning.I.GunVolume);
+    }
+
+    // Called every frame by GameManager. The first call (start screen) plays OB - Intro once, then OB - Main theme loops,
+    // scheduled sample-accurately at the intro's end on a second source. Both sources live on the DontDestroyOnLoad SoundFX
+    // object, so stages and a retry (scene reload) never restart them. Quieter (BgmDuck) while paused or on game over; silent when muted.
+    public static void UpdateBgm(GameState state)
+    {
+        if (bgm == null)
+        {
+            var main = Resources.Load<AudioClip>("Audio/OB - Main theme");
+            if (main == null) return;
+            var intro = Resources.Load<AudioClip>("Audio/OB - Intro");
+            var go = Source().gameObject;
+            bgm = go.AddComponent<AudioSource>();
+            bgm.clip = main; bgm.loop = true; bgm.playOnAwake = false;
+            double start = AudioSettings.dspTime + 0.1;
+            if (intro != null)
+            {
+                bgmIntro = go.AddComponent<AudioSource>();
+                bgmIntro.clip = intro; bgmIntro.playOnAwake = false;
+                bgmIntro.PlayScheduled(start);
+                start += (double)intro.samples / intro.frequency;
+            }
+            bgm.PlayScheduled(start);
+        }
+        var g = GameTuning.I;
+        float v = Muted ? 0f : g.BgmVolume * (state == GameState.Paused || state == GameState.GameOver ? g.BgmDuck : 1f);
+        bgm.volume = v;
+        if (bgmIntro != null) bgmIntro.volume = v;
+    }
+
     public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f));
     public static void EnemyHit() => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f));
     public static void PlayerHit() => Play(ref playerHit, () => Tone(170, 55, 0.32f, Wave.Saw, 0.18f));
@@ -26,20 +74,25 @@ public static class SoundFX
     static void Play(ref AudioClip clip, System.Func<float[]> make)
     {
         if (Muted) return;
-        if (src == null)
-        {
-            var go = new GameObject("SoundFX");
-            Object.DontDestroyOnLoad(go);
-            src = go.AddComponent<AudioSource>();
-            src.playOnAwake = false;
-        }
         if (clip == null)
         {
             var d = make();
             clip = AudioClip.Create("sfx", d.Length, 1, Rate, false);
             clip.SetData(d, 0);
         }
-        src.PlayOneShot(clip);
+        Source().PlayOneShot(clip);
+    }
+
+    static AudioSource Source()
+    {
+        if (src == null)
+        {
+            var go = new GameObject("SoundFX");
+            Object.DontDestroyOnLoad(go); // survives the restart (scene reload): the BGM keeps playing
+            src = go.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+        }
+        return src;
     }
 
     static float[] Tone(float f0, float f1, float dur, Wave w, float gain)

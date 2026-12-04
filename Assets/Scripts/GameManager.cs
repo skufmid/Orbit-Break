@@ -48,6 +48,8 @@ public class GameManager : MonoBehaviour
     }
 #endif
 
+    void Update() => SoundFX.UpdateBgm(State);
+
     public void EndGame(string reason)
     {
         if (State == GameState.GameOver) return;

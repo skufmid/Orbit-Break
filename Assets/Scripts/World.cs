@@ -58,8 +58,10 @@ public class World : MonoBehaviour
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         RenderSettings.ambientLight = GameConstants.Hex(0x94a3b8) * 0.75f;
 
-        cylMat = Build.Lit(Color.white, 0.55f, 0.45f);
-        cylMat.mainTexture = Build.CylinderTexture();
+        // Cyber kit look (jsp_cyber_kit GreebleRects base/emission/normal); tiling is set per stage in BuildPlatforms.
+        var kit = Resources.Load<Material>("Prefabs/Materials/Cylinder_CyberKit");
+        if (kit == null) throw new MissingReferenceException("[OrbitBreaker] 머티리얼이 없습니다: Assets/Resources/Prefabs/Materials/Cylinder_CyberKit.mat");
+        cylMat = new Material(kit);
         ringMat = Build.Unlit(GameConstants.Hex(0x38bdf8));
 
         platformRoot = new GameObject("Platforms").transform;
@@ -88,9 +90,8 @@ public class World : MonoBehaviour
         RenderSettings.fogDensity = GameTuning.I.FogAtPlayer / CylMath.CamDepth; // same fog at the player as the HTML
         var cyl = Build.MeshObject("Cylinder", platformRoot, Build.CylinderSide(CylMath.CylRadius, GameConstants.CylHeight, 64), cylMat);
         cyl.transform.localPosition = Vector3.up * (GameConstants.CylHeight / 2f - 2f);
-        // Show the grid: texture has 32 panels x 16 rings -> one panel per cell (edges at half cells), one ring per unit.
-        cylMat.mainTextureScale = new Vector2(cells / 32f, GameConstants.CylHeight / 16f);
-        cylMat.mainTextureOffset = new Vector2(0.5f / 32f, 0f);
+        // Whole kit tiles around the ring (no seam), each about 9 cells wide and 7.5 units tall like the kit's pillars.
+        cylMat.mainTextureScale = new Vector2(Mathf.Max(1f, Mathf.Round(cells / 9f)), GameConstants.CylHeight / 7.5f);
         var ring = Build.MeshObject("TopRing", platformRoot, Build.Torus(CylMath.CylRadius + 0.05f, 0.08f, 8, 64), ringMat);
         ring.transform.localPosition = Vector3.up * (GameConstants.CylHeight - 2.2f);
 

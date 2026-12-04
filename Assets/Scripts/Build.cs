@@ -128,47 +128,4 @@ public static class Build
         mesh.RecalculateBounds();
         return mesh;
     }
-
-    // Port of createCylinderTexture(): dark metal panels, rings and rivets.
-    public static Texture2D CylinderTexture()
-    {
-        const int W = 1024, H = 512;
-        var px = new Color[W * H];
-        Color bg = GameConstants.Hex(0x0c1526);
-        for (int i = 0; i < px.Length; i++) px[i] = bg;
-
-        void Fill(float x, float y, float w, float h, Color c)
-        {
-            int x0 = Mathf.Max(0, Mathf.RoundToInt(x)), x1 = Mathf.Min(W, Mathf.RoundToInt(x + w));
-            int y0 = Mathf.Max(0, Mathf.RoundToInt(y)), y1 = Mathf.Min(H, Mathf.RoundToInt(y + h));
-            for (int yy = y0; yy < y1; yy++)
-                for (int xx = x0; xx < x1; xx++)
-                {
-                    int idx = (H - 1 - yy) * W + xx; // canvas y is top-down
-                    px[idx] = Color.Lerp(px[idx], c, c.a);
-                }
-        }
-
-        for (int i = 0; i < 32; i++)
-        {
-            float x = i / 32f * W;
-            Fill(x, 0, W / 32f, H, i % 2 == 0 ? GameConstants.Hex(0x1e293b, 0.35f) : GameConstants.Hex(0x0f172a, 0.35f));
-            Fill(x - 0.75f, 0, 1.5f, H, GameConstants.Hex(0x38bdf8, 0.16f));
-        }
-        for (int j = 0; j < 16; j++)
-        {
-            float y = j / 16f * H;
-            bool major = j % 4 == 0;
-            float lw = major ? 2.5f : 1f;
-            Fill(0, y - lw / 2f, W, lw, major ? GameConstants.Hex(0x38bdf8, 0.35f) : GameConstants.Hex(0x94a3b8, 0.12f));
-        }
-        for (int i = 0; i < 32; i++)
-            for (int j = 0; j < 16; j += 2)
-                Fill((i + 0.5f) * (W / 32f) - 2, j * (H / 16f) - 2, 4, 4, GameConstants.Hex(0x38bdf8, 0.45f));
-
-        var tex = new Texture2D(W, H, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, name = "CylinderPanels" };
-        tex.SetPixels(px);
-        tex.Apply();
-        return tex;
-    }
 }

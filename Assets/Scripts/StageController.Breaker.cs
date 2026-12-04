@@ -22,14 +22,37 @@ public partial class StageController
         enemies.Add(e);
     }
 
-    // Look: Prefabs/PlatformBreaker. LegL/LegR swing; HammerArm (shoulder pivot) is pitched by the code.
+    // Look: Prefabs/PlatformBreaker (Phantom Halo model from monster.blend): Walk/Idle clips, and the code scrubs its Smash
+    // clip so the raise fills the tell and the hammer lands exactly at the end of the swing.
     void BuildBreakerMesh(Enemy e)
     {
         e.t = Build.Spawn("PlatformBreaker", entityRoot);
-        e.legL = Build.Child(e.t, "LegL");
-        e.legR = Build.Child(e.t, "LegR");
-        e.arm = Build.Child(e.t, "HammerArm");
+        e.anim = Build.Child(e.t, "Model").GetComponent<Animation>();
+        foreach (var clip in new[] { "Walk", "Idle", "Smash" })
+            if (e.anim == null || e.anim[clip] == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 'PlatformBreaker'에 {clip} 클립이 있는 Animation이 없습니다.");
+        e.anim["Walk"].time = Random.value * e.anim["Walk"].length; // desync breakers
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
+    }
+
+    // Smash clip (30 fps): hammer fully raised at frame 14, hits the ground at frame 18, recovers by frame 36.
+    const float SmashRaised = 14f / 30f, SmashImpact = 18f / 30f;
+
+    static void ScrubSmash(Enemy e, float time)
+    {
+        var st = e.anim["Smash"];
+        if (!e.anim.IsPlaying("Smash")) e.anim.Play("Smash");
+        st.speed = 0f;
+        st.time = time;
+    }
+
+    // Walk while moving (speed = clip rate), Idle while standing; a finished smash plays out its recovery first.
+    static void BreakerLocomotion(Enemy e, bool moving, float speed = 1f)
+    {
+        var smash = e.anim["Smash"];
+        if (e.anim.IsPlaying("Smash") && smash.speed > 0f && smash.time < smash.length) return;
+        string clip = moving ? "Walk" : "Idle";
+        e.anim[clip].speed = speed;
+        if (!e.anim.IsPlaying(clip)) e.anim.CrossFade(clip, 0.15f);
     }
 
     // The player's platform if they stand on the next platform left or right of the breaker's, same tier; else null.
@@ -64,27 +87,26 @@ public partial class StageController
         {
             // Committed: rush to the platform end facing the target, wind up, swing; the target breaks on impact.
             e.breakTarget.mesh.SetActive(Mathf.Repeat(Time.time * 10f, 1f) < 0.6f);
-            const float Low = 50f, Up = -70f, Down = 80f; // hammer pitch: carried, raised, slammed
             if (e.breakPhase == 0)
             {
                 float edge = e.dir > 0 ? e.plat.thetaEnd - CylMath.Rad(0.5f) : e.plat.thetaStart + CylMath.Rad(0.5f);
                 float toEdge = CylMath.AngleDiff(edge, e.theta) * e.dir; // > 0: edge still ahead
-                e.arm.localRotation = Quaternion.Euler(Low, 0f, 0f);
-                if (toEdge > 0f && !e.stationary && !world.WallBlocks(CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(0.1f)), e.y)) { e.theta = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(CylMath.Rad(GameTuning.I.BreakerRushSpeed) * dt, toEdge)); AnimateBreakerLegs(e, dt * 1.6f); }
+                if (toEdge > 0f && !e.stationary && !world.WallBlocks(CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(0.1f)), e.y)) { e.theta = CylMath.WrapAngle(e.theta + e.dir * Mathf.Min(CylMath.Rad(GameTuning.I.BreakerRushSpeed) * dt, toEdge)); BreakerLocomotion(e, true, 1.6f); }
                 else { e.breakPhase = 1; e.breakTimer = GameTuning.I.BreakerTellTime; }
             }
             else if (e.breakPhase == 1)
             {
                 e.breakTimer -= dt;
-                e.arm.localRotation = Quaternion.Euler(Mathf.Lerp(Up, Low, e.breakTimer / GameTuning.I.BreakerTellTime), 0f, 0f);
+                ScrubSmash(e, SmashRaised * (1f - e.breakTimer / GameTuning.I.BreakerTellTime));
                 if (e.breakTimer <= 0f) { e.breakPhase = 2; e.breakTimer = GameTuning.I.BreakerSwingTime; }
             }
             else
             {
                 e.breakTimer -= dt;
-                e.arm.localRotation = Quaternion.Euler(Mathf.Lerp(Down, Up, e.breakTimer / GameTuning.I.BreakerSwingTime), 0f, 0f);
+                ScrubSmash(e, Mathf.Lerp(SmashImpact, SmashRaised, Mathf.Max(0f, e.breakTimer) / GameTuning.I.BreakerSwingTime));
                 if (e.breakTimer <= 0f)
                 {
+                    e.anim["Smash"].speed = 1f; // play the recovery from the impact frame
                     float hit = e.dir > 0 ? e.breakTarget.thetaStart : e.breakTarget.thetaEnd; // target's near edge
                     SpawnExplosion(hit, e.y + 0.2f, 0xfbbf24, 12);
                     SmashPlatform(e.breakTarget);
@@ -98,8 +120,7 @@ public partial class StageController
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
             if ((e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) || (e.speed > 0f && world.WallBlocks(next, e.y))) e.dir *= -1;
             else e.theta = next;
-            if (!e.stationary) AnimateBreakerLegs(e, dt);
-            e.arm.localRotation = Quaternion.Euler(50f, 0f, 0f); // hammer carried low in front
+            BreakerLocomotion(e, !e.stationary);
 
             int side = 0;
             var target = e.breakCooldown <= 0f ? BreakTargetFor(e, player, world, out side) : null;
@@ -115,14 +136,6 @@ public partial class StageController
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
         if (TouchesPlayer(e.theta, e.y, player))
             player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
-    }
-
-    static void AnimateBreakerLegs(Enemy e, float dt)
-    {
-        e.walkPhase += dt * 10f;
-        float swing = Mathf.Sin(e.walkPhase) * 0.45f * Mathf.Rad2Deg;
-        e.legL.localRotation = Quaternion.Euler(swing, 0, 0);
-        e.legR.localRotation = Quaternion.Euler(-swing, 0, 0);
     }
 
     void SmashPlatform(Platform p)

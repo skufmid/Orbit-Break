@@ -29,7 +29,7 @@ public class PlayerProjectile : MonoBehaviour
         var go = t.gameObject;
         go.name = "PlayerProjectile";
         var pr = go.AddComponent<PlayerProjectile>();
-        pr.ring = Build.Child(t, "Ring");
+        pr.ring = Build.Child(t, "Model/Ring");
         foreach (var r in go.GetComponentsInChildren<Renderer>()) { var m = r.material; pr.fadeMats.Add((m, m.color.a)); } // fade from each part's own alpha
         pr.Dir = dir;
         pr.Theta = playerTheta;
@@ -39,7 +39,7 @@ public class PlayerProjectile : MonoBehaviour
 
         var pc = PlayerController.Instance;
         if (pc != null) pr.visOffset = pc.MuzzleWorld - CylMath.CylToWorld(pr.Theta, pr.Y);
-        go.transform.position = CylMath.CylToWorld(pr.Theta, pr.Y) + pr.visOffset;
+        go.transform.SetPositionAndRotation(CylMath.CylToWorld(pr.Theta, pr.Y) + pr.visOffset, CylMath.Facing(pr.Theta, dir));
         All.Add(pr);
         SoundFX.Shoot();
         return pr;
@@ -94,7 +94,10 @@ public class PlayerProjectile : MonoBehaviour
         transform.localScale = Vector3.one * (0.75f + 0.25f * Alpha);
         ring.Rotate(dt * 4.5f * Mathf.Rad2Deg, dt * 3.0f * Mathf.Rad2Deg, 0f, Space.Self);
         visAge += dt;
+        var prevPos = transform.position;
         transform.position = CylMath.CylToWorld(Theta, Y) + visOffset * Mathf.Max(0f, 1f - visAge / GameTuning.I.MuzzleBlendTime);
+        var moved = transform.position - prevPos; // nose along the drawn path: ramps, vertical shots and mirror bounces included
+        if (moved.sqrMagnitude > 1e-8f) transform.rotation = Quaternion.LookRotation(moved, CylMath.Outward(Theta));
 
         // Piercing enemy/boss hits; a shield block ends the shot.
         if (StageController.Instance != null && StageController.Instance.ProjectileHits(this)) { Destroy(gameObject); return; }

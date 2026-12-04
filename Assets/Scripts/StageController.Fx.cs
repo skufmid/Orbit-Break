@@ -53,13 +53,15 @@ public partial class StageController
                 continue;
             }
             s.theta = CylMath.WrapAngle(s.theta + s.dir * s.speed * dt);
+            float lastY = s.y;
             if (s.strongHome > 0f) { s.strongHome -= dt; s.y += (player.Y + 0.65f - s.y) * (1f - Mathf.Exp(-GameTuning.I.BossMissileStrongRate * dt)); } // closes most of the height gap fast
             else if (s.homing > 0f) s.y = Mathf.MoveTowards(s.y, player.Y + 0.65f, s.homing * dt);
             s.life -= dt;
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
             if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { SpawnExplosion(s.theta, s.y, 0xa78bfa, 8); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
-            if (s.missile) s.t.rotation = CylMath.Facing(s.theta, s.dir);
+            if (s.missile && dt > 0f) // nose along the flight, pitched by the homing climb/dive
+                s.t.rotation = Quaternion.LookRotation(CylMath.Tangent(s.theta) * (s.dir * s.speed * CylMath.PlayRadius) + Vector3.up * ((s.y - lastY) / dt), Vector3.up);
             if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc * s.size) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY * s.size)
             {
                 Destroy(s.t.gameObject);

@@ -35,6 +35,9 @@ public partial class StageController
             var g = DoorLockedColor; g.a = m.color.a;
             m.color = g;
         }
+        var an = Build.Child(exitDoor, "Model").GetComponent<Animation>(); // PodA: Idle (emitter spin) on layer 0, door on layer 1
+        var close = an["Close"]; close.layer = 1;
+        an.Play("Close"); close.time = close.length; an.Sample(); // start shut
     }
 
     void UnlockDoor()
@@ -42,6 +45,8 @@ public partial class StageController
         foreach (var (m, c) in doorMats) m.color = c;
         doorPortalColor = doorPortal.color;
         ExitOpen = true;
+        var an = Build.Child(exitDoor, "Model").GetComponent<Animation>();
+        an["Open"].layer = 1; an.Play("Open"); // pod door slides round to the back
         OrbitFX.Spawn(OrbitFX.DoorActivate, exitDoor.position, exitDoor.rotation);
         var loop = OrbitFX.Prefab(OrbitFX.DoorActiveLoop);
         if (loop != null) Instantiate(loop, exitDoor.position, exitDoor.rotation, exitDoor).name = loop.name; // dies with the door

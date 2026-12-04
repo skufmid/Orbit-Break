@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t; public Animation anim; public Material core; public Color coreIdle; }
+    class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t, head; public Animation anim; public Material core; public Color coreIdle; }
 
     // Looks: Prefabs/Boss (CubeGolem model: Walk, Attack3_Stomp = charge tell, Run = charge, Attack1_Punch = missiles; its eye material
     // Boss_Core glows red while attacking)
@@ -17,6 +17,7 @@ public partial class StageController
             if (b.anim == null || b.anim["Walk"] == null || b.anim["Attack1_Punch"] == null || b.anim["Attack3_Stomp"] == null || b.anim["Run"] == null)
                 throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss'에 Walk·Run·Attack1_Punch·Attack3_Stomp 클립이 있는 Animation이 없습니다.");
             b.anim.Play("Walk");
+            b.head = System.Array.Find(b.t.GetComponentsInChildren<Transform>(), x => x.name == "head"); // CubeGolem head bone: missiles leave from the face
             b.core = System.Array.Find(Build.Child(b.t, "Model").GetComponentInChildren<Renderer>().materials, m => m.name.StartsWith("Boss_Core"));
             if (b.core == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss' 모델에 Boss_Core(눈) 머티리얼이 없습니다.");
         }
@@ -97,7 +98,8 @@ public partial class StageController
             if (b.attackFired < n && b.attackElapsed >= g.BossMissileTell + b.attackFired * g.BossMissileGap)
             {
                 b.attackFired++;
-                FireBossMissile(b.theta, b.y + g.BossMissileY, b.dir);
+                if (b.head != null) { var hp = b.head.position; FireBossMissile(Mathf.Atan2(hp.x, -hp.z), hp.y, b.dir); } // from the face (animated head bone)
+                else FireBossMissile(b.theta, b.y + g.BossMissileY, b.dir);
                 SoundFX.Shoot();
             }
             if (b.attackElapsed >= g.BossMissileTell + (n - 1) * g.BossMissileGap + g.BossMissileRecover) EndBossAttack(b);
@@ -175,6 +177,6 @@ public partial class StageController
     void FireBossMissile(float theta, float y, int dir)
     {
         var t = Build.Spawn("BossMissile", entityRoot);
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameTuning.I.BossMissileSpeed), life = GameTuning.I.BossMissileLife, missile = true, homing = GameTuning.I.BossMissileHoming, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameTuning.I.BossMissileSpeed), life = GameTuning.I.BossMissileLife, missile = true, homing = GameTuning.I.BossMissileHoming, strongHome = GameTuning.I.BossMissileStrongTime, t = t });
     }
 }

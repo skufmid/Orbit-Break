@@ -204,8 +204,10 @@ public class GameTuning : ScriptableObject
     [Tooltip("미사일 수 (플레이어 쪽으로)")] public int BossMissileCount = 3;
     [Tooltip("미사일 사이 간격 (초)")] public float BossMissileGap = 0.35f;
     [Tooltip("마지막 미사일 뒤 다시 걷기까지 (초)")] public float BossMissileRecover = 0.5f;
-    [Tooltip("미사일 높이 (보스 발 위)")] public float BossMissileY = 1.15f;
+    [Tooltip("미사일 높이 (보스 발 위). 머리 뼈(head)를 못 찾을 때만 씀, 보통은 얼굴에서 나감")] public float BossMissileY = 1.15f;
     [Tooltip("미사일 약한 유도: 플레이어 높이로 위아래 따라가는 속도 (유닛/초, 0 = 직진)")] public float BossMissileHoming = 1.2f;
+    [Tooltip("발사 직후 강한 유도 시간 (초): 이 동안 플레이어 높이를 빠르게 따라가고, 그 뒤엔 위의 약한 유도")] public float BossMissileStrongTime = 1.5f;
+    [Tooltip("강한 유도 세기 (1/초): 매초 높이 차이를 1 − e^(−값)만큼 줄임. 3이면 0.5초에 78%, 1.5초에 99%")] public float BossMissileStrongRate = 3f;
     [Tooltip("칸/초")] public float BossMissileSpeed = 8f;
     [Tooltip("초")] public float BossMissileLife = 4.2f;
     [Tooltip("공중 보스 공격 길이 (초)")] public float BossAttackEnd = 1.85f;

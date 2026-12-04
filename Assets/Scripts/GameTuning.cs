@@ -90,6 +90,12 @@ public class GameTuning : ScriptableObject
     [Tooltip("탄 속도 (칸/초). 플레이어 반대쪽으로 쏴서 원통을 돌아 뒤에서 맞힌다")] public float BackBoltSpeed = 7f;
     [Tooltip("탄이 날아가는 거리 (칸). 둘레 36칸보다 길어야 한 바퀴 돌아온다")] public float BackBoltRangeCells = 40f;
 
+    [Header("양방향 원거리 적 (체력·이동·사격 간격·사거리는 사격형과 같음)")]
+    [Tooltip("쏘기 전 예고 (초): 멈춰 서고 연두 불꽃이 튐")] public float BothTell = 0.4f;
+    [Tooltip("탄 속도 (칸/초). 양쪽으로 한 발씩 동시에")] public float BothBoltSpeed = 7f;
+    [Tooltip("탄이 날아가는 거리 = 스테이지 둘레 + 이 칸 수 (반대쪽 탄이 원통을 돌아 플레이어 뒤에서 오도록)")] public float BothBoltRangeExtra = 4f;
+    public int ScoreShooterBoth = 200;
+
     [Header("레이저 드론")]
     public int LaserDroneHp = 4;
     [Tooltip("칸/초")] public float LaserDroneSpeed = 5f;

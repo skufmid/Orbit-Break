@@ -22,26 +22,33 @@ MonoBehaviour:
     start: 4
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 1
     start: 16
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 1
     start: 24
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 1
     start: 8
     length: 3
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
     moving: 1
     moveAxis: 0
     moveCells: 5
@@ -51,8 +58,6 @@ MonoBehaviour:
     start: 30
     length: 3
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
     moving: 1
     moveAxis: 1
     moveCells: 4
@@ -62,69 +67,110 @@ MonoBehaviour:
     start: 15
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 2
     start: 24
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 2
     start: 34
     length: 3
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
     start: 3
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
     start: 14
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
     start: 24
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 4
     start: 13
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 4
     start: 24
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 4
     start: 34
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 5
     start: 12
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 5
     start: 24
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
-  enemies: []
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  enemies:
+  - type: 12
+    cell: 6
+    tier: 1
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+    breakTargets: []
   mirrors: []
   walls: []
   hearts: []

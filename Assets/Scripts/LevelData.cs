@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss, Spider, ShieldAbsorb, ShieldCharge, ShooterBack, KingSpider } // new types go last: assets store the number
+public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmart, Breaker, Boss, Spider, ShieldAbsorb, ShieldCharge, ShooterBack, KingSpider, ShooterBoth } // new types go last: assets store the number
 
 public enum MoveAxis { Around, Vertical } // new values go last: assets store the number
 
@@ -38,7 +38,7 @@ public enum MoveAxis { Around, Vertical } // new values go last: assets store th
     // Breaker only: the normal platforms it smashes when the player stands on one, each given by one of its cells (x = cell, y = tier).
     // Missing in older assets = none.
     public List<Vector2Int> breakTargets = new List<Vector2Int>();
-    public static bool CanBeStationary(LevelEnemyType t) => t == LevelEnemyType.Walker || t == LevelEnemyType.Shooter || t == LevelEnemyType.ShooterBack || t == LevelEnemyType.LaserDrone || t == LevelEnemyType.Breaker;
+    public static bool CanBeStationary(LevelEnemyType t) => t == LevelEnemyType.Walker || t == LevelEnemyType.Shooter || t == LevelEnemyType.ShooterBack || t == LevelEnemyType.ShooterBoth || t == LevelEnemyType.LaserDrone || t == LevelEnemyType.Breaker;
 }
 
 [Serializable] public class LevelMirror { public int cell, tier; public bool slash = true; } // reflects the player's shot; slash: "/" (else "\\")

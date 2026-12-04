@@ -193,13 +193,13 @@ public partial class StageController : MonoBehaviour
         return list;
     }
 
-    // Walker (0), shooter (1), laser drone (2) or backward shooter (3) standing/hovering on p.
+    // Walker (0), shooter (1), laser drone (2), backward shooter (3) or two-way shooter (4) standing/hovering on p.
     void SpawnBasic(int kind, float theta, Platform p, int dir, bool w2)
     {
-        bool shooter = kind == 1 || kind == 3, drone = kind == 2;
+        bool shooter = kind == 1 || kind == 3 || kind == 4, drone = kind == 2;
         var e = new Enemy
         {
-            shooter = shooter, back = kind == 3, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = dir,
+            shooter = shooter, back = kind == 3, both = kind == 4, drone = drone, world2 = w2, chaser = w2 && !shooter && !drone, theta = theta, y = p.y, dir = dir,
             speed = CylMath.Rad(shooter ? (w2 ? GameTuning.I.Shooter2Speed : GameTuning.I.Shooter1Speed) : (w2 ? GameTuning.I.Walker2Speed : GameTuning.I.Walker1Speed)),
             hp = drone ? GameTuning.I.LaserDroneHp : shooter ? (w2 ? GameTuning.I.Shooter2Hp : GameTuning.I.Shooter1Hp) : (w2 ? GameTuning.I.Walker2Hp : GameTuning.I.Walker1Hp), plat = p,
             shootTimer = GameTuning.I.ShooterFirstShotMin + Random.value * GameTuning.I.ShooterFirstShotRand, walkPhase = Random.value * 6f,
@@ -241,8 +241,8 @@ public partial class StageController : MonoBehaviour
                 case LevelEnemyType.KingSpider: if (king == null) SpawnKingSpider(p, theta, dir); break;
                 case LevelEnemyType.ShieldAbsorb: SpawnShieldVariant(p, theta, dir, false); break;
                 case LevelEnemyType.ShieldCharge: SpawnShieldVariant(p, theta, dir, true); break;
-                default: // Walker 0, Shooter 1, LaserDrone 2, ShooterBack
-                    SpawnBasic(le.type == LevelEnemyType.ShooterBack ? 3 : (int)le.type, theta, p, dir, info.world >= 2);
+                default: // Walker 0, Shooter 1, LaserDrone 2, ShooterBack, ShooterBoth
+                    SpawnBasic(le.type == LevelEnemyType.ShooterBack ? 3 : le.type == LevelEnemyType.ShooterBoth ? 4 : (int)le.type, theta, p, dir, info.world >= 2);
                     var b = enemies[enemies.Count - 1];
                     b.y = y;
                     if (le.type == LevelEnemyType.Walker) b.chaser = le.tierHop; // the asset decides, not the world number
@@ -288,7 +288,7 @@ public partial class StageController : MonoBehaviour
                     enemies.RemoveAt(j);
                     lastKillTheta = e.theta; lastKillY = e.y; lastKillSet = true; // the key appears here when this was the last one
                     if (e == king) { KingSpiderDied(e); continue; }
-                    AddScore(e.spider ? GameTuning.I.ScoreSpider : e.absorb ? GameTuning.I.ScoreAbsorb : e.charger ? GameTuning.I.ScoreCharge : e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
+                    AddScore(e.spider ? GameTuning.I.ScoreSpider : e.absorb ? GameTuning.I.ScoreAbsorb : e.charger ? GameTuning.I.ScoreCharge : e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.both ? GameTuning.I.ScoreShooterBoth : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
             }
         }

@@ -430,6 +430,7 @@ public class LevelEditorWindow : EditorWindow
         LevelEnemyType.ShieldCharge => 0xdc2626,
         LevelEnemyType.ShooterBack => 0x0891b2,
         LevelEnemyType.KingSpider => 0x581c87,
+        LevelEnemyType.ShooterBoth => 0x65a30d,
         _ => 0x9f1239,
     }, a);
 
@@ -438,7 +439,7 @@ public class LevelEditorWindow : EditorWindow
         LevelEnemyType.Walker => "W", LevelEnemyType.Shooter => "S", LevelEnemyType.LaserDrone => "D",
         LevelEnemyType.ShieldIdle => "Si", LevelEnemyType.ShieldSmart => "Ss", LevelEnemyType.Breaker => "Br",
         LevelEnemyType.Spider => "Sp", LevelEnemyType.ShieldAbsorb => "Sa", LevelEnemyType.ShieldCharge => "Sc",
-        LevelEnemyType.ShooterBack => "Sb", LevelEnemyType.KingSpider => "왕", _ => "BOSS",
+        LevelEnemyType.ShooterBack => "Sb", LevelEnemyType.KingSpider => "왕", LevelEnemyType.ShooterBoth => "S2", _ => "BOSS",
     };
 
     // ---------- Mouse ----------

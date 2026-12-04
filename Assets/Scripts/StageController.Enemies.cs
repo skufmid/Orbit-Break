@@ -14,15 +14,15 @@ public partial class StageController
         // back: shooter that fires away from the player. hitScale: hit/contact box size (king spider)
         // spider (state 0 walk, 1 climb, 2 hang, 3 drop; lift = height above baseY), absorb shield (state 0 idle, 1 spin,
         // 2 release; stored = shots held), charge shield (state 0 watch, 1 wind-up, 2 charge; chargeLeft = rad left)
-        public bool spider, kingSpider, absorb, charger, back; public float hitScale = 1f; public int state, stored; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft; public Animation anim;
+        public bool spider, kingSpider, absorb, charger, back, both; public float hitScale = 1f; public int state, stored; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft; public Animation anim;
         public Platform ceil; public float hopTell; public int hopDir; public int kingAttack, shotsLeft; // king attack: 0 none, 1 getting down, 2 lap tell, 3 lap charge, 4 big shots // spider: platform it clings under; king spider: crouch before a tier hop (dir +1 up / -1 down)
     }
 
 
-    // Looks: Prefabs/Walker (AI Spider model) and Prefabs/Shooter / ShooterBack (Wraith model); legs come from the Walk clip.
+    // Looks: Prefabs/Walker (AI Spider model) and Prefabs/Shooter / ShooterBack / ShooterBoth (Wraith model); legs come from the Walk clip.
     void BuildEnemyMesh(Enemy e)
     {
-        e.t = Build.Spawn(e.back ? "ShooterBack" : e.shooter ? "Shooter" : "Walker", entityRoot);
+        e.t = Build.Spawn(e.back ? "ShooterBack" : e.both ? "ShooterBoth" : e.shooter ? "Shooter" : "Walker", entityRoot);
         var anim = e.t.GetComponentInChildren<Animation>();
         if (anim == null || anim["Walk"] == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Walker'/'Shooter'에 Walk 클립이 있는 Animation이 없습니다.");
         anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
@@ -32,9 +32,16 @@ public partial class StageController
     }
 
     // Backward shooter: turns its back to the player and fires the long way round the ring, to hit them from behind.
+    // Two-way shooter: one bolt each way at once; the one fired away from the player comes round the ring from behind.
     void FireEnemyBolt(Enemy e)
     {
         var g = GameTuning.I;
+        if (e.both)
+        {
+            foreach (int d in new[] { 1, -1 })
+                AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + d * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = d, speed = CylMath.Rad(g.BothBoltSpeed), life = (CylMath.Cells + g.BothBoltRangeExtra) / g.BothBoltSpeed, t = Build.Spawn("EnemyBolt", entityRoot) });
+            return;
+        }
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
         if (e.back) { dir = -dir; e.dir = dir; }
         float speed = e.back ? g.BackBoltSpeed : e.world2 ? g.Shooter2BoltSpeed : g.Shooter1BoltSpeed;
@@ -135,19 +142,28 @@ public partial class StageController
             if (e.stationary) e.dir = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; // stands and faces the player
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
             if ((e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) || (e.speed > 0f && world.WallBlocks(next, e.y))) e.dir *= -1; // turns at edges and walls
-            else e.theta = next;
+            else if (!(e.both && e.stateTimer > 0f)) e.theta = next; // a two-way shooter stands still during its tell
             if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, null, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
         }
         if (!e.stationary) e.walkPhase += dt * 10f;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
 
-        if (e.shooter)
+        if (e.shooter && e.both && e.stateTimer > 0f) // two-way tell running: fire when it ends
+        {
+            e.stateTimer -= dt;
+            if (e.stateTimer <= 0f) FireEnemyBolt(e);
+        }
+        else if (e.shooter)
         {
             e.shootTimer -= dt;
             if (e.shootTimer <= 0f)
             {
                 e.shootTimer = (e.world2 ? GameTuning.I.Shooter2FireInterval : GameTuning.I.Shooter1FireInterval) + Random.value * GameTuning.I.ShooterFireRand;
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameTuning.I.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameTuning.I.ShooterFireRangeY) FireEnemyBolt(e);
+                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameTuning.I.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameTuning.I.ShooterFireRangeY)
+                {
+                    if (!e.both) FireEnemyBolt(e);
+                    else { e.stateTimer = GameTuning.I.BothTell; SpawnExplosion(e.theta, e.y + 0.85f, 0xa3e635, 6); } // tell: stops, lime sparks
+                }
             }
         }
 

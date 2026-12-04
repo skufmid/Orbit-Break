@@ -24,6 +24,17 @@ public class Ramp : Platform
     }
 }
 
+// LevelPlatform.moving: shuttles between its drawn spot and moveCells away (along the ring or up/down). World moves it first
+// every frame (DefaultExecutionOrder), so dTheta / dy are this frame's step: the player, enemies standing on it and a key
+// resting on it add that step to themselves. Otherwise it is an ordinary one-way platform (landing, drop-through, shots).
+public class MovingPlatform : Platform
+{
+    public MoveAxis axis; public float cells, speed, phase; // cells signed
+    public float baseStart, baseEnd, baseY, offset, time;
+    public float dTheta, dy; // this frame's step
+    public float Offset(float t) => Mathf.Sign(cells) * Mathf.PingPong(t * speed + phase * 2f * Mathf.Abs(cells), Mathf.Abs(cells)); // cells from the drawn spot
+}
+
 // Fixed 45-degree mirror (LevelData only): bounces the player's shot. Slash "/" turns right->up, up->right; "\\" right->down, down->right.
 // One standing on a platform (plat != null) can be pushed sideways by the player; a floating one is fixed.
 // Solid block: theta = cell centre, from y0 up to y1 (one cell; LevelWall.row).
@@ -33,6 +44,7 @@ public class Heart { public float theta, y; public Transform t; } // y = crystal
 public class Mirror { public float theta, y; public bool slash; public Platform plat; public Transform t; public int pushFrame = -10; public float fxTime; }
 
 // Cylinder backdrop, fog/ambient (initThree) and curved platforms (buildPlatforms) + vertical platform physics.
+[DefaultExecutionOrder(-50)] // moving platforms step before the player, enemies and the key read where they are
 public class World : MonoBehaviour
 {
     public static World Instance { get; private set; }
@@ -106,6 +118,7 @@ public class World : MonoBehaviour
         foreach (var t in list) topTier = Mathf.Max(topTier, t.tier);
         foreach (var lp in list)
         {
+            if (lp.moving && lp.moveCells != 0 && lp.moveSpeed > 0f) { AddMovingPlatform(lp); continue; }
             var p = MakePlatform(lp.tier, lp.start, lp.length);
             p.breakable = lp.breakable;
             if (lp.breakable) { p.breakOn = lp.breakOn; p.breakAfter = lp.breakAfter; }
@@ -144,6 +157,50 @@ public class World : MonoBehaviour
                     if (Mathf.Abs(p.y - lm.tier * GameConstants.TierSpacing) < 0.01f && CylMath.IsAngleInArc(m.theta, p.thetaStart, p.thetaEnd, p.isFullRing)) { m.plat = p; break; }
                 Mirrors.Add(m);
                 CreateMirrorMesh(m);
+            }
+    }
+
+    void AddMovingPlatform(LevelPlatform lp)
+    {
+        var b = MakePlatform(Mathf.Max(1, lp.tier), lp.start, lp.length); // never a full ring
+        var m = new MovingPlatform
+        {
+            startCell = b.startCell, lengthCells = b.lengthCells, thetaStart = b.thetaStart, thetaEnd = b.thetaEnd, y = b.y, thickness = b.thickness,
+            axis = lp.moveAxis, cells = lp.moveCells, speed = lp.moveSpeed, phase = Mathf.Repeat(lp.movePhase, 1f),
+            baseStart = b.thetaStart, baseEnd = b.thetaEnd, baseY = b.y,
+        };
+        Platforms.Add(m);
+        CreateCurvedPlatformMesh(m, 0x1e293b, GameTuning.I.MovingPlatformRim); // same block, its own rim colour
+        PlaceMovingPlatform(m, m.Offset(0f));
+        m.dTheta = m.dy = 0f;
+    }
+
+    void PlaceMovingPlatform(MovingPlatform m, float off)
+    {
+        float oldStart = m.thetaStart, oldY = m.y;
+        m.offset = off;
+        if (m.axis == MoveAxis.Around)
+        {
+            float d = CylMath.Rad(off);
+            m.thetaStart = CylMath.WrapAngle(m.baseStart + d); m.thetaEnd = CylMath.WrapAngle(m.baseEnd + d);
+            m.mesh.transform.localRotation = Quaternion.Euler(0f, -d * Mathf.Rad2Deg, 0f); // +y rotation turns theta the other way
+        }
+        else
+        {
+            m.y = m.baseY + off;
+            m.mesh.transform.localPosition = new Vector3(0f, off, 0f);
+        }
+        m.dTheta = CylMath.AngleDiff(m.thetaStart, oldStart); m.dy = m.y - oldY;
+    }
+
+    void MovePlatforms(float dt)
+    {
+        foreach (var p in Platforms)
+            if (p is MovingPlatform m)
+            {
+                if (dt <= 0f) { m.dTheta = m.dy = 0f; continue; }
+                m.time += dt;
+                PlaceMovingPlatform(m, m.Offset(m.time));
             }
     }
 
@@ -286,6 +343,7 @@ public class World : MonoBehaviour
     // Released pushable mirrors slide to the nearest whole cell, so reflected shots stay on the grid columns.
     void Update()
     {
+        MovePlatforms(GameManager.IsPlaying ? GameManager.Dt : 0f); // paused: no step, so nothing gets carried
         if (!GameManager.IsPlaying) return;
         float step = CylMath.Rad(GameTuning.I.MirrorSnapSpeed) * GameManager.Dt;
         foreach (var m in Mirrors)
@@ -407,7 +465,8 @@ public class World : MonoBehaviour
             foreach (var p in Platforms)
             {
                 if (p.broken || p == skip) continue;
-                if (CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing) && prevY >= p.y - 0.08f && nextY <= p.y)
+                float rise = p is MovingPlatform mp && mp.dy > 0f ? mp.dy : 0f; // a rising platform catches feet it just passed
+                if (CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing) && prevY >= p.y - 0.08f - rise && nextY <= p.y)
                 {
                     nextY = p.y; vy = 0f; landed = true; landedPlat = p;
                     break;

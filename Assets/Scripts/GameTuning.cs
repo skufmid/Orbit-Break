@@ -118,6 +118,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("내려치기 (초)")] public float BreakerSwingTime = 0.15f;
     [Tooltip("파괴 후 다음 파괴까지 (초)")] public float BreakerCooldown = 3f;
     [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 5f;
+    [Tooltip("움직이는 플랫폼 테두리 색 (16진수 RGB, 보통 플랫폼은 하늘색)")] public int MovingPlatformRim = 0x2dd4bf;
     public int ScoreBreaker = 200;
 
     [Header("근접 거미")]
@@ -177,6 +178,10 @@ public class GameTuning : ScriptableObject
     [Tooltip("플레이어가 이만큼(층) 위·아래에 서 있으면 한 층 점프로 올라가거나 뚫고 내려간다")] public int KingHopTiers = 1;
     [Tooltip("층 점프 전 웅크리는 시간 (초)")] public float KingHopTell = 0.35f;
     [Tooltip("층 점프 뒤 다음 점프까지 (초)")] public float KingHopCooldown = 1.5f;
+    [Tooltip("한 바퀴 돌진 경고: 바닥 빨간 링이 다 켜질 때까지 (초). 돌진을 시작하면(뛰어내리기 포함) 켜지고 한 바퀴가 끝나면 꺼진다")] public float KingLapWarnFadeIn = 0.3f;
+    [Tooltip("한 바퀴 돌진 경고 링의 최대 불투명도 (0~1)")] public float KingLapWarnAlpha = 0.6f;
+    [Tooltip("한 바퀴 돌진 경고 링이 깜빡이는 속도 (회/초)")] public float KingLapWarnPulse = 3f;
+    [Tooltip("한 바퀴 돌진 경고 링 높이 (바닥 윗면 위, z-fighting 방지)")] public float KingLapWarnHeight = 0.03f;
     [Tooltip("한 바퀴 돌진 중 Walk 애니메이션 배속 (거미 Walk 배속에 곱함)")] public float KingLapAnimSpeed = 2.5f;
     [Tooltip("착지 동작(Landing 클립)을 이만큼(초) 보여준 뒤 다시 걷기·서기로")] public float KingLandingHold = 0.6f;
 

@@ -67,6 +67,26 @@ public static class Build
         return go;
     }
 
+    // Flat ring in the XZ plane at height 0, facing up.
+    public static Mesh Annulus(float innerR, float outerR, int segments)
+    {
+        var v = new Vector3[(segments + 1) * 2];
+        var tris = new int[segments * 6];
+        for (int i = 0; i <= segments; i++)
+        {
+            float a = i * Mathf.PI * 2f / segments;
+            var d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+            v[i * 2] = d * innerR; v[i * 2 + 1] = d * outerR;
+            if (i == segments) break;
+            int k = i * 6, j = i * 2;
+            tris[k] = j; tris[k + 1] = j + 1; tris[k + 2] = j + 2;
+            tris[k + 3] = j + 1; tris[k + 4] = j + 3; tris[k + 5] = j + 2;
+        }
+        var m = new Mesh { vertices = v, triangles = tris };
+        m.RecalculateNormals(); m.RecalculateBounds();
+        return m;
+    }
+
     // Open-ended cylinder side, centred at origin, UV u around / v up.
     public static Mesh CylinderSide(float radius, float height, int segments)
     {

@@ -36,6 +36,28 @@ MonoBehaviour:
     breakable: 0
     breakOn: 0
     breakAfter: 10
+  - tier: 1
+    start: 8
+    length: 3
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+    moving: 1
+    moveAxis: 0
+    moveCells: 5
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 1
+    start: 30
+    length: 3
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+    moving: 1
+    moveAxis: 1
+    moveCells: 4
+    moveSpeed: 1.5
+    movePhase: 0
   - tier: 2
     start: 15
     length: 4

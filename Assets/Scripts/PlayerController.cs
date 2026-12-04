@@ -61,6 +61,13 @@ public class PlayerController : MonoBehaviour
         if (HoldFire) { if (shoot) shoot = false; else HoldFire = false; }
         if (jumpPressed) jumpBuffer = GameTuning.I.JumpBufferTime;
 
+        // 0. Standing on a moving platform: ride its step (World moved it already this frame). A wall stops the ride sideways.
+        if (OnGround && standPlat is MovingPlatform ride)
+        {
+            Theta = World.Instance.BlockByWalls(CylMath.WrapAngle(Theta + ride.dTheta), Theta, Y);
+            Y += ride.dy;
+        }
+
         // 1. Horizontal movement
         int moveDir = (left ? -1 : 0) + (right ? 1 : 0);
         moving = moveDir != 0;

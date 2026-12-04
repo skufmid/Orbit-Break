@@ -20,36 +20,36 @@ MonoBehaviour:
   platforms:
   - tier: 1
     start: 1
-    length: 3
+    length: 5
     breakable: 0
     breakOn: 0
     breakAfter: 10
   - tier: 1
-    start: 19
+    start: 20
     length: 5
     breakable: 0
     breakOn: 0
     breakAfter: 10
-  - tier: 2
-    start: 8
-    length: 6
+  - tier: 3
+    start: 10
+    length: 5
     breakable: 0
     breakOn: 0
     breakAfter: 10
-  - tier: 2
-    start: 29
-    length: 4
-    breakable: 0
-    breakOn: 0
-    breakAfter: 10
-  - tier: 4
-    start: 13
+  - tier: 3
+    start: 30
     length: 5
     breakable: 0
     breakOn: 0
     breakAfter: 10
   - tier: 4
-    start: 31
+    start: 1
+    length: 5
+    breakable: 0
+    breakOn: 0
+    breakAfter: 10
+  - tier: 4
+    start: 20
     length: 5
     breakable: 0
     breakOn: 0

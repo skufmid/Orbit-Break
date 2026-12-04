@@ -48,6 +48,13 @@ public partial class StageController
         if (KeyState == KeyStage.Hidden && enemies.Count == 0) SpawnKey();
         if (keyItem == null) return;
 
+        if (keyVy == 0f) // resting on a moving platform: ride it
+            foreach (var p in World.Instance.Platforms)
+                if (p is MovingPlatform m && Mathf.Abs(keyY - (m.y - m.dy)) < 0.02f && CylMath.IsAngleInArc(keyTheta, m.thetaStart - m.dTheta, m.thetaEnd - m.dTheta, false))
+                {
+                    keyTheta = CylMath.WrapAngle(keyTheta + m.dTheta); keyY += m.dy;
+                    break;
+                }
         // Falls whenever nothing holds it (its platform broke, or it appeared over a gap or a broken platform).
         float floor = KeyFloorBelow(keyY);
         if (keyY > floor + 0.001f) { keyVy += GameTuning.I.FallGravity * dt; keyY = Mathf.Max(floor, keyY + keyVy * dt); }

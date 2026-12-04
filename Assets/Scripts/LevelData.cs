@@ -7,13 +7,30 @@ public enum LevelEnemyType { Walker, Shooter, LaserDrone, ShieldIdle, ShieldSmar
 // When a yellow (breakable) platform breaks by itself, besides a platform breaker's hammer. It comes back PlatformRespawnTime later either way.
 public enum PlatformBreak { None, AllEnemiesDead, KeyTaken, AfterSeconds, EnemiesOnItDead } // new values go last: assets store the number
 
+public enum MoveAxis { Around, Vertical } // new values go last: assets store the number
+
 [Serializable] public class LevelPlatform // covers cells start..start+length-1 (may wrap)
 {
     public int tier = 1, start, length = 5;
     public bool breakable;          // yellow: only these can be broken (platform breaker or breakOn)
     public PlatformBreak breakOn;   // breakable only: a level condition that breaks it once
     public float breakAfter = 10f;  // AfterSeconds: seconds from the stage start
-    public bool SameKind(LevelPlatform o) => breakable == o.breakable && (!breakable || (breakOn == o.breakOn && (breakOn != PlatformBreak.AfterSeconds || breakAfter == o.breakAfter)));
+    // Moving (never breakable): goes back and forth between where it is drawn and moveCells away, at moveSpeed cells/s.
+    // Around: along the ring (+ = toward higher cells), Vertical: up (+) / down (-) in cells (2 cells = 1 tier).
+    // movePhase 0..1: where in the round trip it starts (0 = at its drawn spot heading out, 0.5 = at the far end heading back).
+    // Missing in older assets = not moving.
+    public bool moving;
+    public MoveAxis moveAxis;
+    public int moveCells = 4;
+    public float moveSpeed = 2f;
+    public float movePhase;
+    public bool SameKind(LevelPlatform o) => breakable == o.breakable && (!breakable || (breakOn == o.breakOn && (breakOn != PlatformBreak.AfterSeconds || breakAfter == o.breakAfter)))
+        && moving == o.moving && (!moving || (moveAxis == o.moveAxis && moveCells == o.moveCells && moveSpeed == o.moveSpeed && movePhase == o.movePhase));
+    public void CopyKind(LevelPlatform k)
+    {
+        breakable = k.breakable; breakOn = k.breakOn; breakAfter = k.breakAfter;
+        moving = k.moving; moveAxis = k.moveAxis; moveCells = k.moveCells; moveSpeed = k.moveSpeed; movePhase = k.movePhase;
+    }
 }
 [Serializable] public class LevelEnemy
 {

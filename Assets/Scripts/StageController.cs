@@ -143,6 +143,7 @@ public partial class StageController : MonoBehaviour
         riders.Clear();
         king = null;
         if (kingCorpse != null) { Destroy(kingCorpse); kingCorpse = null; }
+        KingLapWarnOff();
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }
         bossClearTimer = 0f;
 
@@ -333,6 +334,10 @@ public partial class StageController : MonoBehaviour
         for (int i = enemies.Count - 1; i >= 0; i--)
         {
             var e = enemies[i];
+            if (e.plat is MovingPlatform ride && !e.airborne && Mathf.Abs(e.y - (ride.y - ride.dy)) < 0.05f) // standing on a moving platform: ride it
+            {
+                e.theta = CylMath.WrapAngle(e.theta + ride.dTheta); e.y += ride.dy; e.baseY += ride.dy;
+            }
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
             if (e.kingSpider) { UpdateKingSpider(e, player, world, dt); continue; }
             if (e.spider) { UpdateSpider(e, player, world, dt); continue; }

@@ -15,7 +15,7 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: 28
+  exitCell: 17
   exitTier: 4
   platforms:
   - tier: 1
@@ -55,7 +55,7 @@ MonoBehaviour:
     breakOn: 0
     breakAfter: 10
   - tier: 4
-    start: 27
+    start: 14
     length: 5
     breakable: 0
     breakOn: 0
@@ -83,18 +83,6 @@ MonoBehaviour:
     stationary: 0
     tierHop: 0
   mirrors: []
-  walls:
-  - cell: 11
-    row: 1
-    tier: 0
-    height: 2
-  - cell: 11
-    row: 0
-    tier: 0
-    height: 2
+  walls: []
   hearts: []
-  ramps:
-  - tier: 0
-    start: 2
-    length: 4
-    dir: 1
+  ramps: []

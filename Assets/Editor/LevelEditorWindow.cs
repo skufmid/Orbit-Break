@@ -282,9 +282,35 @@ public class LevelEditorWindow : EditorWindow
                     if (!Show(c)) continue;
                     var pr = new Rect(X(r, Col(c)), Y(r, p.tier * 2), Cell, Cell * 0.4f);
                     EditorGUI.DrawRect(pr, C(p.breakable ? 0xca8a04 : 0x1e293b, a));
-                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(p.breakable ? 0xfde047 : 0x38bdf8, a));
+                    EditorGUI.DrawRect(new Rect(pr.x, pr.y, pr.width, 3), C(p.breakable ? 0xfde047 : p.moving ? MoverRim : 0x38bdf8, a));
                     if (pass == 0 && selected == SelPlat0 - level.platforms.IndexOf(p)) EditorGUI.DrawRect(new Rect(pr.x, pr.yMax - 2, pr.width, 2), Color.white);
                 }
+            foreach (var p in level.platforms) // moving: faint copy at the far end of its trip, and a line along the trip
+            {
+                if (!p.moving || p.moveCells == 0) continue;
+                bool around = p.moveAxis == MoveAxis.Around;
+                for (int k = 0; k < p.length; k++)
+                {
+                    int c = level.Wrap(p.start + k + (around ? p.moveCells : 0));
+                    if (!Show(c)) continue;
+                    var gr = new Rect(X(r, Col(c)), Y(r, p.tier * 2 + (around ? 0 : p.moveCells)), Cell, Cell * 0.4f);
+                    EditorGUI.DrawRect(gr, C(MoverRim, 0.25f * a));
+                    EditorGUI.DrawRect(new Rect(gr.x, gr.y, gr.width, 2), C(MoverRim, 0.6f * a));
+                }
+                if (pass != 0 || Event.current.type != EventType.Repaint) continue;
+                Handles.color = C(MoverRim, 0.9f);
+                float midX = X(r, p.start) + p.length * Cell * 0.5f, y0 = Y(r, p.tier * 2) + Cell * 0.2f;
+                if (around) // left to right across the grid; a trip over the seam draws as two pieces
+                {
+                    int from = Mathf.Min(p.start, p.start + p.moveCells), to = Mathf.Max(p.start, p.start + p.moveCells);
+                    for (int c = from; c < to; c++)
+                    {
+                        float x = X(r, level.Wrap(c)) + p.length * Cell * 0.5f;
+                        Handles.DrawAAPolyLine(3f, new Vector3(x, y0), new Vector3(x + Cell, y0));
+                    }
+                }
+                else Handles.DrawAAPolyLine(3f, new Vector3(midX, y0), new Vector3(midX, Y(r, p.tier * 2 + p.moveCells) + Cell * 0.2f));
+            }
             for (int i = 0; i < level.ramps.Count; i++) // slope band from the low end (tier floor) to the high end (tier + 1)
             {
                 var rp = level.ramps[i];
@@ -532,7 +558,7 @@ public class LevelEditorWindow : EditorWindow
             if (p.tier == tier) for (int k = 0; k < p.length; k++) cells[level.Wrap(p.start + k)] = p;
         cells[col] = kind;
         bool Same(LevelPlatform x, LevelPlatform y) => x != null && y != null && x.SameKind(y);
-        LevelPlatform Run(LevelPlatform k, int start, int len) => new LevelPlatform { tier = tier, start = start, length = len, breakable = k.breakable, breakOn = k.breakOn, breakAfter = k.breakAfter };
+        LevelPlatform Run(LevelPlatform k, int start, int len) { var p = new LevelPlatform { tier = tier, start = start, length = len }; p.CopyKind(k); return p; }
         level.platforms.RemoveAll(p => p.tier == tier);
         if (System.Array.TrueForAll(cells, c => Same(c, cells[0]))) { level.platforms.Add(Run(cells[0], 0, n)); return; }
         for (int c = 0; c < n; c++)
@@ -548,19 +574,45 @@ public class LevelEditorWindow : EditorWindow
     static readonly string[] BreakNames = { "조건 없음 (지면 파괴병만)", "적을 모두 처치하면", "열쇠를 먹으면", "시작 후 N초 뒤", "이 플랫폼 위의 적을 모두 처치하면" };
 
     // Normal / yellow toggle and, for yellow, its break condition. inline: one toolbar row (paint brush), else inspector rows.
+    const int MoverRim = 0x2dd4bf; // GameTuning.MovingPlatformRim's default
+    static readonly string[] AxisNames = { "좌우 (링을 따라)", "위아래" };
+
     bool KindFields(LevelPlatform k, bool inline)
     {
         EditorGUI.BeginChangeCheck();
-        bool brk = inline ? GUILayout.Toggle(k.breakable, "노란 플랫폼 (부서짐)", GUILayout.Width(130)) : EditorGUILayout.Toggle("노란 플랫폼 (부서짐)", k.breakable);
+        bool mov = inline ? GUILayout.Toggle(k.moving, "움직임", GUILayout.Width(60)) : EditorGUILayout.Toggle("움직이는 플랫폼", k.moving);
+        bool brk = k.breakable;
+        if (!mov) brk = inline ? GUILayout.Toggle(k.breakable, "노란 플랫폼 (부서짐)", GUILayout.Width(130)) : EditorGUILayout.Toggle("노란 플랫폼 (부서짐)", k.breakable);
+        else brk = false; // a moving platform never breaks
         var on = k.breakOn; float after = k.breakAfter;
         if (brk)
         {
             on = (PlatformBreak)(inline ? EditorGUILayout.Popup((int)k.breakOn, BreakNames, GUILayout.Width(150)) : EditorGUILayout.Popup("스스로 부서지는 조건", (int)k.breakOn, BreakNames));
             if (on == PlatformBreak.AfterSeconds) after = Mathf.Max(0f, inline ? EditorGUILayout.FloatField(k.breakAfter, GUILayout.Width(40)) : EditorGUILayout.FloatField("초", k.breakAfter));
         }
+        var axis = k.moveAxis; int cells = k.moveCells; float speed = k.moveSpeed, phase = k.movePhase;
+        if (mov)
+        {
+            if (inline)
+            {
+                axis = (MoveAxis)EditorGUILayout.Popup((int)k.moveAxis, AxisNames, GUILayout.Width(100));
+                GUILayout.Label("거리", GUILayout.Width(26)); cells = EditorGUILayout.IntField(k.moveCells, GUILayout.Width(30));
+                GUILayout.Label("칸/초", GUILayout.Width(32)); speed = EditorGUILayout.FloatField(k.moveSpeed, GUILayout.Width(34));
+                GUILayout.Label("시작", GUILayout.Width(26)); phase = EditorGUILayout.Slider(k.movePhase, 0f, 1f, GUILayout.Width(110));
+            }
+            else
+            {
+                axis = (MoveAxis)EditorGUILayout.Popup("움직이는 방향", (int)k.moveAxis, AxisNames);
+                cells = EditorGUILayout.IntField(axis == MoveAxis.Around ? "거리 (칸, +오른쪽 / -왼쪽)" : "거리 (칸, +위 / -아래, 2칸 = 1층)", k.moveCells);
+                speed = EditorGUILayout.FloatField("속도 (칸/초)", k.moveSpeed);
+                phase = EditorGUILayout.Slider("시작 위치 (0 그린 자리 → 0.5 반대 끝)", k.movePhase, 0f, 1f);
+            }
+            speed = Mathf.Max(0.1f, speed);
+        }
         if (!EditorGUI.EndChangeCheck()) return false;
         if (!inline) Record("Edit platform");
         k.breakable = brk; k.breakOn = on; k.breakAfter = after;
+        k.moving = mov; k.moveAxis = axis; k.moveCells = cells; k.moveSpeed = speed; k.movePhase = phase;
         return true;
     }
 
@@ -720,6 +772,13 @@ public class LevelEditorWindow : EditorWindow
         }
         foreach (var e in d.enemies)
             if (e.type == LevelEnemyType.Breaker && !d.platforms.Exists(p => p.breakable && p.tier == e.tier)) m.Add($"지면 파괴병 {e.cell}칸 {e.tier}층: 같은 층에 노란(부서지는) 플랫폼이 없어 아무것도 못 부숩니다.");
+        foreach (var p in d.platforms)
+            if (p.moving)
+            {
+                if (p.moveCells == 0) m.Add($"움직이는 플랫폼 {p.tier}층 {p.start}칸: 거리가 0이라 움직이지 않습니다.");
+                if (p.moveAxis == MoveAxis.Vertical && p.tier * 2 + p.moveCells < 2) m.Add($"움직이는 플랫폼 {p.tier}층 {p.start}칸: 1층 아래로 내려갑니다(바닥과 겹침).");
+                if (d.exitCell >= 0 && p.tier == d.exitTier && d.Wrap(d.exitCell - p.start) < p.length) m.Add($"출구가 움직이는 플랫폼({p.tier}층 {p.start}칸) 위에 있습니다. 출구는 따라 움직이지 않습니다.");
+            }
         foreach (var rp in d.ramps)
         {
             int high = rp.dir > 0 ? d.Wrap(rp.start + rp.length) : d.Wrap(rp.start - 1);
@@ -782,7 +841,7 @@ public class LevelEditorWindow : EditorWindow
                 Handles.DrawAAConvexPolygon(Cyl(a0, y, cylR), Cyl(a0, y, outR), Cyl(a1, y, outR), Cyl(a1, y, cylR));
                 rim[i] = Cyl(a0, y + 0.02f, outR); rim[i + 1] = Cyl(a1, y + 0.02f, outR);
             }
-            Handles.color = C(p.breakable ? 0xfde047 : 0x38bdf8);
+            Handles.color = C(p.breakable ? 0xfde047 : p.moving ? MoverRim : 0x38bdf8);
             Handles.DrawAAPolyLine(4f, rim);
         }
 

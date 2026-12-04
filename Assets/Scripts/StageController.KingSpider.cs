@@ -12,11 +12,14 @@ using UnityEngine;
 // It dodges (hangs under a ceiling) only between attacks, never during one. Touching it hurts. No attacks while it hangs.
 // Clips: Walk / WalkBack approaching / backing off (Idle standing), Walk sped up for the lap, Landing after every landing and as
 // the crouch before a hop or the lap, Idle through the big-shot wind-up; on death the body stays and plays Death.
+// From the moment a lap charge starts (jump-down included) a red ring glows on the floor around the cylinder (KingLapWarn*),
+// fading in over KingLapWarnFadeIn and pulsing, until the lap ends.
 public partial class StageController
 {
     Enemy king;
     int kingMaxHp;
     GameObject kingCorpse; // the dead king playing Death until the next stage
+    GameObject kingWarn; Material kingWarnMat; float kingWarnT; // red ring on the floor while a lap charge is coming / running
 
     void SpawnKingSpider(Platform p, float theta, int dir)
     {
@@ -54,6 +57,7 @@ public partial class StageController
         SpawnExplosion(e.theta, e.y + 1f, 0xfbbf24, 28);
         SpawnExplosion(e.theta, e.y + 2f, 0xa855f7, 28);
         AddScore(GameTuning.I.ScoreBoss);
+        KingLapWarnOff();
         if (e.lift < 0.05f) { kingCorpse = e.t.gameObject; e.anim.CrossFade("Death", 0.1f); } // on its feet: stays and collapses
         else Destroy(e.t.gameObject); // killed hanging under a ceiling: just explodes
         SoundFX.WaveClear();
@@ -77,6 +81,7 @@ public partial class StageController
         int toward = toPlayer >= 0f ? 1 : -1;
 
         Platform skip = null;
+        if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt); // the floor it is about to run
         if (e.kingAttack == 1) // lap charge from a platform: hop down through it until it stands on the floor
         {
             if (!e.airborne && e.y < 0.05f) KingLapTell(e);
@@ -176,8 +181,30 @@ public partial class StageController
         e.anim.CrossFade(clip, 0.05f);
     }
 
+    void KingLapWarn(float dt)
+    {
+        var g = GameTuning.I;
+        if (kingWarn == null)
+        {
+            kingWarnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0f));
+            kingWarn = Build.MeshObject("KingLapWarn", entityRoot, Build.Annulus(CylMath.CylRadius, CylMath.CylRadius + 1.3f, 96), kingWarnMat);
+            kingWarn.transform.position = new Vector3(0f, g.KingLapWarnHeight, 0f); // just above the floor top, no z-fighting
+            kingWarnT = 0f;
+        }
+        kingWarnT += dt;
+        float pulse = 0.75f + 0.25f * Mathf.Sin(kingWarnT * Mathf.PI * 2f * g.KingLapWarnPulse);
+        var c = kingWarnMat.color; c.a = g.KingLapWarnAlpha * Mathf.Clamp01(kingWarnT / g.KingLapWarnFadeIn) * pulse;
+        kingWarnMat.color = c;
+    }
+
+    void KingLapWarnOff()
+    {
+        if (kingWarn != null) { Destroy(kingWarn); Destroy(kingWarnMat); kingWarn = null; }
+    }
+
     void KingEndAttack(Enemy e)
     {
+        KingLapWarnOff();
         e.kingAttack = 0; e.chargeLeft = 0f; e.cooldown = GameTuning.I.KingAttackInterval;
         e.anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
         e.anim.CrossFade("Walk", 0.1f);

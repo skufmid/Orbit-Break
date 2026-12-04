@@ -38,7 +38,11 @@ public class PlayerProjectile : MonoBehaviour
         pr.Move(CylMath.Arc(0.22f)); // spawn offset in front of the gun (not counted as travel); a mirror the player touches still catches it
 
         var pc = PlayerController.Instance;
-        if (pc != null) pr.visOffset = pc.MuzzleWorld - CylMath.CylToWorld(pr.Theta, pr.Y);
+        if (pc != null)
+        {
+            pr.visOffset = pc.MuzzleWorld - CylMath.CylToWorld(pr.Theta, pr.Y);
+            OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.GunMuzzle, pc.MuzzleWorld, CylMath.Facing(playerTheta, dir));
+        }
         go.transform.SetPositionAndRotation(CylMath.CylToWorld(pr.Theta, pr.Y) + pr.visOffset, CylMath.Facing(pr.Theta, dir));
         All.Add(pr);
         SoundFX.Shoot();
@@ -61,13 +65,13 @@ public class PlayerProjectile : MonoBehaviour
         Move(dTheta);
         if (Y < 0f || Y > GameConstants.CylHeight - 2.2f) // a vertical shot hit the ground or left the top of the cylinder
         {
-            StageController.SpawnExplosion(Theta, Mathf.Clamp(Y, 0.2f, GameConstants.CylHeight), 0xfbbf24, 10);
+            StageController.ShotHitFx(Theta, Mathf.Clamp(Y, 0.2f, GameConstants.CylHeight), Dir, VDir, StageController.ShotColor);
             Destroy(gameObject);
             return;
         }
         if (World.Instance != null && World.Instance.InWall(Theta, Y, GameTuning.I.WallShotMargin)) // walls stop every shot
         {
-            StageController.SpawnExplosion(Theta, Y, 0xa78bfa, 12);
+            StageController.ShotHitFx(Theta, Y, Dir, VDir, GameConstants.Hex(0xa78bfa)); // walls: purple sparks
             Destroy(gameObject);
             return;
         }

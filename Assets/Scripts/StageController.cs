@@ -274,15 +274,16 @@ public partial class StageController : MonoBehaviour
             if (e.spider && e.state == 1) continue; // climbing to the ceiling = already dodging (it can still be hit dropping)
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
             {
-                if (ShieldBlocks(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0x93c5fd, 14); return true; }
-                if (AbsorbCatches(e, pr)) { SpawnExplosion(pr.Theta, pr.Y, 0xc084fc, 14); return true; }
+                if (ShieldBlocks(e, pr)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; }
+                if (AbsorbCatches(e, pr)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0xc084fc)); return true; }
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 SoundFX.EnemyHit();
-                SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 16);
+                ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
                 if (e.hp <= 0)
                 {
                     CancelBreak(e);
+                    EnemyDeathFx(e);
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
                     lastKillTheta = e.theta; lastKillY = e.y; lastKillSet = true; // the key appears here when this was the last one
@@ -298,12 +299,10 @@ public partial class StageController : MonoBehaviour
             pr.HitTargets.Add(boss);
             boss.hp -= dmg;
             SoundFX.EnemyHit();
-            SpawnExplosion(pr.Theta, pr.Y, 0xf43f5e, 18);
+            ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
             if (boss.hp <= 0)
             {
-                SpawnExplosion(boss.theta, boss.y + 1.5f, 0xfbbf24, 28);
-                SpawnExplosion(boss.theta, boss.y + 3.5f, 0xf43f5e, 28);
-                Destroy(boss.t.gameObject);
+                BossDeathFx(boss); // destroys (or dissolves, then destroys) the body
                 boss = null;
                 AddScore(GameTuning.I.ScoreBoss);
                 SoundFX.WaveClear();
@@ -327,6 +326,7 @@ public partial class StageController : MonoBehaviour
         var player = PlayerController.Instance;
         var world = World.Instance;
         if (heartTimer > 0f) { UpdateParticles(dt); HeartRestartUpdate(dt); return; } // stage frozen behind the restart banner
+        if (teleportTimer > 0f) { UpdateParticles(dt); TeleportUpdate(dt); return; } // player dissolving into the open door
 
         // 3. Enemies
         for (int i = enemies.Count - 1; i >= 0; i--)
@@ -373,7 +373,7 @@ public partial class StageController : MonoBehaviour
             {
                 lockedMsgTimer = 0f;
                 { var c = doorPortalColor; c.a += 0.3f * Mathf.Sin(Time.time * 6f); doorPortal.color = c; }
-                if (atDoor) { AdvanceToNextStage(); return; }
+                if (atDoor) { StartTeleport(player); return; }
             }
             else
             {

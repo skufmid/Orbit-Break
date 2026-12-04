@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t, head; public Animation anim; public Material core; public Color coreIdle; }
+    class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t, head; public Animation anim; public Material core; public Color coreIdle; public float stepLeft; public int stepFoot, lastDir; }
 
     // Looks: Prefabs/Boss (CubeGolem model: Walk, Attack3_Stomp = charge tell, Run = charge, Attack1_Punch = missiles; its eye material
     // Boss_Core glows red while attacking)
@@ -53,8 +53,6 @@ public partial class StageController
             else if (b.attackFired == 2) // dash ended: slides on, slowing down (ease-out), same locked direction
             {
                 clip = b.anim["Idle"] != null ? "Idle" : "Walk"; // feet planted while the body skids: reads as a slide, not more running
-                if (Random.value < dt * 30f) // dust kicked up at the front foot, outside the body mesh
-                    SpawnExplosion(b.theta + b.dir * CylMath.Arc(g.BossContactArc), b.y + 0.35f, 0xd6d3d1, 2);
                 float T = Mathf.Max(g.BossChargeSlideTime, 0.01f);
                 float u0 = 1f - b.chargeLeft / T; b.chargeLeft -= dt; float u1 = Mathf.Min(1f - b.chargeLeft / T, 1f);
                 // distance covered = D * (1 - (1-u)^k); k picked so the start speed equals the dash speed (sheds most speed early, then creeps)
@@ -86,7 +84,7 @@ public partial class StageController
                 if (!blocked) b.theta = next;
                 b.chargeLeft -= stepC;
                 if (blocked) { b.attackFired = 3; b.chargeLeft = g.BossChargeRecover; } // a wall: no slide
-                else if (b.chargeLeft <= 0f) { b.attackFired = 2; b.chargeLeft = g.BossChargeSlideTime; SpawnExplosion(b.theta + b.dir * CylMath.Arc(g.BossContactArc), b.y + 0.35f, 0xd6d3d1, 8); } // dust burst at the front foot
+                else if (b.chargeLeft <= 0f) { b.attackFired = 2; b.chargeLeft = g.BossChargeSlideTime; BossFootDustFx(b, true); } // both feet dig in as the slide starts
             }
         }
         else
@@ -105,7 +103,16 @@ public partial class StageController
             if (b.attackElapsed >= g.BossMissileTell + (n - 1) * g.BossMissileGap + g.BossMissileRecover) EndBossAttack(b);
         }
 
+        float thetaBefore = Mathf.Atan2(b.t.position.x, -b.t.position.z); // last frame's spot (same convention as the head bone)
+        bool wasAir = !b.onGround;
         b.onGround = world.ResolveVertical(b.theta, ref b.y, ref b.vy, b.y, dt, null, out _);
+        if (b.onGround) // footstep dust: one foot every ~1.1 cells covered, both on landing / turning round
+        {
+            if (wasAir || (b.lastDir != 0 && b.dir != b.lastDir)) { BossFootDustFx(b, true); b.stepLeft = 1.1f; }
+            b.stepLeft -= Mathf.Abs(CylMath.AngleDiff(b.theta, thetaBefore)) * CylMath.PlayRadius;
+            if (b.stepLeft <= 0f) { BossFootDustFx(b, false); b.stepLeft = 1.1f; }
+        }
+        b.lastDir = b.dir;
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, b.dir));
         b.anim.CrossFade(clip, 0.15f);
         b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;

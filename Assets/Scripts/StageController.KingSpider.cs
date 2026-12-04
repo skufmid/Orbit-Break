@@ -65,8 +65,6 @@ public partial class StageController
     // Boss death: explode, score, and end the stage like the ground boss.
     void KingSpiderDied(Enemy e)
     {
-        SpawnExplosion(e.theta, e.y + 1f, 0xfbbf24, 28);
-        SpawnExplosion(e.theta, e.y + 2f, 0xa855f7, 28);
         AddScore(GameTuning.I.ScoreBoss);
         KingLapWarnOff();
         SoundFX.WaveClear();

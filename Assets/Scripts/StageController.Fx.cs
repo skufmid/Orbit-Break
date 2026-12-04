@@ -1,9 +1,87 @@
+using OrbitFXKit;
 using UnityEngine;
 
 public partial class StageController
 {
     class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; public float homing, strongHome; } // strongHome: seconds left of strong height tracking (boss missiles) // homing: vertical units/s toward the player's chest // size scales the hit box; damage 0 = EnemyDamage
     class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
+
+    // ---------- OrbitFX particle effects (Assets/OrbitFX, prefabs in Resources/OrbitFX) ----------
+
+    static Color? shotColor;
+    // Colour of the player's shot (PlayerBullet neon material): impact sparks take it on.
+    public static Color ShotColor
+    {
+        get
+        {
+            if (shotColor == null)
+            {
+                var p = Resources.Load<GameObject>("Prefabs/PlayerShot");
+                shotColor = GameConstants.Hex(0xfbbf24);
+                if (p != null) // the bullet model's yellow neon rim (its core is near-white)
+                    foreach (var r in p.GetComponentsInChildren<Renderer>(true))
+                        if (r.sharedMaterial != null && r.sharedMaterial.name.Contains("Neon")) { shotColor = r.sharedMaterial.color; break; }
+            }
+            return shotColor.Value;
+        }
+    }
+
+    // Facing the camera (the camera always looks at the cylinder from outside).
+    static Quaternion FacingOut(float theta) => Quaternion.LookRotation(CylMath.Outward(theta));
+
+    // Player-shot impact: sparks fly back toward where the shot came from (dir = shot's sideways dir, vdir = vertical dir).
+    public static void ShotHitFx(float theta, float y, int dir, int vdir, Color color)
+    {
+        Vector3 back = vdir != 0 ? Vector3.down * vdir : -CylMath.Tangent(theta) * (dir != 0 ? dir : 1);
+        OrbitFX.Spawn(OrbitFX.GunHit, CylMath.CylToWorld(theta, y), Quaternion.LookRotation((back + CylMath.Outward(theta) * 0.6f).normalized), color);
+    }
+
+    public static void EnemyShotHitFx(float theta, float y, int dir, Color? color = null)
+    {
+        var rot = Quaternion.LookRotation((-CylMath.Tangent(theta) * dir + CylMath.Outward(theta) * 0.6f).normalized);
+        if (color.HasValue) OrbitFX.Spawn(OrbitFX.EnemyProjectileHit, CylMath.CylToWorld(theta, y), rot, color.Value);
+        else OrbitFX.Spawn(OrbitFX.EnemyProjectileHit, CylMath.CylToWorld(theta, y), rot);
+    }
+
+    // Enemy death: fire explosion (spider / walker / drone / breaker; ranged; king spider), cube shatter (shield types).
+    static void EnemyDeathFx(Enemy e)
+    {
+        string fx = e.kingSpider ? OrbitFX.DeathKingSpider
+            : e.shield || e.absorb || e.charger ? OrbitFX.DeathShieldGolem
+            : e.shooter ? OrbitFX.DeathRanged
+            : OrbitFX.DeathSpider;
+        OrbitFX.Spawn(fx, CylMath.CylToWorld(e.theta, e.y), FacingOut(e.theta), e.spider && !e.kingSpider ? 0.8f : 1f);
+    }
+
+    // Ground boss (CubeGolem) death: green data cubes rise while the body dissolves into digits. Flying boss: a big fire burst.
+    void BossDeathFx(Boss b)
+    {
+        if (b.flying)
+        {
+            OrbitFX.Spawn(OrbitFX.DeathKingSpider, CylMath.CylToWorld(b.theta, b.y), FacingOut(b.theta));
+            Destroy(b.t.gameObject);
+            return;
+        }
+        OrbitFX.Spawn(OrbitFX.DeathBossDataCubes, CylMath.CylToWorld(b.theta, b.y), FacingOut(b.theta));
+        if (b.anim != null) b.anim.Stop();
+        var body = b.t.gameObject;
+        var d = OrbitFXDissolve.On(body);
+        d.edgeColor = new Color(0.4f, 4f, 1.2f, 1f);
+        d.cellSize = 0.18f;
+        d.DissolveOut(1.1f, () => Destroy(body));
+        Destroy(body, 1.25f); // the stage may be rebuilt before the coroutine ends
+    }
+
+    // Boss footsteps: dust kicked back from alternating feet every ~1 cell covered, both feet on landing / turning / a dash stop.
+    void BossFootDustFx(Boss b, bool both)
+    {
+        var fwd = CylMath.Tangent(b.theta) * b.dir;
+        var rot = Quaternion.LookRotation(fwd);
+        void Dust(int side, float scale) =>
+            OrbitFX.Spawn(OrbitFX.BossFootDust, CylMath.CylToWorld(b.theta, b.y) + CylMath.Outward(b.theta) * (0.55f * side) - fwd * 0.3f, rot, scale);
+        if (both) { Dust(-1, 1.3f); Dust(1, 1.3f); }
+        else { b.stepFoot = b.stepFoot >= 0 ? -1 : 1; Dust(b.stepFoot, 1f); }
+    }
 
     void AddShot(Shot s)
     {
@@ -59,11 +137,12 @@ public partial class StageController
             s.life -= dt;
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
-            if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { SpawnExplosion(s.theta, s.y, 0xa78bfa, 8); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
+            if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { EnemyShotHitFx(s.theta, s.y, s.dir, GameConstants.Hex(0xa78bfa)); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             if (s.missile && dt > 0f) // nose along the flight, pitched by the homing climb/dive
                 s.t.rotation = Quaternion.LookRotation(CylMath.Tangent(s.theta) * (s.dir * s.speed * CylMath.PlayRadius) + Vector3.up * ((s.y - lastY) / dt), Vector3.up);
             if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc * s.size) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY * s.size)
             {
+                EnemyShotHitFx(s.theta, s.y, s.dir);
                 Destroy(s.t.gameObject);
                 shots.RemoveAt(i);
                 if (s.damage > 0) player.Damage("적의 에너지탄에 피격되었습니다.", s.damage);

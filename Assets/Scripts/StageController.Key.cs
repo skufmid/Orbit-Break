@@ -1,3 +1,4 @@
+using OrbitFXKit;
 using UnityEngine;
 
 // Key and door (non-boss stages): the door stands grey and locked from the start; when every enemy is dead the key
@@ -41,6 +42,36 @@ public partial class StageController
         foreach (var (m, c) in doorMats) m.color = c;
         doorPortalColor = doorPortal.color;
         ExitOpen = true;
+        OrbitFX.Spawn(OrbitFX.DoorActivate, exitDoor.position, exitDoor.rotation);
+        var loop = OrbitFX.Prefab(OrbitFX.DoorActiveLoop);
+        if (loop != null) Instantiate(loop, exitDoor.position, exitDoor.rotation, exitDoor).name = loop.name; // dies with the door
+    }
+
+    // ---------- Entering the open door: the player dissolves into digits, then the next stage ----------
+
+    float teleportTimer;
+    const float TeleportTime = 0.9f;
+
+    void StartTeleport(PlayerController player)
+    {
+        teleportTimer = TeleportTime;
+        player.SetFrozen(true);
+        OrbitFX.Spawn(OrbitFX.DoorTeleport, CylMath.CylToWorld(player.Theta, player.Y), FacingOut(player.Theta));
+        var d = OrbitFXDissolve.On(player.gameObject);
+        d.edgeColor = new Color(0.4f, 3.5f, 2f, 1f);
+        d.cellSize = 0.1f;
+        d.DissolveOut(TeleportTime - 0.1f);
+    }
+
+    void TeleportUpdate(float dt)
+    {
+        teleportTimer -= dt;
+        if (teleportTimer > 0f) return;
+        teleportTimer = 0f;
+        var player = PlayerController.Instance;
+        AdvanceToNextStage();
+        player.SetFrozen(false);
+        OrbitFXDissolve.On(player.gameObject).DissolveIn(0.6f); // reappear at the new start
     }
 
     void UpdateKey(PlayerController player, float dt)
@@ -66,8 +97,7 @@ public partial class StageController
             Destroy(keyItem.gameObject);
             keyItem = null;
             KeyState = KeyStage.Collected;
-            SpawnExplosion(keyTheta, keyY + 0.7f, 0xfbbf24, 24);
-            SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 20);
+            OrbitFX.Spawn(OrbitFX.KeyPickup, CylMath.CylToWorld(keyTheta, keyY + 0.7f)); // pillar up + digits curling out from its base
             SoundFX.KeyPicked();
             GameUI.FlashKey();
             UnlockDoor();
@@ -94,7 +124,7 @@ public partial class StageController
         keyVy = 0f;
         keyItem = Build.Spawn("Key", stageRoot);
         keyItem.position = KeyItemWorld;
+        keyItem.gameObject.AddComponent<OrbitFXKey>(); // digits gather, dissolve-in, orange matrix-rain glow, idle aura (it still falls / spins by UpdateKey)
         SoundFX.ExitOpened();
-        SpawnExplosion(keyTheta, keyY + 0.7f, 0xfbbf24, 16);
     }
 }

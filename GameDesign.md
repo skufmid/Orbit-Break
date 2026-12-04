@@ -103,6 +103,14 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 - **월드 = 5스테이지** (`GameConstants.StagesPerWorld`): X-1~X-4 일반, X-5 보스. 보스를 잡으면 다음 월드 X-1. 스테이지 번호 = (월드-1)×5 + 서브(수식 적 수·배치 이동은 이 번호를 씀).
 - **보스 클리어 버그 수정**: HTML은 보스 처치 후 멈추지만, 여기서는 다음 월드로 넘어간다.
 - **한국어 글꼴**: OS 글꼴(맑은 고딕 등)을 불러 쓴다. 그 글꼴이 없는 기기·빌드에서는 한국어가 안 보인다.
+- **파티클 (OrbitFX, `Assets/OrbitFX`)**: 대부분의 `SpawnExplosion` 큐브 대신 프리팹 이펙트(`Resources/OrbitFX`)를 쓴다.
+  - 적 사망: 거미·걷는 적·드론·파괴병 = 불꽃 폭발(`Death_Spider`, 근접 거미는 0.8배), 원거리 적 = `Death_Ranged`, 왕거미 = `Death_KingSpider`, 방패병 3종 = 큐브 부서짐(`Death_ShieldGolem`). 지상 보스 = 초록 데이터 큐브가 떠오르고 몸이 숫자 디졸브로 1.1초 동안 사라짐(`Death_Boss2_DataCubes`). 공중 보스 = 큰 불꽃 폭발.
+  - 지상 보스 발먼지(`Boss2_FootDust`): 땅에서 약 1.1칸 움직일 때마다(걷기·돌진·미끄러짐) 한 발씩, 착지·방향 전환·미끄러짐 시작 때 두 발 모두. 예전 회색 큐브 먼지는 없앰.
+  - 내 총: 쏠 때 총구 섬광(`Gun_Muzzle`). 적·보스·바닥에 맞으면 탄 색(PlayerBullet 네온 색) 불꽃(`Gun_Hit`), 벽은 보라, 방패에 막히면 파랑, 흡수는 보라.
+  - 적 탄: 플레이어에 맞으면 `EnemyProjectile_Hit`, 벽에 막히면 보라. 보스 폭탄은 예전 그대로.
+  - 문: 열리면 `Door_Activate`와 문에 붙은 `Door_ActiveLoop`. 열린 문에 들어가면 0.9초 동안 플레이어가 멈춘 채(`PlayerController.SetFrozen`, 그동안 무적·적과 탄도 멈춤) 숫자 기둥(`Door_Teleport`)과 함께 디졸브로 사라진 뒤 다음 스테이지로 넘어가고, 새 자리에서 0.6초 디졸브로 나타남.
+  - 열쇠: 나타날 때 숫자가 모여들며 디졸브로 생기고(`Key_Appear`), 있는 동안 주황 발광과 오라(`OrbitFXKey`, `Key_Idle`). 떨어지기·회전은 그대로. 먹으면 빛기둥(`Key_Pickup`).
+  - 남은 `SpawnExplosion`: 하트, 거울 반사, 돌아온 내 탄 피격, 보스 폭탄, 왕거미 공격 예고 등.
 
 ## 수치 조절
 - 게임 수치(속도, 체력, 피해, 타이머, 쿨다운, 사거리, 판정 크기, 점수, 점프·중력, 카메라)는 **`Assets/Resources/GameTuning.asset`** (`GameTuning`) 인스펙터에서 고친다. 항목마다 한국어 툴팁이 있다. 코드 기본값 = 처음 값.
@@ -143,7 +151,8 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | `StageController.ShieldVariants` | 흡수 방패병(흡수·회전·반사), 돌진 방패병(예고·돌진·밀어내기) |
 | `StageController.Boss` | 보스: 메시, AI, 미사일 |
 | `StageController.Key` | 회색 잠긴 문, 마지막 적 자리에 열쇠 생성·먹기, 문 열기 |
-| `StageController.Fx` | 적 탄환·파티클 목록과 갱신, `SpawnExplosion` |
+| `StageController.Fx` | 적 탄환·파티클 목록과 갱신, `SpawnExplosion`, OrbitFX 연결(`ShotHitFx`·`EnemyShotHitFx`·`EnemyDeathFx`·`BossDeathFx`·`BossFootDustFx`) |
+| `Assets/OrbitFX` | 파티클 키트(`README.md`). 셰이더 `OrbitFX/Particle`·`OrbitFX/Dissolve`, 런타임 `OrbitFX.Spawn`·`OrbitFXDissolve`·`OrbitFXKey`, 에디터 `OrbitFXBuilder`(Tools > OrbitFX, `Resources/OrbitFX` 프리팹이 없으면 다시 만듦) |
 | `CameraFollow` | 원기둥 둘레를 따라가는 카메라 |
 | `GameUI` | HUD(체력 게이지 포함), 보스 체력바, 배너, 시작(제목·게임 시작 버튼만)·일시정지·게임오버 화면 (uGUI, 코드로 생성). **임시 테스트 기능(모든 빌드, 화면에 "임시 테스트용 · 스테이지 선택" 표기, 출시 전 `GameConstants.ShowTestStagePicker = false`로 끌 것)**: 시작 화면의 "스테이지 − 1-1 +" 선택기로 원하는 스테이지(TEST, 1~50)에서 바로 시작. 1-1에서 −를 누르면 TEST(새 적 시험용, `Stage_TEST` 에셋, 클리어하면 1-1로) (`StageController.JumpToStage`) |
 | `SoundFX` | 효과음을 코드로 합성 (오디오 파일 없음), 음소거 |

@@ -16,6 +16,13 @@ public class PlayerController : MonoBehaviour
     public float Invuln;
     public bool OnGround;
     public bool HoldFire; // set when a press skipped the camera intro: no shot until the button is released
+    public bool Frozen { get; private set; } // entering the exit door (teleport dissolve): no input, no movement
+
+    public void SetFrozen(bool frozen)
+    {
+        Frozen = frozen;
+        if (frozen) { Invuln = 0f; model.gameObject.SetActive(true); } // no blink while dissolving
+    }
 
     public event Action<string> Damaged;     // reason text (HUD flash)
 
@@ -48,7 +55,7 @@ public class PlayerController : MonoBehaviour
 
     void Update()
     {
-        if (!GameManager.IsPlaying) return;
+        if (!GameManager.IsPlaying || Frozen) return;
         float dt = GameManager.Dt;
         var kb = Keyboard.current;
         var mouse = Mouse.current;
@@ -163,7 +170,7 @@ public class PlayerController : MonoBehaviour
 
     public void Damage(string reason, int amount)
     {
-        if (Invuln > 0f || !GameManager.IsPlaying) return;
+        if (Invuln > 0f || Frozen || !GameManager.IsPlaying) return; // nothing hurts it while it teleports out
         Hp = Mathf.Max(0, Hp - amount);
         Invuln = GameTuning.I.InvulnTime;
         SoundFX.PlayerHit();

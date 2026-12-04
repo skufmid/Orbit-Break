@@ -7,7 +7,7 @@ public class CameraFollow : MonoBehaviour
 {
     static CameraFollow instance;
     float camTheta, camY; // camY smooths the player's feet height
-    float flyMix;         // 0..1: framing for a flying boss (higher, wider)
+    float center, halfHeight; bool framed; // framing (screen centre above the feet, half height); eases to the stage's target
     Camera cam;
     float introT = -1f;   // >= 0: stage-start intro running (seconds in)
     float introTheta, introY; // where the intro looks (exit door / boss)
@@ -55,6 +55,7 @@ public class CameraFollow : MonoBehaviour
         if (instance == null) return;
         instance.camTheta = PlayerController.Instance != null ? PlayerController.Instance.Theta : 0f;
         instance.camY = PlayerController.Instance != null ? PlayerController.Instance.Y : 0f;
+        instance.framed = false; // jump straight to this stage's framing
     }
 
     void LateUpdate()
@@ -70,11 +71,13 @@ public class CameraFollow : MonoBehaviour
         // Derived from the cell count each frame (stages may change it): distance, height, aim and FOV.
         float dist = CylMath.CamDistance, depth = CylMath.CamDepth;
         float height = GameTuning.I.CamPitch * depth;
-        bool fly = StageController.Instance != null && StageController.Instance.FlyingBossActive;
-        flyMix += ((fly ? 1f : 0f) - flyMix) * Mathf.Min(1f, Time.unscaledDeltaTime * 3f);
-        float center = Mathf.Lerp(GameTuning.I.CamFrameCenter, GameTuning.I.FlyBossCamCenter, flyMix);
+        var g = GameTuning.I; var sc = StageController.Instance;
+        bool fly = sc != null && sc.FlyingBossActive, boss = sc != null && sc.BossActive; // boss stages frame higher and wider
+        float tc = fly ? g.FlyBossCamCenter : boss ? g.BossCamCenter : g.CamFrameCenter, th = fly ? g.FlyBossCamHalfHeight : boss ? g.BossCamHalfHeight : g.CamHalfHeight;
+        float k = framed ? Mathf.Min(1f, Time.unscaledDeltaTime * 3f) : 1f;
+        center += (tc - center) * k; halfHeight += (th - halfHeight) * k; framed = true;
         float feetY = camY;
-        cam.fieldOfView = 2f * Mathf.Atan(Mathf.Lerp(GameTuning.I.CamHalfHeight, GameTuning.I.FlyBossCamHalfHeight, flyMix) / depth) * Mathf.Rad2Deg;
+        cam.fieldOfView = 2f * Mathf.Atan(halfHeight / depth) * Mathf.Rad2Deg;
         transform.position = CylMath.CylToWorld(camTheta, feetY + height, dist);
         // Aim so the line of sight passes `center` above the feet at the player's depth.
         transform.LookAt(new Vector3(0f, feetY + height - (height - center) * dist / depth, 0f));

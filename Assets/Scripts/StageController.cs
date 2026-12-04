@@ -213,7 +213,7 @@ public partial class StageController : MonoBehaviour
     void SpawnBoss(float theta, float y, StageInfo info)
     {
         int bossHp = GameTuning.I.BossBaseHp + GameTuning.I.BossHpPerWorld * (info.world - 1);
-        boss = new Boss { theta = theta, y = y, hoverY = y, flying = y > 0f, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameTuning.I.BossSpeed), stateTimer = GameTuning.I.BossFirstAttackDelay, jumpTimer = GameTuning.I.BossFirstJumpDelay };
+        boss = new Boss { theta = theta, y = y, hoverY = y, flying = y > 0f, hp = bossHp, maxHp = bossHp, speed = CylMath.Rad(GameTuning.I.BossSpeed), stateTimer = GameTuning.I.BossFirstAttackDelay };
         BuildBossMesh(boss);
     }
 

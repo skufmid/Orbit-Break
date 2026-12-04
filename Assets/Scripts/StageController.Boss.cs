@@ -2,9 +2,10 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Boss { public float theta, y, vy, speed, stateTimer, jumpTimer, attackElapsed, walkPhase, hoverY; public bool onGround = true, attacking, flying; public int dir = -1, hp, maxHp, attackFired, firstFloor = 1; public Transform t; public Animation anim; public Material core; public Color coreIdle; }
+    class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t; public Animation anim; public Material core; public Color coreIdle; }
 
-    // Looks: Prefabs/Boss (CubeGolem model: Walk clip, Attack1_Punch while firing; its eye material Boss_Core glows red while attacking)
+    // Looks: Prefabs/Boss (CubeGolem model: Walk, Attack3_Stomp = charge tell, Run = charge, Attack1_Punch = missiles; its eye material
+    // Boss_Core glows red while attacking)
     // or Prefabs/BossFlying (jets; its Visor glows red).
     void BuildBossMesh(Boss b)
     {
@@ -13,7 +14,8 @@ public partial class StageController
         else
         {
             b.anim = b.t.GetComponentInChildren<Animation>();
-            if (b.anim == null || b.anim["Walk"] == null || b.anim["Attack1_Punch"] == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss'에 Walk·Attack1_Punch 클립이 있는 Animation이 없습니다.");
+            if (b.anim == null || b.anim["Walk"] == null || b.anim["Attack1_Punch"] == null || b.anim["Attack3_Stomp"] == null || b.anim["Run"] == null)
+                throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss'에 Walk·Run·Attack1_Punch·Attack3_Stomp 클립이 있는 Animation이 없습니다.");
             b.anim.Play("Walk");
             b.core = System.Array.Find(Build.Child(b.t, "Model").GetComponentInChildren<Renderer>().materials, m => m.name.StartsWith("Boss_Core"));
             if (b.core == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss' 모델에 Boss_Core(눈) 머티리얼이 없습니다.");
@@ -22,69 +24,82 @@ public partial class StageController
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
     }
 
+    // Ground boss: walks toward the player, then alternates two attacks: a fast charge (stomp tell, then a dash through the
+    // player's spot along the ring, stopping a little past it or at a wall) and a missile volley (mildly homing, toward the player).
+    // Its body smashes any yellow platform it overlaps (respawns like any smashed platform).
     void UpdateBoss(Boss b, PlayerController player, World world, float dt)
     {
         if (b.flying) { UpdateFlyingBoss(b, player, dt); return; }
+        var g = GameTuning.I;
+        int toward = CylMath.AngleDiff(player.Theta, b.theta) >= 0f ? 1 : -1;
+        string clip = "Walk";
         if (!b.attacking)
         {
-            b.dir = CylMath.AngleDiff(player.Theta, b.theta) >= 0f ? 1 : -1;
+            b.dir = toward;
             float nextB = CylMath.WrapAngle(b.theta + b.dir * b.speed * dt);
-            if (!world.WallBlocks(nextB, b.y, GameTuning.I.BossContactTop)) b.theta = nextB;
-
-            b.jumpTimer -= dt;
-            if (b.jumpTimer <= 0f && b.onGround)
-            {
-                b.vy = GameTuning.I.BossJumpVel;
-                b.onGround = false;
-                b.jumpTimer = GameTuning.I.BossJumpInterval + Random.value * GameTuning.I.BossJumpRand;
-                SoundFX.Jump();
-            }
-
+            if (!world.WallBlocks(nextB, b.y, g.BossContactTop)) b.theta = nextB;
             b.stateTimer -= dt;
             if (b.stateTimer <= 0f)
             {
-                b.attacking = true;
-                b.attackElapsed = 0f;
-                b.attackFired = 0;
-                b.firstFloor = Random.value < 0.5f ? 1 : 2;
+                b.attacking = true; b.attackElapsed = 0f; b.attackFired = 0;
+                b.charging = b.nextCharge; b.nextCharge = !b.nextCharge;
+            }
+        }
+        else if (b.charging)
+        {
+            b.attackElapsed += dt;
+            if (b.attackElapsed < g.BossChargeTell) { b.dir = toward; clip = "Attack3_Stomp"; } // tell: stands and stomps, eye red
+            else
+            {
+                clip = "Run";
+                if (b.attackFired == 0) // locks the direction and the distance: through the player's spot + overshoot
+                {
+                    b.attackFired = 1;
+                    b.chargeLeft = Mathf.Min(Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) * CylMath.PlayRadius + g.BossChargeOvershoot, CylMath.Cells / 2f);
+                    SoundFX.Jump();
+                }
+                float stepC = Mathf.Min(g.BossChargeSpeed * dt, b.chargeLeft);
+                float next = CylMath.WrapAngle(b.theta + b.dir * CylMath.Rad(stepC));
+                bool blocked = world.WallBlocks(next, b.y, g.BossContactTop);
+                if (!blocked) b.theta = next;
+                b.chargeLeft -= stepC;
+                if (blocked || b.chargeLeft <= 0f) EndBossAttack(b);
             }
         }
         else
         {
-            // Stopped: fire one random floor both ways, wait 1.2s, then the other floor.
             b.attackElapsed += dt;
-            // Upper missile flies one tier above the lower one (HTML 3.55 = 1.15 + its 2.4 gap, now TierSpacing).
-            float upper = GameTuning.I.BossMissileLowY + GameConstants.TierSpacing;
-            float y1 = b.y + (b.firstFloor == 1 ? GameTuning.I.BossMissileLowY : upper);
-            float y2 = b.y + (b.firstFloor == 1 ? upper : GameTuning.I.BossMissileLowY);
-            if (b.attackFired == 0 && b.attackElapsed >= GameTuning.I.BossVolley1Time)
+            b.dir = toward;
+            clip = "Attack1_Punch";
+            int n = g.BossMissileCount;
+            if (b.attackFired < n && b.attackElapsed >= g.BossMissileTell + b.attackFired * g.BossMissileGap)
             {
-                b.attackFired = 1;
-                FireBossMissile(b.theta, y1, -1);
-                FireBossMissile(b.theta, y1, 1);
+                b.attackFired++;
+                FireBossMissile(b.theta, b.y + g.BossMissileY, b.dir);
                 SoundFX.Shoot();
             }
-            else if (b.attackFired == 1 && b.attackElapsed >= GameTuning.I.BossVolley2Time)
-            {
-                b.attackFired = 2;
-                FireBossMissile(b.theta, y2, -1);
-                FireBossMissile(b.theta, y2, 1);
-                SoundFX.Shoot();
-            }
-            if (b.attackElapsed >= GameTuning.I.BossAttackEnd)
-            {
-                b.attacking = false;
-                b.stateTimer = GameTuning.I.BossAttackInterval + Random.value * GameTuning.I.BossAttackRand;
-            }
+            if (b.attackElapsed >= g.BossMissileTell + (n - 1) * g.BossMissileGap + g.BossMissileRecover) EndBossAttack(b);
         }
 
         b.onGround = world.ResolveVertical(b.theta, ref b.y, ref b.vy, b.y, dt, null, out _);
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, b.dir));
-        b.anim.CrossFade(b.attacking ? "Attack1_Punch" : "Walk", 0.15f);
+        b.anim.CrossFade(clip, 0.15f);
         b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;
 
-        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameTuning.I.BossContactArc) && player.Y >= b.y - GameTuning.I.BossContactBottom && player.Y <= b.y + GameTuning.I.BossContactTop)
+        float half = CylMath.Arc(g.BossContactArc);
+        foreach (var p in world.Platforms) // body overlaps a yellow platform (walks into / under it, or stands on it): smash it
+            if (p.breakable && !p.broken && p.y > b.y - 0.05f && p.y - p.thickness < b.y + g.BossContactTop
+                && (CylMath.IsAngleInArc(b.theta, p.thetaStart, p.thetaEnd, p.isFullRing) || Mathf.Min(Mathf.Abs(CylMath.AngleDiff(b.theta, p.thetaStart)), Mathf.Abs(CylMath.AngleDiff(b.theta, p.thetaEnd))) < half))
+                SmashPlatform(p);
+
+        if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < half && player.Y >= b.y - g.BossContactBottom && player.Y <= b.y + g.BossContactTop)
             player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
+    }
+
+    static void EndBossAttack(Boss b)
+    {
+        b.attacking = false;
+        b.stateTimer = GameTuning.I.BossAttackInterval + Random.value * GameTuning.I.BossAttackRand;
     }
 
     // Flying boss (2-5): hovers at its tier, drifts toward the player at FlyBossSpeed, stops to drop two volleys of bombs.
@@ -138,6 +153,6 @@ public partial class StageController
     void FireBossMissile(float theta, float y, int dir)
     {
         var t = Build.Spawn("BossMissile", entityRoot);
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameTuning.I.BossMissileSpeed), life = GameTuning.I.BossMissileLife, missile = true, t = t });
+        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameTuning.I.BossMissileSpeed), life = GameTuning.I.BossMissileLife, missile = true, homing = GameTuning.I.BossMissileHoming, t = t });
     }
 }

@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; } // size scales the hit box; damage 0 = EnemyDamage
+    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; public float homing; } // homing: vertical units/s toward the player's chest // size scales the hit box; damage 0 = EnemyDamage
     class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
 
     void AddShot(Shot s)
@@ -53,6 +53,7 @@ public partial class StageController
                 continue;
             }
             s.theta = CylMath.WrapAngle(s.theta + s.dir * s.speed * dt);
+            if (s.homing > 0f) s.y = Mathf.MoveTowards(s.y, player.Y + 0.65f, s.homing * dt);
             s.life -= dt;
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             s.t.position = CylMath.CylToWorld(s.theta, s.y);

@@ -84,6 +84,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("플레이어가 이 가로 거리 안이어야 쏜다 (HTML 라디안)")] public float ShooterFireRangeArc = 1.3f;
     [Tooltip("플레이어가 이 높이 차 안이어야 쏜다")] public float ShooterFireRangeY = 3.0f;
     [Tooltip("탄 수명 (초)")] public float EnemyBoltLife = 3.4f;
+    [Tooltip("쏘기 전 멈춰 서는 시간 (초). 사격형·뒤로 쏘는 적 (양방향은 BothTell). '이동 안 함'이면 예전처럼 바로 쏨")] public float ShooterFireTell = 0.3f;
+    [Tooltip("쏜 뒤 멈춰 있는 시간 (초). 그다음 다시 걷는다")] public float ShooterFireHold = 0.3f;
     public int ScoreShooter = 150;
 
     [Header("뒤로 쏘는 원거리 적 (체력·이동·사격 간격·사거리는 사격형과 같음)")]

@@ -43,7 +43,9 @@ public partial class StageController
             return;
         }
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
-        if (e.back) { dir = -dir; e.dir = dir; }
+        if (e.back) dir = -dir;
+        if (e.stationary) { if (e.back) e.dir = dir; }
+        else dir = e.dir; // a walking shooter fires the way it aimed at the start of its stop
         float speed = e.back ? g.BackBoltSpeed : e.world2 ? g.Shooter2BoltSpeed : g.Shooter1BoltSpeed;
         var t = Build.Spawn("EnemyBolt", entityRoot);
         AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(speed), life = e.back ? g.BackBoltRangeCells / speed : g.EnemyBoltLife, t = t });
@@ -141,28 +143,37 @@ public partial class StageController
         {
             if (e.stationary) e.dir = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; // stands and faces the player
             float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
-            if ((e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) || (e.speed > 0f && world.WallBlocks(next, e.y))) e.dir *= -1; // turns at edges and walls
-            else if (!(e.both && e.stateTimer > 0f)) e.theta = next; // a two-way shooter stands still during its tell
+            if (e.shooter && (e.stateTimer > 0f || e.cooldown > 0f)) { } // shooting stop (wind-up / hold): stands still, no turning
+            else if ((e.plat != null && !e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) || (e.speed > 0f && world.WallBlocks(next, e.y))) e.dir *= -1; // turns at edges and walls
+            else e.theta = next;
             if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, null, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
         }
         if (!e.stationary) e.walkPhase += dt * 10f;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
 
-        if (e.shooter && e.both && e.stateTimer > 0f) // two-way tell running: fire when it ends
+        // Shooters fire from a stop: wind-up (ShooterFireTell, two-way: BothTell) -> shot -> hold (ShooterFireHold) -> walk on.
+        // Stationary ones already stand, so they fire straight away as before (the two-way one still winds up).
+        if (e.shooter && e.stateTimer > 0f)
         {
             e.stateTimer -= dt;
-            if (e.stateTimer <= 0f) FireEnemyBolt(e);
+            if (e.stateTimer <= 0f) { FireEnemyBolt(e); if (!e.stationary) e.cooldown = GameTuning.I.ShooterFireHold; }
         }
         else if (e.shooter)
         {
+            if (e.cooldown > 0f) e.cooldown -= dt;
             e.shootTimer -= dt;
             if (e.shootTimer <= 0f)
             {
                 e.shootTimer = (e.world2 ? GameTuning.I.Shooter2FireInterval : GameTuning.I.Shooter1FireInterval) + Random.value * GameTuning.I.ShooterFireRand;
                 if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameTuning.I.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameTuning.I.ShooterFireRangeY)
                 {
-                    if (!e.both) FireEnemyBolt(e);
-                    else { e.stateTimer = GameTuning.I.BothTell; SpawnExplosion(e.theta, e.y + 0.85f, 0xa3e635, 6); } // tell: stops, lime sparks
+                    if (e.stationary && !e.both) FireEnemyBolt(e);
+                    else
+                    {
+                        if (!e.stationary) { int toward = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; e.dir = e.back ? -toward : toward; } // aims once, then holds that facing
+                        e.stateTimer = e.both ? GameTuning.I.BothTell : GameTuning.I.ShooterFireTell;
+                        if (e.both) SpawnExplosion(e.theta, e.y + 0.85f, 0xa3e635, 6); // two-way tell: lime sparks
+                    }
                 }
             }
         }

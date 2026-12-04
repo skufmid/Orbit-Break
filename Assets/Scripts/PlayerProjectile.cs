@@ -114,7 +114,7 @@ public class PlayerProjectile : MonoBehaviour
             float yDist = Mathf.Abs(Y - (player.Y + 0.68f));
             if (angDist < CylMath.Arc(0.17f) && yDist < GameTuning.I.ProjRadius + 0.5f)
             {
-                StageController.SpawnExplosion(Theta, Y, 0xfbbf24, 18);
+                StageController.ShotHitFx(Theta, Y, Dir, VDir, StageController.ShotColor); // same spark as a shot hitting a spider
                 Destroy(gameObject);
                 player.Damage("원기둥을 돌아온 내 투사체에 피격되었습니다!", GameTuning.I.PlayerShotDamage);
             }

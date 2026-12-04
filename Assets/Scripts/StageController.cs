@@ -140,7 +140,6 @@ public partial class StageController : MonoBehaviour
         foreach (var e in enemies) Destroy(e.t.gameObject);
         enemies.Clear();
         riders.Clear();
-        standPlat = null; // its platform object is gone with the rebuild
         king = null;
         KingLapWarnOff();
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }

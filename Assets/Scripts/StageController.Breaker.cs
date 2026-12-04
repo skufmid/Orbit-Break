@@ -13,7 +13,6 @@ public partial class StageController
 {
     readonly List<(Platform p, float t)> smashed = new List<(Platform, float)>();
     readonly List<(Platform p, Enemy e)> riders = new List<(Platform, Enemy)>(); // enemies that started on a yellow platform
-    Platform standPlat; float standTime; // yellow platform the player is standing on, and for how long
 
     void SpawnBreaker(Platform p, float theta, int dir, List<Platform> targets)
     {
@@ -165,6 +164,7 @@ public partial class StageController
     {
         if (p.broken) return; // two rules (or a rule and a hammer) on the same platform
         p.broken = true;
+        p.fuse = 0f; // a countdown cut short by another rule: comes back without one
         p.mesh.SetActive(false);
         smashed.Add((p, GameTuning.I.PlatformRespawnTime));
         for (int k = 0; k < p.lengthCells; k += 2) SpawnExplosion(CylMath.CellToTheta(p.startCell + k), p.y, 0x94a3b8, 8);
@@ -184,28 +184,23 @@ public partial class StageController
     }
 
     // Yellow platforms, one rule set for all: each breaks (and comes back PlatformRespawnTime later) when
-    // 1. the player has stood on it YellowStandTime s in a row (it blinks meanwhile; stepping off resets the count),
+    // 1. YellowStandTime s after the player first touches it (it blinks meanwhile; leaving or landing again changes nothing),
     // 2. every enemy that started on it is dead (once; never if none started there),
     // 3. a boss (ground boss, flying boss, king spider) is over, under or in it (every time it passes).
     void UpdateBreakConditions(PlayerController player, float dt)
     {
         var world = World.Instance;
         var on = player.OnGround ? PlatformAt(world, player.Theta, player.Y) : null;
-        if (on != null && !on.breakable) on = null;
-        if (on != standPlat)
-        {
-            if (standPlat != null && standPlat.mesh != null && !standPlat.broken) standPlat.mesh.SetActive(true); // stepped off in time: stop blinking
-            standPlat = on; standTime = 0f;
-        }
-        if (standPlat != null)
-        {
-            standTime += dt;
-            standPlat.mesh.SetActive(Mathf.Repeat(standTime * 8f, 1f) < 0.6f);
-            if (standTime >= GameTuning.I.YellowStandTime) { var p = standPlat; standPlat = null; SmashPlatform(p); }
-        }
+        if (on != null && on.breakable && on.fuse <= 0f) on.fuse = GameTuning.I.YellowStandTime; // a touch lights the fuse; it runs to the end
         foreach (var p in world.Platforms)
         {
             if (!p.breakable || p.broken) continue;
+            if (p.fuse > 0f)
+            {
+                p.fuse -= dt;
+                p.mesh.SetActive(Mathf.Repeat(p.fuse * 8f, 1f) < 0.6f); // blink while counting down
+                if (p.fuse <= 0f) { SmashPlatform(p); continue; }
+            }
             if (!p.breakFired && RidersDead(p)) { p.breakFired = true; SmashPlatform(p); }
             else if (BossPasses(p)) SmashPlatform(p);
         }

@@ -638,7 +638,7 @@ public class LevelEditorWindow : EditorWindow
         bool brk = k.breakable;
         if (!mov) brk = inline ? GUILayout.Toggle(k.breakable, "노란 플랫폼 (부서짐)", GUILayout.Width(130)) : EditorGUILayout.Toggle("노란 플랫폼 (부서짐)", k.breakable);
         else brk = false; // a moving platform never breaks
-        if (brk && !inline) EditorGUILayout.LabelField("부서지는 경우", "플레이어가 1초 서 있으면 / 위에서 시작한 적이 모두 죽으면 / 보스가 지나가면 (5초 뒤 복구)", EditorStyles.wordWrappedMiniLabel);
+        if (brk && !inline) EditorGUILayout.LabelField("부서지는 경우", "플레이어가 밟으면 1초 뒤 / 위에서 시작한 적이 모두 죽으면 / 보스가 지나가면 (4초 뒤 복구)", EditorStyles.wordWrappedMiniLabel);
         var axis = k.moveAxis; int cells = k.moveCells; float speed = k.moveSpeed, phase = k.movePhase;
         if (mov)
         {
@@ -693,7 +693,7 @@ public class LevelEditorWindow : EditorWindow
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 var pl = level.platforms[PlatSel];
-                EditorGUILayout.LabelField($"플랫폼 {pl.tier}층 {pl.start}~{level.Wrap(pl.start + pl.length - 1)}칸 (노란 플랫폼만 부서지고 5초 뒤 다시 생김)", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField($"플랫폼 {pl.tier}층 {pl.start}~{level.Wrap(pl.start + pl.length - 1)}칸 (노란 플랫폼만 부서지고 4초 뒤 다시 생김)", EditorStyles.boldLabel);
                 if (KindFields(pl, false)) { SetPlatformCell(pl.tier, pl.start, pl); selected = SelNone; } // merge with same-kind neighbours
             }
             return;

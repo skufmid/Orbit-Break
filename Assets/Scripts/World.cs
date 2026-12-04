@@ -9,6 +9,7 @@ public class Platform
     public bool broken;   // smashed (yellow rules or a breaker's hammer): invisible and not landable until restored
     public bool breakable; // yellow: breaks by the fixed yellow rules (StageController.UpdateBreakConditions)
     public bool breakFired; // yellow: its starting enemies all died (that rule fires once per stage start)
+    public float fuse;      // yellow: seconds left before it breaks (> 0: counting down and blinking; started by the player's first touch)
     public GameObject mesh;
 }
 

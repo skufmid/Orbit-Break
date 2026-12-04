@@ -145,6 +145,7 @@ MonoBehaviour:
   CamVisibleCells: 16
   CamHalfHeight: 5.2
   CamPitch: 0.16
+  BossCamPitch: 0.6
   CamFrameCenter: 1.5
   FogAtPlayer: 0.248
   ScoreStageClear: 300

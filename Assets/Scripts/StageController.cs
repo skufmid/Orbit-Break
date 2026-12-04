@@ -25,9 +25,11 @@ public partial class StageController : MonoBehaviour
     public bool FlyingBossActive => boss != null && boss.flying;
     public int BossHp => boss != null ? boss.hp : king != null ? king.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : king != null ? kingMaxHp : 0;
-    public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : ExitOpen ? "문이 열렸습니다! 출구로 들어가세요"
+    public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : lockedMsgTimer > 0f ? "모든 적을 처치하고 열쇠를 얻어야 합니다." : ExitOpen ? "문이 열렸습니다! 출구로 들어가세요"
         : KeyState == KeyStage.Appeared ? "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다" : null;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
+    float lockedMsgTimer;           // > 0: "locked door" banner showing (set when the player walks up to the locked door)
+    bool atLockedDoor;              // player stood at the locked door last frame (the banner shows once per arrival)
     float stageTime;                // seconds of play since this stage (re)started (PlatformBreak.AfterSeconds)
     int stageStartScore; // restored by a heart restart
 
@@ -111,6 +113,7 @@ public partial class StageController : MonoBehaviour
         KeyState = KeyStage.Hidden;
         lastKillSet = false;
         ExitOpen = false;
+        lockedMsgTimer = 0f; atLockedDoor = false;
         if (IsBossStage) return;
 
         var level = LevelData.Load(CurrentStage);
@@ -361,11 +364,19 @@ public partial class StageController : MonoBehaviour
         if (exitDoor != null)
         {
             UpdateKey(player, dt);
+            bool atDoor = Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameTuning.I.ExitEnterArc) && Mathf.Abs(player.Y - exitY) < GameTuning.I.ExitEnterY;
             if (ExitOpen)
             {
+                lockedMsgTimer = 0f;
                 { var c = doorPortalColor; c.a += 0.3f * Mathf.Sin(Time.time * 6f); doorPortal.color = c; }
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameTuning.I.ExitEnterArc) && Mathf.Abs(player.Y - exitY) < GameTuning.I.ExitEnterY) { AdvanceToNextStage(); return; }
+                if (atDoor) { AdvanceToNextStage(); return; }
             }
+            else
+            {
+                if (atDoor && !atLockedDoor) lockedMsgTimer = GameTuning.I.LockedDoorMsgTime; // once per arrival
+                if (lockedMsgTimer > 0f) lockedMsgTimer -= dt;
+            }
+            atLockedDoor = atDoor && !ExitOpen;
         }
     }
 

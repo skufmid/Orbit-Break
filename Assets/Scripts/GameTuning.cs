@@ -217,6 +217,7 @@ public class GameTuning : ScriptableObject
     [Header("출구")]
     [Tooltip("들어가는 가로 폭 (HTML 라디안)")] public float ExitEnterArc = 0.22f;
     [Tooltip("들어가는 세로 거리")] public float ExitEnterY = 1.15f;
+    [Tooltip("잠긴 문에 닿았을 때 '모든 적을 처치하고 열쇠를 얻어야 합니다.' 배너 시간 (초)")] public float LockedDoorMsgTime = 2f;
 
     [Header("카메라")]
     [Tooltip("화면에 보이는 칸 수 (카메라 거리·안개)")] public float CamVisibleCells = 16f;

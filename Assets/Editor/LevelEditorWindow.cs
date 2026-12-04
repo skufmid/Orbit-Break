@@ -10,8 +10,8 @@ public class LevelEditorWindow : EditorWindow
     const string Dir = "Assets/Resources/Levels";
     const float Cell = 24f, Left = 54f, Top = 20f;
     const int WrapCols = 4, MaxTier = 5, Rows = (MaxTier + 1) * 2; // 12 rows like the Figma template
-    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy, Mirror, Wall, Heart, Ramp }
-    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기", "거울", "벽", "하트", "경사로" };
+    enum Tool { Select, Platform, Erase, PlayerStart, Exit, Enemy, Mirror, Wall, Heart, Ramp, Spike }
+    static readonly string[] ToolNames = { "선택·이동", "플랫폼 칠하기", "지우기", "플레이어 시작", "출구", "적 놓기", "거울", "벽", "하트", "경사로", "가시" };
     const int SelPlayer = -2, SelExit = -3, SelNone = -1, SelMirror0 = -100; // mirror i is selected as SelMirror0 - i
     static int SelMirror(int i) => SelMirror0 - i;
     int MirrorSel => selected <= SelMirror0 && selected > SelWall0 ? SelMirror0 - selected : -1;
@@ -24,7 +24,10 @@ public class LevelEditorWindow : EditorWindow
     const int SelPlat0 = -3000; // platform i (level.platforms index) is selected as SelPlat0 - i
     int PlatSel => selected <= SelPlat0 && selected > SelRamp0 ? SelPlat0 - selected : -1;
     const int SelRamp0 = -100000; // ramp i is selected as SelRamp0 - i
-    int RampSel => selected <= SelRamp0 ? SelRamp0 - selected : -1;
+    int RampSel => selected <= SelRamp0 && selected > SelSpike0 ? SelRamp0 - selected : -1;
+    const int SelSpike0 = -200000; // spike i is selected as SelSpike0 - i
+    static int SelSpike(int i) => SelSpike0 - i;
+    int SpikeSel => selected <= SelSpike0 ? SelSpike0 - selected : -1;
     int hitRow; // grid row (cell height) under the last mouse event; walls are placed by row, everything else by tier
 
     int stage = 1, target = 2; // target: stage for copy/move
@@ -326,6 +329,11 @@ public class LevelEditorWindow : EditorWindow
                     Handles.DrawAAConvexPolygon(new Vector3(x0, Y(r, h0)), new Vector3(x0 + Cell, Y(r, h1)), new Vector3(x0 + Cell, Y(r, h1) + Cell * 0.3f), new Vector3(x0, Y(r, h0) + Cell * 0.3f));
                 }
             }
+            for (int i = 0; i < level.spikes.Count; i++)
+            {
+                var sp = level.spikes[i];
+                if (Show(sp.cell)) Piece(r, Col(sp.cell), sp.tier, 1, 1, C(0xef4444, a), "▲▲", selected == SelSpike(i));
+            }
             for (int i = 0; i < level.hearts.Count; i++)
             {
                 var h = level.hearts[i];
@@ -429,6 +437,7 @@ public class LevelEditorWindow : EditorWindow
 
     int WallAt(int col, int row) => level.walls.FindIndex(w => w.cell == col && w.row == row);
     int HeartAt(int col, int tier) => level.hearts.FindIndex(h => h.cell == col && h.tier == tier);
+    int SpikeAt(int col, int tier) => level.spikes.FindIndex(p => p.cell == col && p.tier == tier);
     int MirrorAt(int col, int tier) => level.mirrors.FindIndex(m => m.cell == col && m.tier == tier);
     int RampAt(int col, int tier) => level.ramps.FindIndex(p => p.tier == tier && level.Wrap(col - p.start) < p.length);
 
@@ -442,6 +451,8 @@ public class LevelEditorWindow : EditorWindow
         if (wi >= 0) return SelWall(wi);
         int hi = HeartAt(col, tier);
         if (hi >= 0) return SelHeart(hi);
+        int si = SpikeAt(col, tier);
+        if (si >= 0) return SelSpike(si);
         if (level.exitCell == col && level.exitTier == tier) return SelExit;
         if (level.playerCell == col && level.playerTier == tier) return SelPlayer;
         int ri = RampAt(col, tier);
@@ -491,6 +502,12 @@ public class LevelEditorWindow : EditorWindow
                     if (hi < 0) { Record("Add heart"); level.hearts.Add(new LevelHeart { cell = col, tier = tier }); hi = level.hearts.Count - 1; }
                     selected = SelHeart(hi);
                     break;
+                case Tool.Spike:
+                    if (!down) break;
+                    int spi = SpikeAt(col, tier);
+                    if (spi < 0) { Record("Add spike"); level.spikes.Add(new LevelSpike { cell = col, tier = tier }); spi = level.spikes.Count - 1; }
+                    selected = SelSpike(spi);
+                    break;
                 case Tool.Ramp:
                     if (!down || tier >= MaxTier) break;
                     int ri = RampAt(col, tier);
@@ -528,6 +545,7 @@ public class LevelEditorWindow : EditorWindow
         else if (MirrorSel >= 0) { level.mirrors[MirrorSel].cell = col; level.mirrors[MirrorSel].tier = tier; }
         else if (WallSel >= 0) { if (WallAt(col, hitRow) < 0) { level.walls[WallSel].cell = col; level.walls[WallSel].row = hitRow; } }
         else if (HeartSel >= 0) { level.hearts[HeartSel].cell = col; level.hearts[HeartSel].tier = tier; }
+        else if (SpikeSel >= 0) { if (SpikeAt(col, tier) < 0) { level.spikes[SpikeSel].cell = col; level.spikes[SpikeSel].tier = tier; } }
         else if (RampSel >= 0) { if (tier < MaxTier) { level.ramps[RampSel].start = col; level.ramps[RampSel].tier = tier; } }
         else { level.enemies[selected].cell = col; level.enemies[selected].tier = tier; }
     }
@@ -541,6 +559,7 @@ public class LevelEditorWindow : EditorWindow
         else if (mi >= 0) { level.mirrors.RemoveAt(mi); selected = SelNone; }
         else if (WallAt(col, hitRow) >= 0) { level.walls.RemoveAt(WallAt(col, hitRow)); selected = SelNone; }
         else if (HeartAt(col, tier) >= 0) { level.hearts.RemoveAt(HeartAt(col, tier)); selected = SelNone; }
+        else if (SpikeAt(col, tier) >= 0) { level.spikes.RemoveAt(SpikeAt(col, tier)); selected = SelNone; }
         else if (level.exitCell == col && level.exitTier == tier) level.exitCell = -1;
         else if (RampAt(col, tier) >= 0) { level.ramps.RemoveAt(RampAt(col, tier)); selected = SelNone; }
         else if (tier > 0) { SetPlatformCell(tier, col, null); selected = SelNone; }
@@ -621,7 +640,7 @@ public class LevelEditorWindow : EditorWindow
     void DrawInspector()
     {
         EditorGUILayout.Space(4);
-        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count || PlatSel >= level.platforms.Count || RampSel >= level.ramps.Count) selected = SelNone; // undo removed it
+        if (MirrorSel >= level.mirrors.Count || WallSel >= level.walls.Count || HeartSel >= level.hearts.Count || PlatSel >= level.platforms.Count || RampSel >= level.ramps.Count || SpikeSel >= level.spikes.Count) selected = SelNone; // undo removed it
         if (RampSel >= 0)
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -645,6 +664,21 @@ public class LevelEditorWindow : EditorWindow
                 var pl = level.platforms[PlatSel];
                 EditorGUILayout.LabelField($"플랫폼 {pl.tier}층 {pl.start}~{level.Wrap(pl.start + pl.length - 1)}칸 (노란 플랫폼만 부서지고 5초 뒤 다시 생김)", EditorStyles.boldLabel);
                 if (KindFields(pl, false)) { SetPlatformCell(pl.tier, pl.start, pl); selected = SelNone; } // merge with same-kind neighbours
+            }
+            return;
+        }
+        if (SpikeSel >= 0)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                var sp = level.spikes[SpikeSel];
+                EditorGUILayout.LabelField($"가시 (닿으면 체력 -{GameTuning.I.SpikeDamage}, 안 부서짐. 노란·움직이는 플랫폼 위면 같이 부서지고 같이 움직임)", EditorStyles.boldLabel);
+                if (sp.tier > 0 && KindAt(sp.tier, sp.cell) == null) EditorGUILayout.HelpBox("이 칸엔 플랫폼이 없어 가시가 공중에 뜹니다.", MessageType.Warning);
+                EditorGUI.BeginChangeCheck();
+                int c = EditorGUILayout.IntField("칸", sp.cell);
+                int t = EditorGUILayout.IntSlider("층", sp.tier, 0, MaxTier);
+                if (EditorGUI.EndChangeCheck()) { Record("Edit spike"); sp.cell = level.Wrap(c); sp.tier = t; }
+                if (GUILayout.Button("이 가시 삭제", GUILayout.Width(90))) { Record("Delete spike"); level.spikes.RemoveAt(SpikeSel); selected = SelNone; }
             }
             return;
         }
@@ -882,6 +916,7 @@ public class LevelEditorWindow : EditorWindow
             float y = m.tier * GameConstants.TierSpacing + GameConstants.ShotHeight;
             Handles.DrawAAPolyLine(6f, Cyl(Th(m.cell - 0.5f), y + (m.slash ? -0.5f : 0.5f), R), Cyl(Th(m.cell + 0.5f), y + (m.slash ? 0.5f : -0.5f), R));
         }
+        foreach (var sp in level.spikes) Mark(sp.cell, sp.tier, C(0xef4444), 0.5f, 0.25f, "가시");
         foreach (var h in level.hearts) Mark(h.cell, h.tier, C(0xec4899), 0.6f * GameTuning.I.HeartScale, GameConstants.ShotHeight, "♥");
         if (level.exitCell >= 0) Mark(level.exitCell, level.exitTier, C(0x10b981), 1.0f, 1f, "EXIT");
         Mark(level.playerCell, level.playerTier, C(0x38bdf8), 0.7f, 0.5f, "START");

@@ -40,6 +40,8 @@ public class MovingPlatform : Platform
 // Solid block: theta = cell centre, from y0 up to y1 (one cell; LevelWall.row).
 public class Wall { public float theta, y0, y1; }
 public class Heart { public float theta, y; public Transform t; } // y = crystal centre
+// y = surface it sits on. Rides a moving platform (rel = offset from its start edge) and is gone while its platform is broken.
+public class Spike { public float theta, y, rel; public Platform plat; public Transform t; public bool Active => plat == null || !plat.broken; }
 
 public class Mirror { public float theta, y; public bool slash; public Platform plat; public Transform t; public int pushFrame = -10; public float fxTime; }
 
@@ -55,6 +57,7 @@ public class World : MonoBehaviour
     public readonly List<Wall> Walls = new List<Wall>();
     public readonly List<Heart> Hearts = new List<Heart>();
     public readonly List<Ramp> Ramps = new List<Ramp>();
+    public readonly List<Spike> Spikes = new List<Spike>();
 
     Transform platformRoot;
     Material cylMat, ringMat;
@@ -94,6 +97,7 @@ public class World : MonoBehaviour
         Walls.Clear();
         Hearts.Clear();
         Ramps.Clear();
+        Spikes.Clear();
 
         // Circumference (cells) is per stage; cylinder and ring are rebuilt to match.
         var level = LevelData.Load(stage);
@@ -148,6 +152,20 @@ public class World : MonoBehaviour
                 var h = new Heart { theta = CylMath.CellToTheta(lh.cell), y = lh.tier * GameConstants.TierSpacing + GameConstants.ShotHeight };
                 Hearts.Add(h);
                 CreateHeartMesh(h);
+            }
+        if (level != null && level.spikes != null)
+            foreach (var ls in level.spikes)
+            {
+                var s = new Spike { theta = CylMath.CellToTheta(ls.cell), y = ls.tier * GameConstants.TierSpacing };
+                foreach (var p in Platforms) // the platform under it, at its drawn spot (a moving one may already be offset)
+                {
+                    var m = p as MovingPlatform;
+                    float py = m != null ? m.baseY : p.y, ps = m != null ? m.baseStart : p.thetaStart, pe = m != null ? m.baseEnd : p.thetaEnd;
+                    if (Mathf.Abs(py - s.y) < 0.01f && CylMath.IsAngleInArc(s.theta, ps, pe, p.isFullRing)) { s.plat = p; if (m != null) s.rel = CylMath.AngleDiff(s.theta, m.baseStart); break; }
+                }
+                s.t = Build.Spawn("Spike", platformRoot);
+                Spikes.Add(s);
+                PlaceSpike(s);
             }
         if (level != null)
             foreach (var lm in level.mirrors)
@@ -220,6 +238,23 @@ public class World : MonoBehaviour
     {
         var t = Build.Spawn("Wall", platformRoot);
         t.SetPositionAndRotation(CylMath.CylToWorld(w.theta, (w.y0 + w.y1) / 2f), Quaternion.LookRotation(-CylMath.Outward(w.theta), Vector3.up));
+    }
+
+    // Look: Prefabs/Spike (its size there is the look only; the hit box comes from GameTuning.SpikeHalfCells / SpikeHeight).
+    void PlaceSpike(Spike s)
+    {
+        if (s.plat is MovingPlatform m) { s.theta = CylMath.WrapAngle(m.thetaStart + s.rel); s.y = m.y; }
+        s.t.SetPositionAndRotation(CylMath.CylToWorld(s.theta, s.y), Quaternion.LookRotation(-CylMath.Outward(s.theta), Vector3.up));
+        if (s.t.gameObject.activeSelf != s.Active) s.t.gameObject.SetActive(s.Active);
+    }
+
+    // Is the player's feet box (feet y, theta) in a spike row? Returns it (else null).
+    public Spike SpikeAt(float theta, float feetY)
+    {
+        var g = GameTuning.I;
+        foreach (var s in Spikes)
+            if (s.Active && Mathf.Abs(CylMath.AngleDiff(theta, s.theta)) * CylMath.PlayRadius < g.SpikeHalfCells && feetY > s.y - 0.1f && feetY < s.y + g.SpikeHeight) return s;
+        return null;
     }
 
     // Look: Prefabs/Heart (its size there is the look only; the hit radius comes from GameTuning.HeartScale).
@@ -344,6 +379,7 @@ public class World : MonoBehaviour
     void Update()
     {
         MovePlatforms(GameManager.IsPlaying ? GameManager.Dt : 0f); // paused: no step, so nothing gets carried
+        foreach (var s in Spikes) if (s.plat != null) PlaceSpike(s); // ride moving platforms, hide while the platform is broken
         if (!GameManager.IsPlaying) return;
         float step = CylMath.Rad(GameTuning.I.MirrorSnapSpeed) * GameManager.Dt;
         foreach (var m in Mirrors)

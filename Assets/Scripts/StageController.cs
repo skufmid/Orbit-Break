@@ -358,6 +358,7 @@ public partial class StageController : MonoBehaviour
         UpdateSmashedPlatforms(dt);
         stageTime += dt;
         UpdateBreakConditions();
+        if (world.SpikeAt(player.Theta, player.Y) != null) player.Damage("가시에 찔렸습니다.", GameTuning.I.SpikeDamage); // invuln frames as any hit
 
         // 7. Boss clear timer, key, exit door
         if (bossClearTimer > 0f)

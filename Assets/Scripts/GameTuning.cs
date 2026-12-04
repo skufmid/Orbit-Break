@@ -232,6 +232,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("부서질 때 잃는 체력")] public int HeartBreakDamage = 1;
     [Tooltip("부서진 뒤 재시작까지 배너 (초)")] public float HeartRestartDelay = 1.5f;
 
+    [Header("가시")]
+    [Tooltip("닿으면 잃는 체력")] public int SpikeDamage = 2;
+    [Tooltip("판정 가로 반폭 (칸, 가시 칸 중심에서 플레이어 중심까지). 보이는 크기는 프리팹")] public float SpikeHalfCells = 0.6f;
+    [Tooltip("판정 높이 (가시가 박힌 면에서 발까지)")] public float SpikeHeight = 0.4f;
+
     [Header("거울")]
     [Tooltip("밀리는 속도 (칸/초)")] public float MirrorPushSpeed = 7f;
     [Tooltip("플레이어와 거울 중심이 닿는 거리 (칸)")] public float MirrorContact = 0.8f;

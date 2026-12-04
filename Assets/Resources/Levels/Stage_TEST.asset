@@ -137,3 +137,12 @@ MonoBehaviour:
     start: 20
     length: 4
     dir: 1
+  spikes:
+  - cell: 12
+    tier: 0
+  - cell: 13
+    tier: 0
+  - cell: 17
+    tier: 1
+  - cell: 9
+    tier: 1

@@ -53,6 +53,7 @@ public enum MoveAxis { Around, Vertical } // new values go last: assets store th
 // dir +1: rises toward higher cells (+theta), -1: toward lower cells. The player walks it; enemies and shots ignore it.
 [Serializable] public class LevelRamp { public int tier, start, length = 4, dir = 1; }
 
+[Serializable] public class LevelSpike { public int cell, tier; } // 1-cell row of spikes on the floor / a platform top; touching it hurts
 [Serializable] public class LevelHeart { public int cell, tier; } // crystal at shot height; the player's shot breaks it and the stage restarts
 
 // One stage's layout in whole cells (column = cell centre, tier = height / TierSpacing; the ground ring is implicit).
@@ -70,6 +71,7 @@ public class LevelData : ScriptableObject
     public List<LevelWall> walls = new List<LevelWall>();
     public List<LevelHeart> hearts = new List<LevelHeart>();
     public List<LevelRamp> ramps = new List<LevelRamp>(); // missing in older assets = none
+    public List<LevelSpike> spikes = new List<LevelSpike>(); // missing in older assets = none
 
     // Old walls (tier + height) become stacked 1-cell walls. In memory only: the asset file changes when it is next saved.
     void OnEnable()

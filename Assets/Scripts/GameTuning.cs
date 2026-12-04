@@ -129,6 +129,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("내려오는 시간 (초). 이 동안은 다시 못 붙는다")] public float SpiderDropTime = 0.5f;
     [Tooltip("매달렸을 때 몸 판정이 올라가는 높이 (1.1 넘으면 같은 층 탄을 피함)")] public float SpiderHangHeight = 1.5f;
     [Tooltip("크기 배수 (보이는 크기와 맞는 판정 함께, 프리팹 Spider 루트 크기와 같게)")] public float SpiderScale = 0.7f;
+    [Tooltip("거꾸로 붙을 수 있는 위 플랫폼: 최소 층 차이 (가장 가까운 것)")] public int SpiderClingMinTiers = 1;
+    [Tooltip("거꾸로 붙을 수 있는 위 플랫폼: 최대 층 차이. 오르기·내려오기 시간은 층 차이만큼 곱해진다")] public int SpiderClingMaxTiers = 2;
     public int ScoreSpider = 150;
 
     [Header("흡수 방패병")]
@@ -162,6 +164,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("덮치기 전 웅크리는 예고 (초)")] public float KingPounceTell = 0.6f;
     [Tooltip("덮치기 속도 (칸/초)")] public float KingPounceSpeed = 11f;
     [Tooltip("덮치기 거리 (칸)")] public float KingPounceCells = 6f;
+    [Tooltip("왕거미가 거꾸로 붙는 위 플랫폼: 최소 층 차이")] public int KingClingMinTiers = 3;
+    [Tooltip("왕거미가 거꾸로 붙는 위 플랫폼: 최대 층 차이")] public int KingClingMaxTiers = 4;
+    [Tooltip("플레이어가 이만큼(층) 위·아래에 서 있으면 한 층 점프로 올라가거나 뚫고 내려간다")] public int KingHopTiers = 1;
+    [Tooltip("층 점프 전 웅크리는 시간 (초)")] public float KingHopTell = 0.35f;
+    [Tooltip("층 점프 뒤 다음 점프까지 (초)")] public float KingHopCooldown = 1.5f;
 
     [Header("보스 (지상)")]
     [Tooltip("체력 = 기본 + 월드당 × (월드-1)")] public int BossBaseHp = 30;

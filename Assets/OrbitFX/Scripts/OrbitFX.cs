@@ -14,6 +14,7 @@ namespace OrbitFXKit
         public const string GunMuzzle = "Gun_Muzzle", GunHit = "Gun_Hit", EnemyProjectileHit = "EnemyProjectile_Hit";
         public const string DoorActivate = "Door_Activate", DoorActiveLoop = "Door_ActiveLoop", DoorTeleport = "Door_Teleport";
         public const string KeyAppear = "Key_Appear", KeyIdle = "Key_Idle", KeyPickup = "Key_Pickup";
+        public const string PlatformBreak = "Platform_Break", KingTell = "KingSpider_Tell", KingCharge = "KingSpider_Charge";
 
         static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
         static Material dissolveTemplate;

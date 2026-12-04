@@ -23,6 +23,7 @@ public partial class StageController
     Enemy king;
     int kingMaxHp;
     GameObject kingWarn; Material kingWarnMat; float kingWarnT; // red ring while a lap charge is coming / running
+    GameObject kingFx; string kingFxName; // looping OrbitFX on the king: purple tell (lap tell, big-shot wind-ups) / red lap charge
     LineRenderer kingWeb; // web line above the king while it hangs
 
     void SpawnKingSpider(Platform p, float theta, int dir)
@@ -96,7 +97,6 @@ public partial class StageController
         }
         else if (e.kingAttack == 2) // lap tell: crouched, red sparks
         {
-            if (Mathf.Repeat(e.stateTimer, 0.12f) < dt) SpawnExplosion(e.theta, e.y + 0.4f, 0xef4444, 4);
             if ((e.stateTimer -= dt) <= 0f)
             {
                 e.kingAttack = 3; e.chargeLeft = Mathf.PI * 2f; e.dir = toward;
@@ -110,7 +110,6 @@ public partial class StageController
             float next = CylMath.WrapAngle(e.theta + e.dir * step);
             if (world.WallBlocks(next, e.y, 2f)) KingEndAttack(e);
             else { e.theta = next; if ((e.chargeLeft -= step) <= 0f) KingEndAttack(e); }
-            if (e.lift <= 0f && Mathf.Repeat(e.chargeLeft, CylMath.Rad(1.5f)) < CylMath.Rad(g.KingLapSpeed) * dt) SpawnExplosion(e.theta, e.kingHop + 0.2f, 0xef4444, 3); // dust trail
         }
         else if (e.kingAttack == 5) // big shots: on its level now
         {
@@ -132,7 +131,6 @@ public partial class StageController
                     dir = e.dir, speed = CylMath.Rad(g.KingBigShotSpeed), life = g.KingBigShotRangeCells / g.KingBigShotSpeed, t = t,
                     size = g.KingBigShotScale, damage = g.KingBigShotDamage,
                 });
-                SpawnExplosion(e.theta, e.y + 1.2f, 0xa855f7, 8);
                 if (--e.shotsLeft <= 0) KingEndAttack(e);
                 else e.stateTimer = g.KingBigShotGap;
             }
@@ -228,6 +226,31 @@ public partial class StageController
     {
         if (kingWarn != null) { Destroy(kingWarn); Destroy(kingWarnMat); kingWarn = null; }
         if (kingWeb != null) { Destroy(kingWeb.material); Destroy(kingWeb.gameObject); kingWeb = null; }
+        KingFx(null, null);
+    }
+
+    // Called after the king's update each frame: picks the looping fx for its attack state and keeps it on the body
+    // (not parented: the model is scaled and flips upside down while hanging).
+    void KingFxUpdate(Enemy e)
+    {
+        bool tell = e.kingAttack == 2 || e.kingAttack == 4, lap = e.kingAttack == 3;
+        KingFx(e, tell ? OrbitFXKit.OrbitFX.KingTell : lap ? OrbitFXKit.OrbitFX.KingCharge : null);
+        if (kingFx == null) return;
+        float cy = GameTuning.I.EnemyHitCenterY * e.hitScale, fwd = tell ? 0.6f * e.hitScale : 0f; // tell: in front of the mouth
+        kingFx.transform.SetPositionAndRotation(e.t.position + e.t.rotation * new Vector3(0f, cy, fwd), e.t.rotation);
+    }
+
+    // Swaps the looping fx; the old one stops emitting and fades out on its own.
+    void KingFx(Enemy e, string name)
+    {
+        if (name == kingFxName && (kingFx != null || name == null)) return;
+        if (kingFx != null)
+        {
+            foreach (var ps in kingFx.GetComponentsInChildren<ParticleSystem>()) ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            kingFx.AddComponent<OrbitFXKit.OrbitFXAutoDestroy>();
+        }
+        kingFx = name != null && e != null ? OrbitFXKit.OrbitFX.Spawn(name, e.t.position) : null;
+        kingFxName = name;
     }
 
     void KingEndAttack(Enemy e)

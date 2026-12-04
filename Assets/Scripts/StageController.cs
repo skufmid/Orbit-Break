@@ -337,7 +337,7 @@ public partial class StageController : MonoBehaviour
                 e.theta = CylMath.WrapAngle(e.theta + ride.dTheta); e.y += ride.dy; e.baseY += ride.dy;
             }
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
-            if (e.kingSpider) { UpdateKingSpider(e, player, world, dt); continue; }
+            if (e.kingSpider) { UpdateKingSpider(e, player, world, dt); KingFxUpdate(e); continue; }
             if (e.spider) { UpdateSpider(e, player, world, dt); continue; }
             if (e.absorb) { UpdateAbsorbShield(e, player, dt); continue; }
             if (e.charger) { UpdateChargeShield(e, player, world, dt); continue; }

@@ -129,8 +129,6 @@ public partial class StageController
                 if (e.breakTimer <= 0f)
                 {
                     e.anim["Smash"].speed = 1f; // play the recovery from the impact frame
-                    float hit = e.dir > 0 ? e.breakTarget.thetaStart : e.breakTarget.thetaEnd; // target's near edge
-                    SpawnExplosion(hit, e.breakTarget.y + 0.2f, 0xfbbf24, 12);
                     SmashPlatform(e.breakTarget);
                     e.breakTarget = null;
                     e.breakCooldown = GameTuning.I.BreakerCooldown;
@@ -167,7 +165,12 @@ public partial class StageController
         p.fuse = 0f; // a countdown cut short by another rule: comes back without one
         p.mesh.SetActive(false);
         smashed.Add((p, GameTuning.I.PlatformRespawnTime));
-        for (int k = 0; k < p.lengthCells; k += 2) SpawnExplosion(CylMath.CellToTheta(p.startCell + k), p.y, 0x94a3b8, 8);
+        var col = GameConstants.Hex(p.breakable ? 0xfde047 : 0x38bdf8); // yellow platform / normal (breaker target) rim colour
+        for (int k = 0; k < p.lengthCells; k += 2)
+        {
+            float th = CylMath.CellToTheta(p.startCell + k);
+            OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.PlatformBreak, CylMath.CylToWorld(th, p.y - 0.15f), FacingOut(th), col);
+        }
         SoundFX.EnemyHit();
     }
 

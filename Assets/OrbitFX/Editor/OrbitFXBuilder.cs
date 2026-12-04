@@ -65,6 +65,7 @@ namespace OrbitFXKit.EditorTools
             KeyAppear();
             KeyIdle();
             KeyPickup();
+            GameExtras();
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -854,6 +855,92 @@ namespace OrbitFXKit.EditorTools
             Mode(p, ParticleSystemRenderMode.HorizontalBillboard); Size(p, 0f, 0.1f, 1f, 1f); Fade(p, 0f, 0.3f);
 
             AddLight(t, Vector3.zero, KeyCol, 6f, 6f, 0.8f);
+            Save(root);
+        }
+
+        // ------------------------------------------------------------------ 7. platform break, king spider tell / charge
+
+        // Only these three, from the materials already on disk (a full rebuild re-saves every other prefab too).
+        [MenuItem("Tools/OrbitFX/Build Platform + King Spider Effects")]
+        public static void BuildGameExtras()
+        {
+            Material L(string n) => AssetDatabase.LoadAssetAtPath<Material>($"{Mats}/{n}.mat");
+            mGlow = L("OrbitFX_Glow_Add"); mSpark = L("OrbitFX_Spark_Add"); mSmoke = L("OrbitFX_Smoke_Alpha");
+            mRing = L("OrbitFX_Ring_Add"); mCubeGlow = L("OrbitFX_Cube_Add");
+            smokeIsSheet = AssetDatabase.LoadAssetAtPath<Texture2D>($"{Tex}/OrbitFX_SmokeSheet.png") != null;
+            cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            GameExtras();
+            AssetDatabase.SaveAssets();
+            Debug.Log("[OrbitFX] 플랫폼/왕거미 이펙트 생성 완료: " + Out);
+        }
+
+        static void GameExtras() { PlatformBreak(); KingTell(); KingCharge(); }
+
+        // One piece of a broken platform (spawned every ~2 cells along it), +Z = outward. White-based: tint by platform kind.
+        static void PlatformBreak()
+        {
+            var root = NewRoot("Platform_Break");
+            var t = root.transform;
+            var flash = PS(t, "Flash", mGlow, 0.2f);
+            Main(flash, new MMC(0.12f), new MMC(0f), new MMC(1.6f), Color.white); Burst(flash, 1); Fade(flash, 0f, 0.3f);
+
+            var shards = PS(t, "Shards", mCubeGlow, 1.2f);
+            Main(shards, R(0.6f, 1.1f), R(2f, 5f), R(0.08f, 0.18f), Color.white, 1.6f);
+            Box(shards, new Vector3(1.6f, 0.25f, 0.4f)); Burst(shards, 7); Cubes(shards, 8f);
+            Col(shards, G((0f, C(1, 1, 1, 1)), (0.75f, C(1, 1, 1, 1)), (1f, C(1, 1, 1, 0))));
+
+            var sparks = PS(t, "Sparks", mSpark, 0.6f);
+            Main(sparks, R(0.2f, 0.5f), R(3f, 7f), R(0.03f, 0.06f), Color.white, 1f);
+            Shape(sparks, ParticleSystemShapeType.Sphere, 0.3f); Burst(sparks, 10); Stretch(sparks, 0.05f); Drag(sparks, 1f); Fade(sparks, 0f, 0.5f);
+
+            var p = PS(t, "Dust", mSmoke, 1f);
+            Main(p, R(0.6f, 1f), R(0.3f, 1f), R(0.5f, 0.9f), C(0.45f, 0.47f, 0.52f)); RandRot(p);
+            Box(p, new Vector3(1.4f, 0.2f, 0.3f)); Burst(p, 3); Drag(p, 2f); SmokeSheet(p);
+            Col(p, G((0f, C(1, 1, 1, 0)), (0.1f, C(1, 1, 1, 0.5f)), (1f, C(1, 1, 1, 0)))); Size(p, 0f, 0.6f, 1f, 1.5f);
+
+            Tint(root, flash, shards, sparks);
+            Save(root);
+        }
+
+        static readonly Color KingPurple = C(0.72f, 0.35f, 1f), KingRed = C(1f, 0.18f, 0.12f);
+
+        // Looping (the game removes it): purple energy gathering in front of the king's mouth, +Z = facing.
+        static void KingTell()
+        {
+            var root = NewRoot("KingSpider_Tell", false);
+            var t = root.transform;
+            var p = PS(t, "Core", mGlow, 0.5f, true, true);
+            Main(p, new MMC(0.35f), new MMC(0f), R(0.6f, 1f), KingPurple); Rate(p, 14);
+            Size(p, 0f, 0.3f, 1f, 1f); Fade(p, 0.3f, 0.6f);
+
+            p = PS(t, "Gather", mSpark, 0.5f, true, true);
+            Main(p, new MMC(0.3f), new MMC(0f), R(0.04f, 0.08f), C(0.85f, 0.6f, 1f));
+            Shape(p, ParticleSystemShapeType.Sphere, 1.2f, 0f, default, 0f); Rate(p, 30);
+            Vel(p, false, radial: new Vector2(-4.5f, -3.5f)); Stretch(p, 0.06f); Fade(p, 0.2f, 0.7f);
+
+            p = PS(t, "Swirl", mRing, 0.5f, true, true);
+            Main(p, new MMC(0.5f), new MMC(0f), new MMC(1.8f), KingPurple); Rate(p, 3);
+            Size(p, 0f, 1f, 1f, 0.1f); Fade(p, 0.2f, 0.6f);
+            Save(root);
+        }
+
+        // Looping while the king runs its lap: red glow streak and sparks left behind (world space), a red flare once at the start.
+        static void KingCharge()
+        {
+            var root = NewRoot("KingSpider_Charge", false);
+            var t = root.transform;
+            var p = PS(t, "Flare", mGlow, 0.3f);
+            Main(p, new MMC(0.25f), new MMC(0f), new MMC(3.2f), KingRed); Burst(p, 1); Size(p, 0f, 0.5f, 1f, 1f); Fade(p, 0f, 0.3f);
+            p = PS(t, "FlareRing", mRing, 0.4f);
+            Main(p, new MMC(0.35f), new MMC(0f), new MMC(3.5f), KingRed); Burst(p, 1); Size(p, 0f, 0.1f, 1f, 1f); Fade(p, 0f, 0.3f);
+
+            p = PS(t, "Streak", mGlow, 0.5f, true);
+            Main(p, new MMC(0.3f), new MMC(0f), R(0.8f, 1.1f), KingRed); Rate(p, 45);
+            Size(p, 0f, 1f, 1f, 0.3f); Fade(p, 0f, 0.3f);
+
+            p = PS(t, "Sparks", mSpark, 0.5f, true);
+            Main(p, R(0.3f, 0.6f), R(1f, 3.5f), R(0.03f, 0.06f), C(1f, 0.45f, 0.3f), 0.8f);
+            Shape(p, ParticleSystemShapeType.Cone, 0.3f, 35f, new Vector3(0f, 180f, 0f)); Rate(p, 28); Stretch(p, 0.05f); Fade(p, 0f, 0.5f);
             Save(root);
         }
 

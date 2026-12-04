@@ -90,7 +90,12 @@ public class World : MonoBehaviour
 
     public void BuildPlatforms(int stage)
     {
-        foreach (Transform child in platformRoot) Destroy(child.gameObject);
+        foreach (Transform child in platformRoot)
+        {
+            var mf = child.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null && mf.sharedMesh.name == "KitPlatform") Destroy(mf.sharedMesh); // built per stage
+            Destroy(child.gameObject);
+        }
         Platforms.Clear();
         TopTierPlatforms.Clear();
         Mirrors.Clear();
@@ -435,29 +440,84 @@ public class World : MonoBehaviour
         return m;
     }
 
+    // Kit look (jsp_cyber_kit ledge): Platform_Top / Platform_Side textures tinted per variant (key = block + rim colour).
+    readonly Dictionary<(int, int, bool), Material> kitMatCache = new Dictionary<(int, int, bool), Material>();
+
+    Material KitMat(int colorHex, int rimHex, bool top)
+    {
+        if (kitMatCache.TryGetValue((colorHex, rimHex, top), out var m)) return m;
+        var path = top ? "Prefabs/Materials/Platform_Top" : "Prefabs/Materials/Platform_Side";
+        var src = Resources.Load<Material>(path);
+        if (src == null) throw new MissingReferenceException($"[OrbitBreaker] 머티리얼이 없습니다: Assets/Resources/{path}.mat");
+        m = new Material(src) { color = GameConstants.Hex(colorHex) * 1.35f }; // greyscale kit texture (~0.75) times the old block colour
+        m.SetColor("_EmissionColor", GameConstants.Hex(rimHex) * 1.5f); // the kit's light dashes take the rim colour
+        return kitMatCache[(colorHex, rimHex, top)] = m;
+    }
+
+    // One mesh per platform in world space (a moving platform turns/lifts its object). Same footprint as before: top at p.y,
+    // p.thickness deep, CylRadius-0.05 .. CylRadius+1.35. Textures repeat once per cell (u = cells along the walk circle,
+    // whole numbers at cell edges), so any length has no seam. Submeshes: top, sides/bottom/ends, unlit rim strip.
     void CreateCurvedPlatformMesh(Platform p, int colorHex, int rimHex)
     {
-        float innerR = CylMath.CylRadius - 0.05f;
-        float outerR = CylMath.CylRadius + 1.35f;
+        const float RimW = 0.1f, RimH = 0.07f;
+        float innerR = CylMath.CylRadius - 0.05f, outerR = CylMath.CylRadius + 1.35f, rimR = outerR - RimW;
         float arcLen = p.isFullRing ? Mathf.PI * 2f : CylMath.WrapAngle(p.thetaEnd - p.thetaStart);
-        int segments = Mathf.Max(8, Mathf.CeilToInt(arcLen / (Mathf.PI * 2f) * 48));
-        float step = arcLen / segments;
-        float segWidth = outerR * step * 1.04f, segDepth = outerR - innerR, midR = (innerR + outerR) * 0.5f;
+        float start = p.isFullRing ? 0f : p.thetaStart, top = p.y, bot = p.y - p.thickness, lip = top - RimH;
+        int segs = Mathf.Max(4, Mathf.CeilToInt(arcLen * CylMath.PlayRadius * 4f)); // 4 per cell
+        var v = new List<Vector3>(); var n = new List<Vector3>(); var uv = new List<Vector2>();
+        var tri = new[] { new List<int>(), new List<int>(), new List<int>() };
 
-        var group = new GameObject("Platform").transform;
-        p.mesh = group.gameObject;
-        group.SetParent(platformRoot, false);
-        Material block = CachedMat(colorHex, true), strip = CachedMat(rimHex, false);
-
-        for (int i = 0; i < segments; i++)
+        // Quad a-b-c-d with per-corner normals; winding picked so the face shows on its normal's side.
+        void Quad(int sub, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
         {
-            float aMid = (p.isFullRing ? 0f : p.thetaStart) + (i + 0.5f) * step;
-            var rot = Quaternion.LookRotation(CylMath.Outward(aMid), Vector3.up); // local X = tangent, Z = radial
-            var b = Build.Prim(PrimitiveType.Cube, group, CylMath.CylToWorld(aMid, p.y - p.thickness * 0.5f, midR), new Vector3(segWidth, p.thickness, segDepth), block);
-            b.transform.localRotation = rot;
-            var s = Build.Prim(PrimitiveType.Cube, group, CylMath.CylToWorld(aMid, p.y - 0.035f, outerR - 0.04f), new Vector3(segWidth, 0.07f, 0.12f), strip);
-            s.transform.localRotation = rot;
+            int i = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d); n.Add(na); n.Add(nb); n.Add(nc); n.Add(nd); uv.Add(ua); uv.Add(ub); uv.Add(uc); uv.Add(ud);
+            bool flip = Vector3.Dot(Vector3.Cross(b - a, c - a), na + nc) < 0f;
+            if (flip) tri[sub].AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
+            else tri[sub].AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
         }
+        Vector3 P(float th, float y, float r) => CylMath.CylToWorld(th, y, r);
+
+        for (int i = 0; i < segs; i++)
+        {
+            float a0 = start + arcLen * i / segs, a1 = start + arcLen * (i + 1) / segs;
+            float u0 = (a0 - start) * CylMath.PlayRadius, u1 = (a1 - start) * CylMath.PlayRadius;
+            Vector3 o0 = CylMath.Outward(a0), o1 = CylMath.Outward(a1);
+            float sideTop = (lip - bot) / (top - bot);
+            // top (kit top texture: u along the ring, v inner -> outer)
+            Quad(0, P(a0, top, innerR), P(a1, top, innerR), P(a1, top, rimR), P(a0, top, rimR), Vector3.up, Vector3.up, Vector3.up, Vector3.up,
+                new Vector2(u0, 0f), new Vector2(u1, 0f), new Vector2(u1, 1f), new Vector2(u0, 1f));
+            // outer side below the rim, inner side, bottom (kit side texture)
+            Quad(1, P(a0, bot, outerR), P(a1, bot, outerR), P(a1, lip, outerR), P(a0, lip, outerR), o0, o1, o1, o0,
+                new Vector2(u0, 0f), new Vector2(u1, 0f), new Vector2(u1, sideTop), new Vector2(u0, sideTop));
+            Quad(1, P(a0, bot, innerR), P(a0, top, innerR), P(a1, top, innerR), P(a1, bot, innerR), -o0, -o0, -o1, -o1,
+                new Vector2(u0, 0f), new Vector2(u0, 1f), new Vector2(u1, 1f), new Vector2(u1, 0f));
+            Quad(1, P(a0, bot, innerR), P(a0, bot, outerR), P(a1, bot, outerR), P(a1, bot, innerR), Vector3.down, Vector3.down, Vector3.down, Vector3.down,
+                new Vector2(u0, 0f), new Vector2(u0, 1f), new Vector2(u1, 1f), new Vector2(u1, 0f));
+            // rim strip: top band and outer lip
+            Quad(2, P(a0, top, rimR), P(a1, top, rimR), P(a1, top, outerR), P(a0, top, outerR), Vector3.up, Vector3.up, Vector3.up, Vector3.up,
+                Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+            Quad(2, P(a0, lip, outerR), P(a1, lip, outerR), P(a1, top, outerR), P(a0, top, outerR), o0, o1, o1, o0,
+                Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
+        }
+        if (!p.isFullRing) // end caps
+            foreach (var (th, dir) in new[] { (start, -1f), (start + arcLen, 1f) })
+            {
+                Vector3 t = CylMath.Tangent(th) * dir;
+                Quad(1, P(th, bot, innerR), P(th, bot, outerR), P(th, top, outerR), P(th, top, innerR), t, t, t, t,
+                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f));
+            }
+
+        var mesh = new Mesh { name = "KitPlatform" };
+        if (v.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv);
+        mesh.subMeshCount = 3;
+        for (int k = 0; k < 3; k++) mesh.SetTriangles(tri[k], k);
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        var go = Build.MeshObject("Platform", platformRoot, mesh, null);
+        go.GetComponent<MeshRenderer>().sharedMaterials = new[] { KitMat(colorHex, rimHex, true), KitMat(colorHex, rimHex, false), CachedMat(rimHex, false) };
+        p.mesh = go;
     }
 
     // Same blocks as a platform, each tilted to follow the slope (visual run at the block's radius).

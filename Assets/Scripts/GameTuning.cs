@@ -117,6 +117,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("망치 들기 = 예고 (초)")] public float BreakerTellTime = 0.8f;
     [Tooltip("내려치기 (초)")] public float BreakerSwingTime = 0.15f;
     [Tooltip("파괴 후 다음 파괴까지 (초)")] public float BreakerCooldown = 3f;
+    [Tooltip("보스 스테이지(X-5)에서 가운데 원기둥(보이는 것만)의 반지름 배수. 판정·플랫폼·카메라는 그대로")] public float BossTowerScale = 0.5f;
     [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 5f;
     [Tooltip("노란 플랫폼: 플레이어가 그 위에 이만큼(초) 계속 서 있으면 부서짐 (그동안 깜박임, 내려가면 처음부터 다시 셈)")] public float YellowStandTime = 1f;
     [Tooltip("움직이는 플랫폼 테두리 색 (16진수 RGB, 보통 플랫폼은 하늘색)")] public int MovingPlatformRim = 0x2dd4bf;
@@ -158,7 +159,7 @@ public class GameTuning : ScriptableObject
     [Header("왕거미 (1-5 보스). 천장 피하기 시간·높이는 근접 거미 값")]
     public int KingHp = 24;
     [Tooltip("플레이어를 따라 걷는 속도 (칸/초)")] public float KingSpeed = 3f;
-    [Tooltip("몸·판정 크기 배수 (내 탄 판정, 접촉, 돌진 접촉, 매달릴 때 높이). 보이는 크기는 프리팹 루트(1.95)와 같게")] public float KingHitScale = 1.95f;
+    [Tooltip("몸·판정 크기 배수 (내 탄 판정, 접촉, 돌진 접촉, 매달릴 때 높이). 보이는 크기는 프리팹 루트(1.365)와 같게")] public float KingHitScale = 1.365f;
     [Tooltip("플레이어와 이 거리(칸)를 유지한다: 멀면 다가오고 1칸 넘게 가까우면 물러난다 (몸으로 들이받는 건 덮치기뿐)")] public float KingKeepCells = 4f;
     [Tooltip("첫 공격까지 (초)")] public float KingFirstAttackDelay = 2f;
     [Tooltip("공격이 끝나고 다음 공격까지 (초). 한 바퀴 돌진 → 큰 투사체 번갈아. 이 사이에만 천장으로 피한다")] public float KingAttackInterval = 2.5f;

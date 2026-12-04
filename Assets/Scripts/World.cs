@@ -109,11 +109,13 @@ public class World : MonoBehaviour
         int cells = level != null ? level.cells : GameConstants.StageCells(stage);
         CylMath.SetCells(cells);
         RenderSettings.fogDensity = GameTuning.I.FogAtPlayer / CylMath.CamDepth; // same fog at the player as the HTML
-        var cyl = Build.MeshObject("Cylinder", platformRoot, Build.CylinderSide(CylMath.TowerRadius, GameConstants.CylHeight, 64), cylMat); // fixed size; the ring may sit farther out
+        float towerScale = GameManager.GetStageInfo(stage).isBoss ? GameTuning.I.BossTowerScale : 1f; // look only: boss stages get a thinner tower
+        float towerR = CylMath.TowerRadius * towerScale;
+        var cyl = Build.MeshObject("Cylinder", platformRoot, Build.CylinderSide(towerR, GameConstants.CylHeight, 64), cylMat); // fixed size; the ring may sit farther out
         cyl.transform.localPosition = Vector3.up * (GameConstants.CylHeight / 2f - 2f);
         // Whole kit tiles around the ring (no seam), each about 9 cells wide and 7.5 units tall like the kit's pillars.
-        cylMat.mainTextureScale = new Vector2(Mathf.Max(1f, Mathf.Round(GameConstants.DefaultCells / 9f)), GameConstants.CylHeight / 7.5f); // the tower never changes size
-        var ring = Build.MeshObject("TopRing", platformRoot, Build.Torus(CylMath.TowerRadius + 0.05f, 0.08f, 8, 64), ringMat); // crowns the tower
+        cylMat.mainTextureScale = new Vector2(Mathf.Max(1f, Mathf.Round(GameConstants.DefaultCells * towerScale / 9f)), GameConstants.CylHeight / 7.5f); // fewer tiles on a thinner tower: same tile width
+        var ring = Build.MeshObject("TopRing", platformRoot, Build.Torus(towerR + 0.05f, 0.08f, 8, 64), ringMat); // crowns the tower
         ring.transform.localPosition = Vector3.up * (GameConstants.CylHeight - 2.2f);
 
         var ground = MakePlatform(0, 0, cells);

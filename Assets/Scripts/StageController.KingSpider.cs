@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// King spider: the 1-5 boss (LevelEnemyType.KingSpider, Prefabs/KingSpider = AI Spider model, 1.95x like KingHitScale). Uses the boss HP bar
+// King spider: the 1-5 boss (LevelEnemyType.KingSpider, Prefabs/KingSpider = AI Spider model, 1.365x like KingHitScale). Uses the boss HP bar
 // and ends the boss stage when it dies. It keeps about KingKeepCells from the player (walks up, backs off) and always faces them, so a shot from the player's side
 // is "at its face": under a platform KingClingTiers above (3..4 tiers) it dodges like the Spider (SpiderDodge); elsewhere,
 // from behind (a shot around the ring) or while it drops, it gets hit. When the player stands one tier (or more) above or

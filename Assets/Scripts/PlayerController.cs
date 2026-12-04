@@ -28,6 +28,7 @@ public class PlayerController : MonoBehaviour
 
     Platform standPlat, dropPlat; // standing platform / the one being dropped through (ignored until the next landing)
     float jumpBuffer, coyoteTime, shootCooldown, shootAnim;
+    float fallTime; // seconds falling so far (vy < 0): falling gravity ramps from Gravity to FallGravity over FallGravityRampTime
     float pushTime, pushVel; // knock-back from a charging shield soldier (rad/s while pushTime > 0)
     bool moving;
     Transform model;
@@ -114,7 +115,10 @@ public class PlayerController : MonoBehaviour
         }
 
         float prevY = Y;
-        OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropPlat, out standPlat, true);
+        var tu = GameTuning.I;
+        float fallG = Mathf.Lerp(tu.Gravity, tu.FallGravity, fallTime / Mathf.Max(tu.FallGravityRampTime, 0.001f));
+        OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropPlat, out standPlat, true, fallG);
+        fallTime = Vy < 0f ? fallTime + dt : 0f; // a landing (vy 0) or a jump (vy > 0) starts the ramp over
         if (OnGround) dropPlat = null;
         if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
 
@@ -192,7 +196,7 @@ public class PlayerController : MonoBehaviour
     public void ResetPosition(float y, float theta = 0f)
     {
         Theta = theta; Y = y; Vy = 0f; pushTime = 0f; Facing = 1;
-        jumpBuffer = coyoteTime = shootCooldown = shootAnim = pushVel = Invuln = 0f;
+        jumpBuffer = coyoteTime = shootCooldown = shootAnim = pushVel = Invuln = fallTime = 0f;
         moving = false; dropPlat = null;
         // Settle onto the floor now: Update is frozen during the stage intro, so it can't land the player.
         OnGround = false;

@@ -623,10 +623,11 @@ public class World : MonoBehaviour
 
     // Port of resolveVerticalPlatform: applies gravity, lands on platforms when falling. Returns landed.
     // ramps: also stand on Ramps (the player only); standing on one (vy was 0) follows it up and down while walking.
-    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, Platform skip, out Platform landedPlat, bool ramps = false)
+    // fallGravity: gravity while falling (the player's ramped value); 0 = FallGravity.
+    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, Platform skip, out Platform landedPlat, bool ramps = false, float fallGravity = 0f)
     {
         bool wasStanding = vy == 0f;
-        vy += (vy < 0f ? GameTuning.I.FallGravity : GameTuning.I.Gravity) * dt;
+        vy += (vy < 0f ? (fallGravity != 0f ? fallGravity : GameTuning.I.FallGravity) : GameTuning.I.Gravity) * dt;
         float nextY = y + vy * dt;
         bool landed = false;
         landedPlat = null;

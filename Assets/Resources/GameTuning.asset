@@ -15,7 +15,7 @@ MonoBehaviour:
   MaxHp: 10
   InvulnTime: 1.2
   StageClearHeal: 2
-  PlayerSpeed: 13
+  PlayerSpeed: 11
   JumpVel: 18
   Gravity: -62
   FallGravity: -124

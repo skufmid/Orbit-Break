@@ -27,10 +27,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("최대 체력 (게임 시작 체력)")] public int MaxHp = 10;
     [Tooltip("피격 후 무적 시간 (초)")] public float InvulnTime = 1.2f;
     [Tooltip("스테이지 클리어 시 회복량")] public int StageClearHeal = 2;
-    [Tooltip("이동 속도 (칸/초)")] public float PlayerSpeed = 13f;
+    [Tooltip("이동 속도 (칸/초)")] public float PlayerSpeed = 11f;
     [Tooltip("점프 초속. 최고점 = v²/(2×중력) ≈ 2.61: 한 층(2칸)만 오른다. 많이 올리면 두 층을 넘는다")] public float JumpVel = 18.0f;
     [Tooltip("상승 중 중력 (음수). 플레이어·적·보스 공통")] public float Gravity = -62.0f;
-    [Tooltip("하강 중 중력 (음수)")] public float FallGravity = -124.0f;
+    [Tooltip("하강 중 중력 (음수). 플레이어는 떨어지기 시작하면 Gravity에서 이 값까지 FallGravityRampTime 동안 늘어남, 적·보스·열쇠는 바로 이 값")] public float FallGravity = -124.0f;
+    [Tooltip("플레이어가 떨어지기 시작한 뒤 중력이 Gravity에서 FallGravity까지 늘어나는 시간 (초)")] public float FallGravityRampTime = 1f;
     [Tooltip("점프 입력 버퍼 (초)")] public float JumpBufferTime = 0.14f;
     [Tooltip("발판을 떠난 뒤에도 점프되는 유예 (초)")] public float CoyoteTime = 0.11f;
     [Tooltip("발사 쿨다운 (초)")] public float ShootCooldown = 0.55f;

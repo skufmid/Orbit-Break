@@ -1,7 +1,7 @@
 using OrbitFXKit;
 using UnityEngine;
 
-// Key and door (non-boss stages): the door stands grey and locked from the start; when every enemy is dead the key
+// Key and door (non-boss stages): the door stands locked (red lights) from the start; when every enemy is dead the key
 // (Prefabs/Key) appears where the last one died (on the platform below it); taking it turns the door green and opens it.
 public partial class StageController
 {
@@ -18,9 +18,11 @@ public partial class StageController
     bool lastKillSet;
     (Material m, Color c)[] doorMats; // door materials with their open (green) colours
 
-    static readonly Color DoorLockedColor = GameConstants.Hex(0x6b7280);
+    // Locked: every glowing part (lights, glass, portal) red at its own brightness; hull/trim/panel keep their colours.
+    static Color LockedRed(Color c) { float v = Mathf.Max(c.r, c.g, c.b); return new Color(v, v * 0.12f, v * 0.1f, c.a); }
+    static bool DoorGlows(Material m) => m.name.Contains("Neon") || m.name.Contains("Glass") || m.name.Contains("FX") || m.name.Contains("Portal");
 
-    // Called from BuildExit after the door is spawned: grey it out.
+    // Called from BuildExit after the door is spawned: lights red, door shut.
     void LockDoor()
     {
         if (keyItem != null) Destroy(keyItem.gameObject);
@@ -32,8 +34,7 @@ public partial class StageController
         {
             var m = rs[i].material;
             doorMats[i] = (m, m.color);
-            var g = DoorLockedColor; g.a = m.color.a;
-            m.color = g;
+            if (DoorGlows(m)) m.color = LockedRed(m.color);
         }
         var an = Build.Child(exitDoor, "Model").GetComponent<Animation>(); // PodA: Idle (emitter spin) on layer 0, door on layer 1
         var close = an["Close"]; close.layer = 1;

@@ -15,11 +15,16 @@ using UnityEngine;
 // sits just under that platform (KingHang), so with its big body a shot at the tier under the ceiling can still reach it.
 // From the moment a lap charge starts (jump-down included) a red ring glows on the floor around the cylinder (KingLapWarn*),
 // fading in over KingLapWarnFadeIn and pulsing, until the lap ends.
+// Hanging lap: if the player stands at tier KingHangLapMinTier or higher when a lap charge starts and there is a ceiling or
+// platform underside in its cling range (KingClingMinTiers..Max) above it, it climbs there instead (SpiderClimbTime per tier),
+// crouches KingLapTell upside down, runs the full lap at that hanging height (straight across gaps, on a web line) and drops
+// back at the climb speed. The red ring then glows at the height of its hanging body.
 public partial class StageController
 {
     Enemy king;
     int kingMaxHp;
     GameObject kingWarn; Material kingWarnMat; float kingWarnT; // red ring on the floor while a lap charge is coming / running
+    LineRenderer kingWeb; // web line above the king during a hanging lap
 
     void SpawnKingSpider(Platform p, float theta, int dir)
     {
@@ -72,6 +77,7 @@ public partial class StageController
             if (e.lift < 0.5f && touching) player.Damage("왕거미와 충돌했습니다.");
             return;
         }
+        if (e.kingAttack >= 5) { KingHangLap(e, player, world, dt); return; }
         e.baseY = e.y;
         float prevY = e.y;
         if (e.jumpCooldown > 0f) e.jumpCooldown -= dt;
@@ -156,7 +162,9 @@ public partial class StageController
             if ((e.cooldown -= dt) <= 0f)
             {
                 e.stored ^= 1; // alternates lap charge / big shots
-                if (e.stored == 1) { if (e.y < 0.05f) KingLapTell(e); else e.kingAttack = 1; }
+                Platform hangCeil = player.Y >= g.KingHangLapMinTier * GameConstants.TierSpacing - 0.1f ? CeilingAbove(world, e.theta, e.y, g.KingClingMinTiers, g.KingClingMaxTiers) : null;
+                if (e.stored == 1 && hangCeil != null) { e.ceil = hangCeil; e.lift = 0f; e.kingAttack = 5; e.anim.CrossFade("Idle", 0.1f); } // hanging lap: climb first
+                else if (e.stored == 1) { if (e.y < 0.05f) KingLapTell(e); else e.kingAttack = 1; }
                 else { e.kingAttack = 4; e.shotsLeft = g.KingBigShotCount; e.stateTimer = g.KingBigShotTell; e.anim.CrossFade("Idle", 0.1f); }
             }
         }
@@ -169,6 +177,62 @@ public partial class StageController
         else e.airborne = true;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
         if (touching) player.Damage("왕거미와 충돌했습니다.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
+    }
+
+    // Hanging lap (kingAttack 5 climb, 6 tell, 7 lap, 8 drop): baseY stays the feet height it left from, lift = how far up.
+    void KingHangLap(Enemy e, PlayerController player, World world, float dt)
+    {
+        var g = GameTuning.I;
+        float hang = KingHang(e);
+        int gap = Mathf.Max(1, Mathf.RoundToInt((e.ceil.y - e.baseY) / GameConstants.TierSpacing));
+        float climb = hang / (g.SpiderClimbTime * gap); // same speed up and down as the dodge
+        if (e.kingAttack == 5 && (e.lift += climb * dt) >= hang) { e.lift = hang; e.kingAttack = 6; e.stateTimer = g.KingLapTell; KingPlay(e, "Pounce", true); }
+        else if (e.kingAttack == 6)
+        {
+            if (Mathf.Repeat(e.stateTimer, 0.12f) < dt) SpawnExplosion(e.theta, e.baseY + hang + 0.6f, 0xef4444, 4);
+            if ((e.stateTimer -= dt) <= 0f)
+            {
+                e.kingAttack = 7; e.chargeLeft = Mathf.PI * 2f; e.dir = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1;
+                e.anim["Walk"].speed = g.WalkerAnimSpeed * g.KingLapAnimSpeed;
+                e.anim.CrossFade("Walk", 0.05f);
+            }
+        }
+        else if (e.kingAttack == 7) // full lap at the hanging height: no ceiling needed under the web, walls still stop it
+        {
+            float step = Mathf.Min(CylMath.Rad(g.KingLapSpeed) * dt, e.chargeLeft);
+            float next = CylMath.WrapAngle(e.theta + e.dir * step);
+            if (world.WallBlocks(next, e.y, 2f)) e.chargeLeft = 0f;
+            else { e.theta = next; e.chargeLeft -= step; }
+            if (e.chargeLeft <= 0f) { e.kingAttack = 8; e.anim.CrossFade("Idle", 0.1f); KingLapWarnOff(); }
+        }
+        else if (e.kingAttack == 8 && (e.lift -= climb * dt) <= 0f) { e.lift = 0f; e.y = e.baseY; KingEndAttack(e); }
+
+        if (e.kingAttack == 0) { e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir)); return; }
+        if (e.kingAttack >= 6 && e.kingAttack <= 7) KingLapWarn(dt, e.baseY + e.lift + g.EnemyHitCenterY * e.hitScale); // ring at its body
+        e.y = e.baseY + e.lift; // hit box follows the body
+        float k = e.lift / Mathf.Max(hang, 0.01f), ceilingFeet = e.ceil.y - e.baseY - e.ceil.thickness;
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.baseY + k * ceilingFeet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
+        KingWebLine(e, e.kingAttack == 7 ? e.baseY + ceilingFeet : -1f);
+        bool touching = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.EnemyContactArc * e.hitScale) && Mathf.Abs(player.Y - e.y) < g.EnemyContactY * e.hitScale;
+        if (touching) player.Damage("왕거미와 충돌했습니다.", e.kingAttack == 7 ? g.KingLapDamage : g.EnemyDamage);
+    }
+
+    // Web line straight up from its (upside-down) feet while it runs the hanging lap; top < 0 hides it.
+    void KingWebLine(Enemy e, float top)
+    {
+        if (top < 0f) { if (kingWeb != null) kingWeb.enabled = false; return; }
+        if (kingWeb == null)
+        {
+            var go = new GameObject("KingWeb");
+            go.transform.SetParent(entityRoot, false);
+            kingWeb = go.AddComponent<LineRenderer>();
+            kingWeb.material = Build.UnlitTransparent(GameConstants.Hex(0xe5e7eb, 0.7f));
+            kingWeb.startWidth = kingWeb.endWidth = 0.05f;
+            kingWeb.positionCount = 2;
+        }
+        kingWeb.enabled = true;
+        kingWeb.SetPosition(0, CylMath.CylToWorld(e.theta, top));
+        kingWeb.SetPosition(1, CylMath.CylToWorld(e.theta, top + GameTuning.I.KingWebLength));
     }
 
     void KingLapTell(Enemy e)
@@ -193,7 +257,7 @@ public partial class StageController
         e.anim.CrossFade(clip, 0.05f);
     }
 
-    void KingLapWarn(float dt)
+    void KingLapWarn(float dt, float height = -1f)
     {
         var g = GameTuning.I;
         if (kingWarn == null)
@@ -203,6 +267,7 @@ public partial class StageController
             kingWarn.transform.position = new Vector3(0f, g.KingLapWarnHeight, 0f); // just above the floor top, no z-fighting
             kingWarnT = 0f;
         }
+        kingWarn.transform.position = new Vector3(0f, height >= 0f ? height : g.KingLapWarnHeight, 0f); // floor lap: just above the floor; hanging lap: at its body
         kingWarnT += dt;
         float pulse = 0.75f + 0.25f * Mathf.Sin(kingWarnT * Mathf.PI * 2f * g.KingLapWarnPulse);
         var c = kingWarnMat.color; c.a = g.KingLapWarnAlpha * Mathf.Clamp01(kingWarnT / g.KingLapWarnFadeIn) * pulse;
@@ -212,6 +277,7 @@ public partial class StageController
     void KingLapWarnOff()
     {
         if (kingWarn != null) { Destroy(kingWarn); Destroy(kingWarnMat); kingWarn = null; }
+        if (kingWeb != null) { Destroy(kingWeb.material); Destroy(kingWeb.gameObject); kingWeb = null; }
     }
 
     void KingEndAttack(Enemy e)

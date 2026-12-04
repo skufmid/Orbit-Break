@@ -173,6 +173,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("공격이 끝나고 다음 공격까지 (초). 한 바퀴 돌진 → 큰 투사체 번갈아. 이 사이에만 천장으로 피한다")] public float KingAttackInterval = 2.5f;
     [Tooltip("한 바퀴 돌진 전 웅크리는 예고 (초)")] public float KingLapTell = 0.6f;
     [Tooltip("한 바퀴 돌진 속도 (칸/초). 36칸 둘레면 2초에 한 바퀴")] public float KingLapSpeed = 18f;
+    [Tooltip("돌진을 시작할 때 플레이어가 이 층 이상이고 매달릴 천장(KingClingMinTiers~Max 위)이 있으면, 천장에 매달린 채 그 높이로 한 바퀴 돈다")] public int KingHangLapMinTier = 2;
+    [Tooltip("매달린 돌진 중 발 위로 그리는 거미줄 길이")] public float KingWebLength = 3f;
     [Tooltip("한 바퀴 돌진에 부딪혔을 때 피해")] public int KingLapDamage = 2;
     [Tooltip("1층 플랫폼 위에서 돌진을 시작할 때 바닥으로 뛰어내리는 점프 초속")] public float KingDropHopVel = 8f;
     [Tooltip("큰 투사체 개수")] public int KingBigShotCount = 3;

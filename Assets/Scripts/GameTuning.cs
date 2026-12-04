@@ -265,6 +265,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("들어가는 가로 폭 (HTML 라디안)")] public float ExitEnterArc = 0.22f;
     [Tooltip("들어가는 세로 거리")] public float ExitEnterY = 1.15f;
     [Tooltip("잠긴 문에 닿았을 때 '모든 적을 처치하고 열쇠를 얻어야 합니다.' 배너 시간 (초)")] public float LockedDoorMsgTime = 2f;
+    [Tooltip("출구 엘리베이터(보이는 것만)를 걷는 원에서 원기둥 쪽으로 넣는 거리. 1.1이면 36칸에서 뒤쪽이 원기둥에 묻히고 앞면이 캐릭터 뒤 0.37. 판정 위치는 그대로")] public float DoorInset = 1.1f;
 
     [Header("카메라")]
     [Tooltip("화면에 보이는 칸 수 (카메라 거리·안개)")] public float CamVisibleCells = 16f;

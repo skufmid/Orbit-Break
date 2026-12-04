@@ -129,7 +129,7 @@ public partial class StageController : MonoBehaviour
             exitY = plat.y;
         }
         exitDoor = Build.Spawn("ExitDoor", stageRoot);
-        exitDoor.SetPositionAndRotation(CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - 0.15f), Quaternion.LookRotation(CylMath.Outward(exitTheta)));
+        exitDoor.SetPositionAndRotation(CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - GameTuning.I.DoorInset), Quaternion.LookRotation(CylMath.Outward(exitTheta)));
         doorPortal = Build.OwnMaterial(exitDoor, "Portal");
         LockDoor();
         doorPortalColor = doorPortal.color;

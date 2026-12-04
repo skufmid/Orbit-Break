@@ -20,7 +20,12 @@ public partial class StageController
 
     // Locked: every glowing part (lights, glass, portal) red at its own brightness; hull/trim/panel keep their colours.
     static Color LockedRed(Color c) { float v = Mathf.Max(c.r, c.g, c.b); return new Color(v, v * 0.12f, v * 0.1f, c.a); }
-    static bool DoorGlows(Material m) => m.name.Contains("Neon") || m.name.Contains("Glass") || m.name.Contains("FX") || m.name.Contains("Portal");
+    static bool DoorGlows(Material m)
+    {
+        if (m.name.Contains("Neon") || m.name.Contains("Glass") || m.name.Contains("FX") || m.name.Contains("Portal")) return true;
+        Color.RGBToHSV(m.color, out float h, out float s, out float v);
+        return h > 0.2f && h < 0.55f && s > 0.3f && v > 0.15f; // anything else that reads green/teal
+    }
 
     // Called from BuildExit after the door is spawned: lights red, door shut.
     void LockDoor()
@@ -28,14 +33,14 @@ public partial class StageController
         if (keyItem != null) Destroy(keyItem.gameObject);
         keyItem = null;
         KeyState = KeyStage.Hidden;
-        var rs = exitDoor.GetComponentsInChildren<Renderer>();
-        doorMats = new (Material, Color)[rs.Length];
-        for (int i = 0; i < rs.Length; i++)
-        {
-            var m = rs[i].material;
-            doorMats[i] = (m, m.color);
-            if (DoorGlows(m)) m.color = LockedRed(m.color);
-        }
+        var mats = new System.Collections.Generic.List<(Material, Color)>();
+        foreach (var r in exitDoor.GetComponentsInChildren<Renderer>())
+            foreach (var m in r.materials) // every slot: the pod body carries its outer light strips in later slots
+            {
+                mats.Add((m, m.color));
+                if (DoorGlows(m)) m.color = LockedRed(m.color);
+            }
+        doorMats = mats.ToArray();
         var an = Build.Child(exitDoor, "Model").GetComponent<Animation>(); // PodA: Idle (emitter spin) on layer 0, door on layer 1
         var close = an["Close"]; close.layer = 1;
         an.Play("Close"); close.time = close.length; an.Sample(); // start shut

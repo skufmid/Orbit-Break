@@ -136,7 +136,8 @@ public partial class GameUI : MonoBehaviour
         {
             if (sc.StageLabel != lastStage) { stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); enemyTotal = 0; } // "1 - 1", as on the plate art
             if (stagePlate.activeSelf == sc.IsBossStage) stagePlate.SetActive(!sc.IsBossStage); // boss stages: no stage plate
-            UpdateEnemyIcons(sc.EnemiesRemaining);
+            if (enemiesPanel.gameObject.activeSelf == sc.IsBossStage) enemiesPanel.gameObject.SetActive(!sc.IsBossStage); // boss stages: no ENEMIES panel
+            if (!sc.IsBossStage) UpdateEnemyIcons(sc.EnemiesRemaining);
             // boss stages: the boss bar sits where the stage plate is, the whole stage long (empty once the boss is down)
             bool boss = sc.IsBossStage;
             if (bossHud.activeSelf != boss) { bossHud.SetActive(boss); bossShown = bossTrailF = 1f; bossTrailHold = 0f; }

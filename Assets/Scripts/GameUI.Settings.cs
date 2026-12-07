@@ -444,6 +444,7 @@ public partial class GameUI
         var kh = rt.gameObject.AddComponent<KitHover>();
         kh.img = img; kh.normal = K(normal); kh.hover = K("BTN_Hover"); kh.text = t;
         kh.textNormal = primary ? Color.white : KitText; kh.textHover = Color.white; kh.selectOnHover = true;
+        kh.pointerOnly = primary; // APPLY lights up only under the mouse
         return b;
     }
 

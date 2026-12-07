@@ -321,7 +321,7 @@ public partial class StageController
             if (e.kingAttack == 3 && e.lift > 0f && e.ceil != null) e.kingHop = Mathf.Min(e.kingHop, KingGapArc(world, e)); // lap: leap across gaps
         }
 
-        if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp && e.ceil != null ? e.ceil.y - e.ceil.thickness + e.ceil.thickness * 1.41421f + g.KingLapWarnHeight : -1f); // ceiling: on the slab's top at the walk radius
+        if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp ? e.ceil : null); // ceiling lap: the whole slanted slab glows red
         e.y = e.kingHop + e.lift; // hit box (and contact) follows the body, lowered too while it hangs under a tier-3 platform
         float k = hang > 0f ? e.lift / hang : 0f, ceilingFeet = e.ceil != null ? e.ceil.y - e.ceil.thickness : 0f;
         float feet = Mathf.Lerp(Mathf.Max(e.kingHop, 0f), ceilingFeet + Mathf.Min(e.kingHop, 0f), k); // floor hop up / ceiling hop down
@@ -359,25 +359,27 @@ public partial class StageController
         e.anim.CrossFade(clip, 0.05f);
     }
 
-    void KingLapWarn(float dt, float height = -1f)
+    // ceil: null = floor lap (flat ring just above the floor); else the slanted ceiling slab, covered on every face
+    // (top, underside, inner and outer edges) by a copy of its mesh puffed out along the face normals.
+    void KingLapWarn(float dt, Platform ceil)
     {
         var g = GameTuning.I;
-        bool slant = height >= 0f; // ceiling lap: the ring follows the slanted ceiling's top (45 degrees, up outward)
+        bool slant = ceil != null;
         if (kingWarn != null && slant != kingWarnSlant) { Destroy(kingWarn); kingWarn = null; }
         if (kingWarn == null)
         {
             if (kingWarnMat == null) { kingWarnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0f)); kingWarnT = 0f; } // a new warning (not a ceiling/floor swap) fades in again
-            var mesh = Build.Annulus(CylMath.CylRadius, CylMath.CylRadius + 1.3f, 96);
+            var mesh = slant ? SlantSlab(ceil.y - ceil.thickness, ceil.thickness) : Build.Annulus(CylMath.CylRadius, CylMath.CylRadius + 1.3f, 96);
             if (slant)
             {
-                var vs = mesh.vertices;
-                for (int i = 0; i < vs.Length; i++) vs[i].y = new Vector2(vs[i].x, vs[i].z).magnitude - CylMath.PlayRadius;
-                mesh.vertices = vs; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+                var vs = mesh.vertices; var ns = mesh.normals;
+                for (int i = 0; i < vs.Length; i++) vs[i] += ns[i] * 0.03f; // just off the slab: no z-fighting; one material = submesh 0 only (no orange strip)
+                mesh.vertices = vs; mesh.RecalculateBounds();
             }
             kingWarn = Build.MeshObject("KingLapWarn", entityRoot, mesh, kingWarnMat);
             kingWarnSlant = slant;
         }
-        kingWarn.transform.position = new Vector3(0f, height >= 0f ? height : g.KingLapWarnHeight, 0f); // floor lap: just above the floor; ceiling lap: just above that tier's tops
+        kingWarn.transform.position = new Vector3(0f, slant ? 0f : g.KingLapWarnHeight, 0f); // floor lap: just above the floor
         kingWarnT += dt;
         float pulse = 0.75f + 0.25f * Mathf.Sin(kingWarnT * Mathf.PI * 2f * g.KingLapWarnPulse);
         var c = kingWarnMat.color; c.a = g.KingLapWarnAlpha * Mathf.Clamp01(kingWarnT / g.KingLapWarnFadeIn) * pulse;

@@ -15,7 +15,7 @@ MonoBehaviour:
   cells: 36
   playerCell: 0
   playerTier: 0
-  exitCell: 0
+  exitCell: 1
   exitTier: 4
   platforms:
   - tier: 1
@@ -80,7 +80,7 @@ MonoBehaviour:
     movePhase: 0
   - tier: 3
     start: 27
-    length: 4
+    length: 3
     breakable: 0
     ceiling: 0
     moving: 0
@@ -90,7 +90,7 @@ MonoBehaviour:
     movePhase: 0
   - tier: 4
     start: 0
-    length: 2
+    length: 3
     breakable: 0
     ceiling: 0
     moving: 0
@@ -169,8 +169,8 @@ MonoBehaviour:
     tierHop: 0
     breakTargets: []
   - type: 0
-    cell: 7
-    tier: 4
+    cell: 28
+    tier: 3
     dir: 1
     shieldSide: -1
     stationary: 0

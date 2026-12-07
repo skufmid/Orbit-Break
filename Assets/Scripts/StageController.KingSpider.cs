@@ -66,6 +66,35 @@ public partial class StageController
         return dip;
     }
 
+    // Ceiling lap over a gap in tier KingCeilTier: still upside down, its body follows a jump arc that sags up to KingGapSag
+    // (less for gaps under 4 cells) below the hang height and lands on the far side's underside, at full lap speed. Returns
+    // that offset (<= 0); 0 over a piece, or when no piece is found within KingGapMaxCells on either side (too wide: it keeps
+    // its height as before).
+    float KingGapArc(World world, Enemy e)
+    {
+        var g = GameTuning.I;
+        float ceilY = g.KingCeilTier * GameConstants.TierSpacing;
+        bool Held(float th)
+        {
+            foreach (var p in world.Platforms)
+                if (!p.broken && !(p is MovingPlatform) && Mathf.Abs(p.y - ceilY) < 0.1f && CylMath.IsAngleInArc(th, p.thetaStart, p.thetaEnd, p.isFullRing)) return true;
+            foreach (var c in world.Ceilings)
+                if (Mathf.Abs(c.y - ceilY) < 0.1f && CylMath.IsAngleInArc(th, c.thetaStart, c.thetaEnd, c.isFullRing)) return true;
+            return false;
+        }
+        if (Held(e.theta)) return 0f;
+        const float step = 0.25f; // cells
+        float back = -1f, ahead = -1f;
+        for (float d = step; d <= g.KingGapMaxCells && (back < 0f || ahead < 0f); d += step)
+        {
+            if (back < 0f && Held(CylMath.WrapAngle(e.theta - e.dir * CylMath.Rad(d)))) back = d;
+            if (ahead < 0f && Held(CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(d)))) ahead = d;
+        }
+        if (back < 0f || ahead < 0f) return 0f;
+        float width = back + ahead, u = back / width;
+        return -g.KingGapSag * Mathf.Min(1f, width / 4f) * 4f * u * (1f - u);
+    }
+
     // Floor level: top of an unbreakable tier-1 platform overlapping its body here (it runs over it), else 0.
     float KingObstacleTop(World world, Enemy e, PlayerController player, float halfArc)
     {
@@ -200,6 +229,7 @@ public partial class StageController
                 && Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.KingLevelSwitchArc * e.hitScale))
                 hopTo = Mathf.Min(hopTo, player.Y - e.lift);
             e.kingHop = Mathf.MoveTowards(e.kingHop, hopTo, GameConstants.TierSpacing / g.KingObstacleHopTime * dt);
+            if (e.kingAttack == 3 && e.lift > 0f && e.ceil != null) e.kingHop = Mathf.Min(e.kingHop, KingGapArc(world, e)); // lap: leap across gaps
         }
 
         if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp && e.ceil != null ? e.ceil.y + g.KingLapWarnHeight : -1f);

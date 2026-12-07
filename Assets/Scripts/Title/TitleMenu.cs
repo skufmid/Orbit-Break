@@ -241,6 +241,7 @@ public class TitleMenu : MonoBehaviour
         t.fontSize = 22; t.color = TextIdle; t.alignment = TextAnchor.MiddleLeft; t.raycastTarget = false;
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<LetterSpacing>().spacing = 4f;
+        t.gameObject.AddComponent<KitTextCenter>(); // letters optically centred on the plate (BTN art is symmetric top/bottom)
 
         menu.Add((b, img, t, ar.gameObject));
         return b;

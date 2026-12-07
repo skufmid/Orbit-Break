@@ -72,6 +72,60 @@ public class KitLetterSpacing : BaseMeshEffect
     }
 }
 
+// Centres the visible letters (cap top to baseline, descenders ignored) vertically in the Text's rect, instead of the
+// font's line box, which leaves more room above caps than below. fitWidth also scales a line that is too wide for the
+// rect down (about its baseline) until it fits: one line, never wrapped. Add after any letter-spacing effect.
+[RequireComponent(typeof(Text))]
+public class KitTextCenter : BaseMeshEffect
+{
+    public bool fitWidth;
+    public const float CapHeight = 0.72f; // Orbitron cap height, in em (font size)
+    static readonly List<UIVertex> verts = new List<UIVertex>();
+    static readonly Dictionary<float, int> bottoms = new Dictionary<float, int>();
+
+    public override void ModifyMesh(VertexHelper vh)
+    {
+        if (!IsActive() || vh.currentVertCount == 0) return;
+        verts.Clear(); vh.GetUIVertexStream(verts); // 6 per glyph quad
+        int quads = verts.Count / 6;
+        if (quads == 0) return;
+        float top = float.MinValue, xMin = float.MaxValue, xMax = float.MinValue;
+        bottoms.Clear();
+        for (int q = 0; q < quads; q++)
+        {
+            float lo = float.MaxValue;
+            for (int k = q * 6; k < q * 6 + 6; k++)
+            {
+                var p = verts[k].position;
+                if (p.y > top) top = p.y;
+                if (p.y < lo) lo = p.y;
+                if (p.x < xMin) xMin = p.x;
+                if (p.x > xMax) xMax = p.x;
+            }
+            float key = Mathf.Round(lo * 2f) / 2f;
+            bottoms[key] = bottoms.TryGetValue(key, out var c) ? c + 1 : 1;
+        }
+        // baseline = the bottom most glyphs share (a "-" or a descender does not move it)
+        float baseline = 0f; int best = -1;
+        foreach (var kv in bottoms) if (kv.Value > best || (kv.Value == best && kv.Key > baseline)) { best = kv.Value; baseline = kv.Key; }
+
+        var r = graphic.rectTransform.rect;
+        float s = 1f;
+        if (fitWidth && xMax - xMin > r.width && xMax > xMin) s = r.width / (xMax - xMin);
+        int col = (int)((Text)graphic).alignment % 3;
+        float ax = col == 0 ? xMin : col == 1 ? (xMin + xMax) * 0.5f : xMax;
+        float dy = r.center.y - (baseline + (baseline + (top - baseline) * s)) * 0.5f;
+        for (int i = 0; i < verts.Count; i++)
+        {
+            var v = verts[i];
+            v.position.x = ax + (v.position.x - ax) * s;
+            v.position.y = baseline + (v.position.y - baseline) * s + dy;
+            verts[i] = v;
+        }
+        vh.Clear(); vh.AddUIVertexTriangleStream(verts);
+    }
+}
+
 public partial class GameUI
 {
     static readonly Dictionary<string, Sprite> kitCache = new Dictionary<string, Sprite>();
@@ -105,6 +159,7 @@ public partial class GameUI
         var t = Label(plate, title, 28, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleCenter);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<KitLetterSpacing>();
+        t.gameObject.AddComponent<KitTextCenter>(); // letters optically centred in the plate / button
         var bottom = Rt("BottomPlate", p, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 64 * k), new Vector2(0.2f * w, 0.2f * w * 144f / 380f));
         KitImage(bottom, "BOTTOM_Plate");
         var content = Rt("Content", p, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -126,6 +181,7 @@ public partial class GameUI
         var t = Label(rt, text, fontSize, KitText, FontStyle.Bold, TextAnchor.MiddleCenter);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<KitLetterSpacing>();
+        t.gameObject.AddComponent<KitTextCenter>(); // letters optically centred in the plate / button
         var arrows = new GameObject[2];
         for (int i = 0; i < 2; i++)
         {
@@ -152,6 +208,7 @@ public partial class GameUI
         Size(rt.gameObject, w, h);
         var t = Label(rt, text, fontSize, KitText, FontStyle.Bold, TextAnchor.MiddleCenter);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.gameObject.AddComponent<KitTextCenter>();
         var kh = rt.gameObject.AddComponent<KitHover>();
         kh.img = img; kh.normal = K("SMALLBTN_Default"); kh.hover = K("SMALLBTN_Hover"); kh.text = t;
         kh.textNormal = KitText; kh.textHover = Color.white; kh.selectOnHover = menu;

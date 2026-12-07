@@ -20,7 +20,8 @@ public class Ramp : Platform
     public int dir; // +1: rises toward +theta
     public float Height(float theta)
     {
-        float f = Mathf.Clamp01(CylMath.WrapAngle(theta - thetaStart) / CylMath.WrapAngle(thetaEnd - thetaStart));
+        // Signed offset so a theta just outside either end clamps to that end's height (not the far end).
+        float f = Mathf.Clamp01(CylMath.AngleDiff(theta, thetaStart) / CylMath.WrapAngle(thetaEnd - thetaStart));
         return y + GameConstants.TierSpacing * (dir > 0 ? f : 1f - f);
     }
 }
@@ -648,7 +649,10 @@ public class World : MonoBehaviour
         if (ramps && vy <= 0f)
             foreach (var r in Ramps)
             {
-                if (r == skip || !CylMath.IsAngleInArc(theta, r.thetaStart, r.thetaEnd, false)) continue;
+                // A standing player keeps its feet one frame of walking past either end: the step that leaves the high end
+                // would otherwise start one frame below the next platform (outside its 0.08 landing margin) and fall through.
+                float past = wasStanding ? CylMath.Rad(GameTuning.I.PlayerSpeed * dt) : 0f;
+                if (r == skip || !CylMath.IsAngleInArc(theta, r.thetaStart - past, r.thetaEnd + past, false)) continue;
                 float h = r.Height(theta);
                 float follow = GameConstants.RampSnap + GameConstants.TierSpacing / r.lengthCells * GameTuning.I.PlayerSpeed * dt; // one frame of walking along the slope
                 bool land = (prevY >= h - 0.08f && nextY <= h) || (wasStanding && Mathf.Abs(y - h) <= follow);

@@ -16,7 +16,8 @@ public partial class StageController
     Transform keyItem;
     float keyTheta, keyY, keyVy, lastKillTheta, lastKillY;
     bool lastKillSet;
-    (Material m, Color c)[] doorMats; // door materials with their open (green) colours
+    (Material m, Color open, Color locked)[] doorMats; // door materials with their open (green) and locked (red) colours
+    float doorRiseT; // 0..1 once unlocked: the pod slides out toward the camera and its lights fade red -> green
 
     // Locked: every glowing part (lights, glass, portal) red at its own brightness; hull/trim/panel keep their colours.
     static Color LockedRed(Color c) { float v = Mathf.Max(c.r, c.g, c.b); return new Color(v, v * 0.12f, v * 0.1f, c.a); }
@@ -33,12 +34,14 @@ public partial class StageController
         if (keyItem != null) Destroy(keyItem.gameObject);
         keyItem = null;
         KeyState = KeyStage.Hidden;
-        var mats = new System.Collections.Generic.List<(Material, Color)>();
+        doorRiseT = 0f;
+        var mats = new System.Collections.Generic.List<(Material, Color, Color)>();
         foreach (var r in exitDoor.GetComponentsInChildren<Renderer>())
             foreach (var m in r.materials) // every slot: the pod body carries its outer light strips in later slots
             {
-                mats.Add((m, m.color));
+                var open = m.color;
                 if (DoorGlows(m)) m.color = LockedRed(m.color);
+                mats.Add((m, open, m.color));
             }
         doorMats = mats.ToArray();
         var an = Build.Child(exitDoor, "Model").GetComponent<Animation>(); // PodA: Idle (emitter spin) on layer 0, door on layer 1
@@ -48,14 +51,25 @@ public partial class StageController
 
     void UnlockDoor()
     {
-        foreach (var (m, c) in doorMats) m.color = c;
-        doorPortalColor = doorPortal.color;
-        ExitOpen = true;
+        ExitOpen = true; // the colours and the slide-out follow in DoorRise
         var an = Build.Child(exitDoor, "Model").GetComponent<Animation>();
         an["Open"].layer = 1; an.Play("Open"); // pod door slides round to the back
         OrbitFX.Spawn(OrbitFX.DoorActivate, exitDoor.position, exitDoor.rotation);
         var loop = OrbitFX.Prefab(OrbitFX.DoorActiveLoop);
         if (loop != null) Instantiate(loop, exitDoor.position, exitDoor.rotation, exitDoor).name = loop.name; // dies with the door
+    }
+
+    // After unlocking (every frame while open, before the portal pulse): over DoorRiseTime the pod slides DoorRise toward
+    // the camera (its open front lets the player stand inside it, so they stay in view) while its lights fade to green.
+    void DoorRise(float dt)
+    {
+        if (doorRiseT >= 1f) return;
+        var g = GameTuning.I;
+        doorRiseT = Mathf.Min(1f, doorRiseT + dt / Mathf.Max(g.DoorRiseTime, 0.01f));
+        float k = Mathf.SmoothStep(0f, 1f, doorRiseT);
+        foreach (var (m, open, locked) in doorMats) m.color = Color.Lerp(locked, open, k);
+        doorPortalColor = doorPortal.color; // the pulse rides on the fading colour
+        exitDoor.position = CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - g.DoorInset + g.DoorRise * k);
     }
 
     // ---------- Entering the open door: the player dissolves into digits, then the next stage ----------

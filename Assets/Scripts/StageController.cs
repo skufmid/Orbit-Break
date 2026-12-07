@@ -376,6 +376,7 @@ public partial class StageController : MonoBehaviour
             if (ExitOpen)
             {
                 lockedMsgTimer = 0f;
+                DoorRise(dt);
                 { var c = doorPortalColor; c.a += 0.3f * Mathf.Sin(Time.time * 6f); doorPortal.color = c; }
                 if (atDoor) { StartTeleport(player); return; }
             }

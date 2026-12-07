@@ -111,7 +111,7 @@ public partial class StageController : MonoBehaviour
         keyItem = null;
         KeyState = KeyStage.Hidden;
         lastKillSet = false;
-        ExitOpen = false;
+        ExitOpen = false; doorWalk = false;
         lockedMsgTimer = 0f; atLockedDoor = false;
         if (IsBossStage) return;
 
@@ -378,7 +378,9 @@ public partial class StageController : MonoBehaviour
                 lockedMsgTimer = 0f;
                 DoorRise(dt);
                 { var c = doorPortalColor; c.a += 0.3f * Mathf.Sin(Time.time * 6f); doorPortal.color = c; }
-                if (atDoor) { StartTeleport(player); return; }
+                if (doorWalk) DoorWalkUpdate(player, dt);
+                else if (player.OnGround && Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameTuning.I.ExitAutoArc) && Mathf.Abs(player.Y - exitY) < GameTuning.I.ExitEnterY)
+                { doorWalk = true; player.SetFrozen(true); } // walks itself in from here (DoorWalkUpdate)
             }
             else
             {

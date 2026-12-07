@@ -274,6 +274,8 @@ public class GameTuning : ScriptableObject
     [Header("출구")]
     [Tooltip("들어가는 가로 폭 (HTML 라디안)")] public float ExitEnterArc = 0.22f;
     [Tooltip("들어가는 세로 거리")] public float ExitEnterY = 1.15f;
+    [Tooltip("열린 문에서 이 가로 폭(HTML 라디안) 안에 땅을 딛고 들어오면 조작이 잠기고 문 정중앙까지 스스로 걸어간다")] public float ExitAutoArc = 0.35f;
+    [Tooltip("문 정중앙에서 엘리베이터 안(원기둥 쪽)으로 걸어 들어가는 거리 (순간이동 0.9초 동안). 0.5쯤부터 포드 안 초록 유리 뒤로 들어가 흐려 보임")] public float ExitWalkInDepth = 0.3f;
     [Tooltip("잠긴 문에 닿았을 때 '모든 적을 처치하고 열쇠를 얻어야 합니다.' 배너 시간 (초)")] public float LockedDoorMsgTime = 2f;
     [Tooltip("출구 엘리베이터(보이는 것만)를 걷는 원에서 원기둥 쪽으로 넣는 거리. 1.1이면 36칸에서 뒤쪽이 원기둥에 묻히고 앞면이 캐릭터 뒤 0.37. 판정 위치는 그대로")] public float DoorInset = 1.1f;
     [Tooltip("열쇠를 먹으면 엘리베이터가 앞(카메라 쪽)으로 서서히 나오는 거리. 열린 앞면 안에 플레이어가 서게 되어 계속 보인다. 0.9쯤부터 바닥 턱이 발을 가림")] public float DoorRise = 0.6f;

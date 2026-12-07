@@ -77,6 +77,20 @@ public partial class StageController
     float teleportTimer;
     const float TeleportTime = 0.9f;
 
+    // Near the open door (ExitAutoArc, on the ground) the player is taken over: frozen (no input, nothing hurts it), it
+    // walks to the door's centre at walking speed, then StartTeleport: it turns to the tower and walks ExitWalkInDepth into
+    // the pod while it dissolves (TeleportUpdate).
+    bool doorWalk;
+
+    void DoorWalkUpdate(PlayerController player, float dt)
+    {
+        float d = CylMath.AngleDiff(exitTheta, player.Theta), step = CylMath.Rad(GameTuning.I.PlayerSpeed) * dt;
+        if (Mathf.Abs(d) <= step) { doorWalk = false; player.ScriptedPose(exitTheta, 0f, player.transform.rotation, true); StartTeleport(player); return; }
+        player.Facing = d > 0f ? 1 : -1;
+        float theta = CylMath.WrapAngle(player.Theta + player.Facing * step);
+        player.ScriptedPose(theta, 0f, CylMath.Facing(theta, player.Facing), true);
+    }
+
     void StartTeleport(PlayerController player)
     {
         teleportTimer = TeleportTime;
@@ -91,6 +105,9 @@ public partial class StageController
     void TeleportUpdate(float dt)
     {
         teleportTimer -= dt;
+        var p = PlayerController.Instance;
+        var inward = Quaternion.LookRotation(-CylMath.Outward(exitTheta)); // faces into the pod (toward the tower)
+        p.ScriptedPose(exitTheta, GameTuning.I.ExitWalkInDepth * (1f - Mathf.Max(teleportTimer, 0f) / TeleportTime), Quaternion.RotateTowards(p.transform.rotation, inward, 600f * dt), true);
         if (teleportTimer > 0f) return;
         teleportTimer = 0f;
         var player = PlayerController.Instance;

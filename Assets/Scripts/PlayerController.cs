@@ -196,6 +196,16 @@ public class PlayerController : MonoBehaviour
 
     public bool BeingPushed => pushTime > 0f;
 
+    // Walking into the exit door (StageController.Key): placed by the stage while Frozen, `inset` toward the tower, Run or Idle.
+    public void ScriptedPose(float theta, float inset, Quaternion rot, bool walking)
+    {
+        Theta = theta;
+        transform.SetPositionAndRotation(CylMath.CylToWorld(theta, Y, CylMath.PlayRadius - inset), rot);
+        string clip = walking ? "Run" : "Idle";
+        if (!anim.IsPlaying(clip)) anim.CrossFade(clip, 0.08f);
+        if (shootAnim > 0f) { shootAnim = 0f; anim.Blend("Shoot", 0f, 0.15f); }
+    }
+
     // Falls through the platform it stands on (down key, or knocked down by the king spider); not through the ground ring.
     public void DropThrough()
     {

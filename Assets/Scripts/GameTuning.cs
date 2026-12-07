@@ -154,6 +154,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("반사할 때 방패가 앞으로 뻗는 거리")] public float ReflectPush = 0.35f;
     [Tooltip("기본·똑똑한·돌진 방패병이 탄을 막을 때 방패를 뻗었다 돌아오는 시간 (초)")] public float BlockPoseTime = 0.25f;
     [Tooltip("기본·똑똑한·돌진 방패병이 탄을 막을 때 방패가 앞으로 뻗는 거리")] public float BlockPush = 0.35f;
+    [Tooltip("막기·반사 자세: 상체(spine 본)를 앞으로 숙이는 각도 (도)")] public float ShieldThrustLean = 18f;
+    [Tooltip("막기·반사 자세: 방패를 몸 가운데로 옮기는 정도 (0 = 그대로 옆, 1 = 정확히 가운데)")] [Range(0f, 1f)] public float ShieldThrustCenter = 0.9f;
     public int ScoreAbsorb = 250;
 
     [Header("돌진 방패병")]

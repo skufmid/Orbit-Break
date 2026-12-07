@@ -35,7 +35,9 @@ public partial class StageController
         e.shieldT = Build.Child(e.t, "Model/Mon_ShieldBot_Shield");
         e.shieldT.localScale *= GameTuning.I.ShieldScale;
         // The shield mesh is skinned to this bone (moving the renderer's own transform shows nothing); the clips pose it every frame.
-        e.shieldBone = Build.Child(e.t, "Model/Mon_ShieldBot_Rig/root/pelvis/spine/upperarm_L/forearm_L/shield");
+        e.spineBone = Build.Child(e.t, "Model/Mon_ShieldBot_Rig/root/pelvis/spine");
+        e.armBone = Build.Child(e.spineBone, "upperarm_L");
+        e.shieldBone = Build.Child(e.armBone, "forearm_L/shield");
         e.shieldMat = e.shieldT.GetComponent<Renderer>().material;
         e.shieldColor = e.shieldMat.color;
         var anim = Build.Child(e.t, "Model").GetComponent<Animation>();
@@ -64,10 +66,24 @@ public partial class StageController
         foreach (var e in enemies)
         {
             if (e.shieldBone == null || e.thrustT <= 0f) continue;
-            float f = Mathf.Clamp01(e.thrustT / e.thrustTime);
-            e.shieldBone.position += CylMath.Tangent(e.theta) * e.shieldSide * e.thrustPush * f;
-            e.shieldBone.localScale *= 1f + 0.3f * f;
+            ShieldThrustPose(e.t, e.spineBone, e.armBone, e.shieldBone, Mathf.Clamp01(e.thrustT / e.thrustTime), e.thrustPush);
         }
+    }
+
+    // Push-block pose at strength f (0..1) on top of the clip's pose, in the soldier's frame (root forward = shield side):
+    // the spine leans forward ShieldThrustLean degrees (arms and shield go with it), the shield arm swings (and its shoulder drives forward) so the shield
+    // comes ShieldThrustCenter of the way to the body's centre line and `push` further forward, and the shield swells 1.3x.
+    public static void ShieldThrustPose(Transform root, Transform spine, Transform arm, Transform shield, float f, float push)
+    {
+        var g = GameTuning.I;
+        spine.rotation = Quaternion.AngleAxis(g.ShieldThrustLean * f, root.right) * spine.rotation; // +angle about right tips the top forward
+        Vector3 side = Vector3.Dot(shield.position - spine.position, root.right) * root.right;
+        Vector3 target = shield.position - side * (g.ShieldThrustCenter * f) + root.forward * (push * f);
+        Quaternion facing = shield.rotation; // leaned with the body; the arm's swing must not twist it
+        arm.rotation = Quaternion.FromToRotation(shield.position - arm.position, target - arm.position) * arm.rotation; // the forearm follows
+        arm.position += target - shield.position; // the arm is nearly straight: what the swing can't reach, the shoulder drives forward
+        shield.rotation = facing;
+        shield.localScale *= 1f + 0.3f * f;
     }
 
     // Seconds until the soonest player shot on the hit band of a body with feet at y reaches it from each theta side

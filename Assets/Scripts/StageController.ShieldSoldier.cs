@@ -34,6 +34,7 @@ public partial class StageController
         e.t.localScale = Vector3.one * GameTuning.I.ShieldSoldierScale; // look only; hit/contact unchanged
         e.shieldT = Build.Child(e.t, "Model/Mon_ShieldBot_Shield");
         e.shieldT.localScale *= GameTuning.I.ShieldScale;
+        e.shieldScale0 = e.shieldT.localScale; e.shieldPos0 = e.shieldT.localPosition; // rest pose (the reflect shield thrusts from it)
         e.shieldMat = e.shieldT.GetComponent<Renderer>().material;
         e.shieldColor = e.shieldMat.color;
         var anim = Build.Child(e.t, "Model").GetComponent<Animation>();

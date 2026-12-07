@@ -56,7 +56,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
     - ① 한 바퀴 돌진: 0.6초 웅크려 예고(`KingLapTell`, Pounce, 보라 예고 이펙트 `KingSpider_Tell`) 뒤 그 높이에서 플레이어 쪽으로 18칸/초(`KingLapSpeed`) 한 바퀴 돌고 출발한 곳에서 멈춘다(벽에 막히면 거기서). 닿으면 피해 2(`KingLapDamage`). 공격을 정한 순간부터 빨간 경고 링이 켜진다: 바닥 돌진이면 바닥 위(0.03), 천장 돌진이면 4층 윗면 높이로 원통을 한 바퀴(플랫폼 윗면 위, 빈 곳엔 띠로 떠 보임). 0.3초 페이드인·깜박임(`KingLapWarn*`).
     - ② 큰 투사체: 0.5초 예고(`KingBigShotTell`) 뒤 0.8초 간격으로 2.2배 보라 탄 3발(`KingBigShotCount`, 피해 2, 6칸/초, 사거리 36칸), 한 발마다 Stab. 바닥에서 쏘면 바닥 탄 높이(0.78, `KingBigShotTier` 0), 천장에서 쏘면 3층 탄 높이(6.78, `KingCeilShotTier` 3: 3층에 선 플레이어에 맞음, 판정 세로 반폭 1.43이라 5.35~8.21).
   - 애니메이션: 걸을 때 Walk(돌진은 2.5배 `KingLapAnimSpeed`), 서 있거나 오르내릴 때 Idle, 돌진 예고 Pounce, 큰 투사체 Stab. 죽으면 폭발하고 사라짐. 1-5 배치에서 1층 1~5·20~24칸은 노란 플랫폼이라 바닥을 지나가면 부서진다.
-- **흡수 방패병** (`ShieldAbsorb`, TEST 스테이지): 제자리(체력 6). 가만히 있을 때 맞으면 방향 상관없이 무조건 한 발을 흡수하고 1.5초 회전. 회전 중엔 무적: 방패 쪽으로 온 탄은 흡수(최대 3발 저장), 등으로 온 탄은 피해 없이 부딪혀 사라진다(저장 안 함). 회전이 끝나면 랜덤 방향을 보고 저장한 탄을 0.2초 간격으로 그쪽으로 반사(적 탄, 8칸/초). 탄을 갖고 있는 동안 방패가 보라색.
+- **반사 방패병** (레벨 타입은 예전 이름 `ShieldAbsorb` 그대로, 에디터 약자 `Sr`, TEST 스테이지): 제자리(체력 6). 똑똑한 방패병처럼 탄이 오는 쪽으로 방패를 돌린다(`ShieldSmartTurnLead`, 돌 때 방패가 주황으로 깜박임). 방패 쪽으로 온 내 탄은 피해 없이 그대로 되받아친다: 같은 투사체가 방향만 바뀌어 같은 속도·모습으로 돌아가고(`PlayerProjectile.Reflect`, 적 탄이 되지 않음), 거울 반사처럼 잠깐 뒤부터 플레이어를 맞힐 수 있다. 반사할 때 방패가 그쪽으로 0.35(`ReflectPush`) 뻗으며 1.3배로 커졌다가 0.25초(`ReflectPoseTime`)에 돌아오고 파란 불꽃이 튄다. 등 쪽(반대편)으로 온 탄은 맞는다. 되받아친 탄은 그 방패병을 다시 맞히지 않는다. 예전의 흡수·회전·저장·랜덤 방향 되쏘기·보라 방패는 없앰.
 - **돌진 방패병** (`ShieldCharge`, TEST 스테이지): 플레이어 쪽을 보며 앞에서 오는 탄을 방패로 막는다(체력 6). 같은 층 4칸 안에 들어오면 0.4초 예고(방패 노랑) 후 10칸/초로 최대 6칸 돌진(자기 플랫폼 끝·벽에서 멈춤), 닿으면 플레이어를 4칸 밀어낸다(피해 없음, 떨어지는 게 위험). 그냥 닿아도 밀어낸다. 돌진 후 1.5초 쉼.
 - **추적형 걷는 적 (수식 스테이지는 월드 2+, 레벨 에셋은 적마다 '층 이동' 옵션)**: 플레이어 쪽으로 걷는다. 플레이어가 땅에 서 있고 한 층 위면 머리 위에 플랫폼이 있을 때 제자리 점프로 올라가고, 한 층 아래면 아래에 플랫폼이 있을 때 뚫고 내려간다(두 층 이상 차이면 자기 층에서 가로로만 따라감). 플랫폼 끝에서 플레이어가 가로로 2칸 이상 떨어져 있으면 같은 층 다음 플랫폼(가장자리 1칸 안쪽)으로 점프해 건너고, 2칸 안이면 끝에서 기다린다. 점프 힘은 플레이어와 같고, 착지 후 1초 동안 다시 점프하지 않는다.
 - **거울** (레벨 오브젝트, 레벨 에디터로만 놓음. 지금은 2-4에 있음): 한 칸 폭의 45° 빛나는 판, `/` 또는 `\`. 칸·층에 놓고 중심 높이는 그 층에서 쏜 탄 높이(층 높이 + 0.78)다. 내 탄만 반사한다(적 탄·레이저·미사일은 그대로 통과). 플레이어·적이 지나갈 수 있고 부서지지 않는다.
@@ -97,7 +97,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 - **플레이어 = cha.blend 캐릭터**: `Desktop\새 폴더\Orbit Assets\cha\cha.blend`(총 든 인간형)를 `Assets/Resources/Models/Player/Player_Cha.fbx`(Legacy, 클립 Idle/Run/Jump/Land/Shoot/Hit)로 넣고 `Prefabs/Player`의 Model 아래에 0.064배·180° 돌려 둠. 슈트는 단색(검정·금색)+주황 발광, 총은 `Player_Gun_BaseColor.png` 텍스처. 코드가 공중=Jump, 쏜 직후=Shoot, 이동=Run, 그 외 Idle로 바꿔 재생한다. 판정은 그대로.
 - **방패병 = ShieldBot 모델**: 같은 monster.blend의 ShieldBot을 `Mon_ShieldBot.fbx`로 넣고 두 방패병 프리팹(Idle/Smart 색 그대로)에 0.44배로 둠. 모델이 방패를 앞에 들고 있어서 방패병은 항상 **방패 쪽을 바라본다**(Idle 방패병의 처음 방향 값은 이제 보이는 방향에 영향 없음). 깜박이는 방패는 모델의 방패 메시. Idle 클립 반복. 막기 판정은 그대로. 보이는 크기는 코드에서 방패병 전체 1.3배(`ShieldSoldierScale`), 방패만 거기에 더해 2배(`ShieldScale`, 방패병 4종 공통). 피격·접촉·막기 판정은 크기와 상관없다.
 - **출구 문 = PodA 모델** (`Prefabs/ExitDoor`의 Model, `PodA.fbx`): 너비를 예전 문(1.42)에 맞춰 0.72배로 줄였다(높이 2.33). 보이는 위치는 걷는 원에서 `DoorInset`(1.1)만큼 원기둥 쪽이다(36칸이면 뒤쪽이 원기둥 벽에 묻히고, 앞면이 캐릭터보다 0.37 뒤라 캐릭터가 앞에 선다. 36칸 넘는 스테이지도 걷는 원 기준이라 캐릭터 바로 뒤). 판정(칸·층)은 그대로. 문짝이 바깥(카메라) 쪽을 본다. 조명선·유리는 초록이다. 잠겨 있으면 코드가 모든 메시의 모든 머티리얼 슬롯 중 빛나는 부분(이름에 Neon/Glass/FX/Portal, 또는 색이 초록~청록인 것: 겉 조명선 포함)을 같은 밝기의 빨강으로 칠하고(몸통·테두리·판은 그대로) 문짝을 Close 끝(닫힘)에 둔다. 열쇠를 먹으면 원래 초록으로 돌아오고, Open 클립으로 문짝이 둥근 몸통을 따라 뒤로 돌아간다(레이어 1). 위쪽 장치가 도는 Idle은 계속 재생된다(레이어 0). 예전 초록 Portal 판은 크기만 줄여 포드 안 문 높이에 남겼다(열리면 깜박임). 문 판정, 잠긴 문 메시지, OrbitFX 문 이펙트(Door_Activate, Door_ActiveLoop, 들어갈 때 분해)는 그대로다. Teleport 클립은 아직 쓰지 않는다.
-- **투사체·열쇠 모델** (`Assets/Resources/Models/Objects/`, Orbit Assets의 objects 폴더): 적 탄은 모두 `EnemyBolt_A_Violet.fbx`(보라 구슬, 코어가 도는 Idle 애니메이션, 지름 0.36 = 예전 공). 대상은 사수·뒤돌이·양방향 사수·흡수 방패 반사탄이고, 왕거미 큰 탄도 같은 프리팹을 `KingBigShotScale`(2.2)배로 키워 쓴다. 미사일 모델은 지상 보스 미사일에만 쓴다. 열쇠(`Prefabs/Key`)는 `Key_A_Gold.fbx`를 세워 Visual 아래에 두었다(고리가 위). 후광(Visual/Aura)·회전·떠오름·먹을 때 폭발·HUD는 그대로다. 판정 크기는 모두 GameTuning 그대로.
+- **투사체·열쇠 모델** (`Assets/Resources/Models/Objects/`, Orbit Assets의 objects 폴더): 적 탄은 모두 `EnemyBolt_A_Violet.fbx`(보라 구슬, 코어가 도는 Idle 애니메이션, 지름 0.36 = 예전 공). 대상은 사수·뒤돌이·양방향 사수·이고, 왕거미 큰 탄도 같은 프리팹을 `KingBigShotScale`(2.2)배로 키워 쓴다. 미사일 모델은 지상 보스 미사일에만 쓴다. 열쇠(`Prefabs/Key`)는 `Key_A_Gold.fbx`를 세워 Visual 아래에 두었다(고리가 위). 후광(Visual/Aura)·회전·떠오름·먹을 때 폭발·HUD는 그대로다. 판정 크기는 모두 GameTuning 그대로.
 - **지면 파괴병 = Phantom Halo 모델**: monster.blend(12-04판)의 Mon_Phantom_B_Halo(망치 든 유령)를 `Mon_PhantomHalo.fbx`(Legacy, 클립 Walk/Idle/Run/Smash/HammerThrow)로 넣고 `Prefabs/PlatformBreaker`의 Model로 0.3배·180° 돌려 둠(색은 기존 PlatformBreaker 머티리얼: 로브=주황, 망치=강철, 발광=주황 바이저). 순찰·돌진은 Walk(돌진 1.6배속), 고정이면 Idle. 내려치기는 Smash 클립을 코드가 직접 넘긴다: 예고 0.8초 동안 0→14프레임(망치 들기), 0.15초 동안 14→18프레임(18프레임 = 땅에 닿음 = 플랫폼 부서지는 순간), 그 뒤 나머지(회복)는 그냥 재생. 판정은 그대로.
 - **원기둥 = jsp_cyber_kit 텍스처**: `Desktop\새 폴더\Orbit Assets\jsp_cyber_kit`의 GreebleRects(BaseColor/Emission/Normal, `Assets/Resources/Models/CyberKit/`)를 원기둥 머티리얼로 씀. 둘레에 4번(기둥 크기가 고정이라 둘레 칸 수와 상관없이), 높이 7.5마다 반복. 메시·반지름·격자는 그대로. 예전 칸 격자 무늬(파란 세로줄)는 없어졌다.
 - **발판 = jsp_cyber_kit 발판 4종** (`World.CreateCurvedPlatformMesh`, 발판마다 메시 하나): 킷의 JSP_Platform_Ring·Arc·Disc·Tile은 고정 크기 견본(지름 4.6~6.2, 호 8.55)이라 그대로 깔면 길이·칸 수·반지름이 맞지 않는다. 그래서 각 조각의 구조와 텍스처를 발판 모양 그대로 다시 만든다. 크기·높이·판정은 그대로(윗면 p.y, 두께, 반지름 CylRadius-0.05~+1.35, 테두리는 윗면과 같은 높이라 벽 z-fighting 수정도 그대로).
@@ -118,7 +118,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 - **파티클 (OrbitFX, `Assets/OrbitFX`)**: 대부분의 `SpawnExplosion` 큐브 대신 프리팹 이펙트(`Resources/OrbitFX`)를 쓴다.
   - 적 사망: 거미·걷는 적·드론·파괴병 = 불꽃 폭발(`Death_Spider`, 근접 거미는 0.8배), 원거리 적 = `Death_Ranged`, 왕거미 = `Death_KingSpider`, 방패병 3종 = 큐브 부서짐(`Death_ShieldGolem`). 지상 보스 = 초록 데이터 큐브가 떠오르고 몸이 숫자 디졸브로 1.1초 동안 사라짐(`Death_Boss2_DataCubes`). 공중 보스 = 큰 불꽃 폭발.
   - 지상 보스 발먼지(`Boss2_FootDust`): 땅에서 약 1.1칸 움직일 때마다(걷기·돌진·미끄러짐) 한 발씩, 착지·방향 전환·미끄러짐 시작 때 두 발 모두. 예전 회색 큐브 먼지는 없앰.
-  - 내 총: 쏠 때 총구 섬광(`Gun_Muzzle`). 적·보스·바닥에 맞으면 탄 색(PlayerBullet 네온 색) 불꽃(`Gun_Hit`), 벽은 보라, 방패에 막히면 파랑, 흡수는 보라.
+  - 내 총: 쏠 때 총구 섬광(`Gun_Muzzle`). 적·보스·바닥에 맞으면 탄 색(PlayerBullet 네온 색) 불꽃(`Gun_Hit`), 벽은 보라, 방패에 막히거나 반사 방패에 되받아쳐지면 파랑.
   - 적 탄: 플레이어에 맞으면 `EnemyProjectile_Hit`, 벽에 막히면 보라. 보스 폭탄은 예전 그대로.
   - 문: 열리면 `Door_Activate`와 문에 붙은 `Door_ActiveLoop`. 열린 문에 들어가면 0.9초 동안 플레이어가 멈춘 채(`PlayerController.SetFrozen`, 그동안 무적·적과 탄도 멈춤) 숫자 기둥(`Door_Teleport`)과 함께 디졸브로 사라진 뒤 다음 스테이지로 넘어가고, 새 자리에서 0.6초 디졸브로 나타남.
   - 열쇠: 나타날 때 숫자가 모여들며 디졸브로 생기고(`Key_Appear`), 있는 동안 주황 발광과 오라(`OrbitFXKey`, `Key_Idle`). 떨어지기·회전은 그대로. 먹으면 빛기둥(`Key_Pickup`).
@@ -127,7 +127,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
   - 왕거미 공격 예고(보라, `KingSpider_Tell`): 한 바퀴 돌진 전 웅크릴 때와 큰 투사체를 쏘기 전 대기(첫 발 전, 발 사이) 동안 입 앞에 보라 기운이 모여들며 계속 돈다.
   - 왕거미 돌진(빨강, `KingSpider_Charge`): 한 바퀴 돌진(바닥·천장 모두) 동안 몸에서 빨간 빛 꼬리와 뒤로 튀는 불꽃. 시작할 때 빨간 섬광 한 번. 빨간 경고 링은 그대로. 예전 빨간·보라 큐브 불꽃은 없앰.
   - 이 셋은 Tools > OrbitFX > Build Platform + King Spider Effects로 다시 만든다(Build All Effects에도 들어 있음). 왕거미 이펙트는 하나만 켜 두고 상태가 바뀌면 바꾸며, 끈 것은 방출을 멈추고 남은 입자가 사라지면 지워진다.
-  - 남은 `SpawnExplosion`: 하트, 거울 반사·밀기 먼지, 보스 폭탄, 양쪽 사격 적 예고, 흡수 방패병 되쏘기, 돌진 방패병 밀치기, 스테이지 클리어 문.
+  - 남은 `SpawnExplosion`: 하트, 거울 반사·밀기 먼지, 보스 폭탄, 양쪽 사격 적 예고, 돌진 방패병 밀치기, 스테이지 클리어 문.
 
 ## 수치 조절
 - 게임 수치(속도, 체력, 피해, 타이머, 쿨다운, 사거리, 판정 크기, 점수, 점프·중력, 카메라)는 **`Assets/Resources/GameTuning.asset`** (`GameTuning`) 인스펙터에서 고친다. 항목마다 한국어 툴팁이 있다. 코드 기본값 = 처음 값.
@@ -165,7 +165,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | `StageController.Breaker` | 지면 파괴병: 생성, 대상 플랫폼, 메시, 순찰·예고·파괴(지정한 보통 플랫폼만), 노란 플랫폼 공통 규칙(`UpdateBreakConditions`), 부서진 플랫폼 4초 뒤 복구 |
 | `StageController.Spider` | 근접 거미: 순찰, 정면 탄 피해 1~2층 위 천장에 매달리기·내려오기 (`SpiderDodge`는 왕거미도 씀, 층 범위를 받음) |
 | `StageController.KingSpider` | 왕거미 보스(AI Spider 1.365배): 바닥/천장(4층) 두 높이, 따라가기·1층 플랫폼 타 넘기, 공격 사이 천장 피하기, 한 바퀴 돌진·큰 투사체 3발(플레이어 2층 이상이면 천장에서), 클립 전환, 매달린 높이(`KingHang`), 보스 체력바·클리어 |
-| `StageController.ShieldVariants` | 흡수 방패병(흡수·회전·반사), 돌진 방패병(예고·돌진·밀어내기) |
+| `StageController.ShieldVariants` | 반사 방패병(돌기·되받아치기·방패 뻗기), 돌진 방패병(예고·돌진·밀어내기) |
 | `StageController.Boss` | 보스: 메시, AI, 미사일 |
 | `StageController.Key` | 빨간 불빛의 잠긴 문, 마지막 적 자리에 열쇠 생성·먹기, 문 열기 |
 | `StageController.Fx` | 적 탄환·파티클 목록과 갱신, `SpawnExplosion`, OrbitFX 연결(`ShotHitFx`·`EnemyShotHitFx`·`EnemyDeathFx`·`BossDeathFx`·`BossFootDustFx`) |

@@ -1,10 +1,10 @@
 using UnityEngine;
 
 // Two more ShieldBot soldiers (tinted prefabs ShieldAbsorb / ShieldCharge).
-// Absorb: standing still, it soaks up the first shot that hits it from any side, then spins for AbsorbSpinTime. While it
-// spins it can't be hurt: shots that meet its shield are soaked up too (up to AbsorbMaxStored kept), shots that meet its back
-// just burst on it (not stored).
-// It stops facing a random side and fires every kept shot back that way as enemy bolts, then waits for the next hit.
+// Reflect (LevelEnemyType.ShieldAbsorb, kept for old levels): turns its shield to the side a shot is coming from like the
+// Smart soldier (ShieldSmartTurnLead), and a shot meeting the shield is sent straight back: the same projectile, reversed
+// (PlayerProjectile.Reflect), so it can come back at the player like any returning shot. The shield thrusts out toward that
+// side for ReflectPoseTime. Shots on its back hurt it.
 // Charge: stands facing the player with its shield (blocks shots from the front, like the other shield soldiers). When the
 // player is on its tier within ChargeRange it winds up, charges along its platform and shoves the player away on contact
 // (no damage; the danger is being pushed off the platform). Touching it at any time also shoves the player away.
@@ -14,59 +14,34 @@ public partial class StageController
     {
         var e = new Enemy
         {
-            absorb = !charge, charger = charge, theta = theta, y = p.y, plat = p, dir = dir, shieldSide = dir,
+            absorb = !charge, smart = !charge, charger = charge, theta = theta, y = p.y, plat = p, dir = dir, shieldSide = dir,
             hp = charge ? GameTuning.I.ChargeHp : GameTuning.I.AbsorbHp,
         };
         BuildShieldSoldierMesh(e, charge ? "ShieldCharge" : "ShieldAbsorb");
         enemies.Add(e);
     }
 
-    // Absorb shield: does it soak up this shot? (Then the caller destroys the shot.)
-    bool AbsorbCatches(Enemy e, PlayerProjectile pr)
+    // Reflect shield: a horizontal shot meeting its shield bounces back (same projectile); true = reflected, the caller skips it.
+    bool ShieldReflects(Enemy e, PlayerProjectile pr)
     {
-        if (!e.absorb) return false;
-        bool idle = e.state == 0;
-        if (e.state == 2) return false; // releasing: hittable
-        if (e.state == 1 && !(pr.Dir != 0 && -pr.Dir == e.shieldSide)) return true; // spinning, hit on the back: no damage, not stored
-        e.stored = Mathf.Min(e.stored + 1, GameTuning.I.AbsorbMaxStored);
-        if (idle) { e.state = 1; e.stateTimer = GameTuning.I.AbsorbSpinTime; e.spinAngle = e.shieldSide > 0 ? 0f : 180f; }
+        if (!e.absorb || pr.Dir == 0 || -pr.Dir != e.shieldSide) return false;
+        pr.Reflect();
+        pr.HitTargets.Add(e); // leaving through its body must not count as a hit on its back
+        e.stateTimer = GameTuning.I.ReflectPoseTime;
+        ShotHitFx(pr.Theta, pr.Y, -pr.Dir, 0, GameConstants.Hex(0x93c5fd));
+        SoundFX.EnemyHit();
         return true;
     }
 
-    void UpdateAbsorbShield(Enemy e, PlayerController player, float dt)
+    void UpdateReflectShield(Enemy e, PlayerController player, float dt)
     {
+        UpdateShieldSoldier(e, player, dt); // smart turning, placement, amber turn flash, contact damage
+        // Thrust: the shield pushes out toward its side and swells, easing back over ReflectPoseTime.
         var g = GameTuning.I;
-        Quaternion rot = CylMath.Facing(e.theta, e.shieldSide);
-        if (e.state == 1)
-        {
-            e.spinAngle = Mathf.Repeat(e.spinAngle + g.AbsorbSpinSpeed * dt, 360f);
-            e.shieldSide = Mathf.Cos(e.spinAngle * Mathf.Deg2Rad) >= 0f ? 1 : -1; // angle 0 = facing +theta
-            rot = CylMath.Facing(e.theta, 1) * Quaternion.Euler(0f, e.spinAngle, 0f);
-            if ((e.stateTimer -= dt) <= 0f)
-            {
-                e.shieldSide = Random.value < 0.5f ? -1 : 1; // stops facing a random side
-                rot = CylMath.Facing(e.theta, e.shieldSide);
-                e.state = 2; e.stateTimer = 0f;
-            }
-        }
-        else if (e.state == 2 && (e.stateTimer -= dt) <= 0f)
-        {
-            if (e.stored > 0)
-            {
-                e.stored--;
-                var t = Build.Spawn("EnemyBolt", entityRoot);
-                AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + e.shieldSide * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = e.shieldSide, speed = CylMath.Rad(g.AbsorbBoltSpeed), life = g.EnemyBoltLife, t = t });
-                SpawnExplosion(e.theta + e.shieldSide * CylMath.Arc(0.15f), e.y + 0.85f, 0xc084fc, 8);
-                e.stateTimer = g.AbsorbReleaseInterval;
-            }
-            else e.state = 0;
-        }
-        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), rot);
-        // Holding shots: the shield glows purple.
-        e.shieldMat.color = e.stored > 0 ? GameConstants.Hex(0xc084fc) : e.shieldColor;
-
-        if (TouchesPlayer(e.theta, e.y, player))
-            player.Damage("You ran out of health colliding with an enemy.");
+        float f = e.stateTimer > 0f ? (e.stateTimer -= dt) / g.ReflectPoseTime : 0f;
+        f = Mathf.Clamp01(f);
+        e.shieldT.localScale = e.shieldScale0 * (1f + 0.3f * f);
+        e.shieldT.localPosition = e.shieldPos0 + e.shieldT.parent.InverseTransformVector(CylMath.Tangent(e.theta) * e.shieldSide * g.ReflectPush * f);
     }
 
     void UpdateChargeShield(Enemy e, PlayerController player, World world, float dt)

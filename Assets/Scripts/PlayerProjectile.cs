@@ -123,6 +123,14 @@ public class PlayerProjectile : MonoBehaviour
         }
     }
 
+    // Sent straight back (a reflect shield): same shot, reversed; like a mirror bounce it can't hurt the player at once.
+    public void Reflect()
+    {
+        Dir = -Dir; riding = null;
+        Armed = false;
+        armFrom = TraveledAngle + CylMath.Arc(GameTuning.I.ProjArmAngle);
+    }
+
     // Moves `step` (ring angle; vertical moves cover the same arc length), bouncing off each mirror whose centre it passes.
     void Move(float step)
     {

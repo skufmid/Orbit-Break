@@ -148,13 +148,10 @@ public class GameTuning : ScriptableObject
     [Tooltip("거꾸로 붙을 수 있는 위 플랫폼: 최대 층 차이. 오르기·내려오기 시간은 층 차이만큼 곱해진다")] public int SpiderClingMaxTiers = 2;
     public int ScoreSpider = 150;
 
-    [Header("흡수 방패병")]
+    [Header("반사 방패병 (레벨 타입 ShieldAbsorb)")]
     public int AbsorbHp = 6;
-    [Tooltip("가만히 있을 때 맞으면 방향과 상관없이 무조건 흡수하고 이 시간(초) 동안 회전한다")] public float AbsorbSpinTime = 1.5f;
-    [Tooltip("회전 속도 (도/초). 회전 중에는 방패 쪽으로 온 탄만 흡수, 등으로 온 탄은 맞는다")] public float AbsorbSpinSpeed = 540f;
-    [Tooltip("저장하는 탄 최대 수 (넘치면 흡수만 하고 저장 안 함)")] public int AbsorbMaxStored = 3;
-    [Tooltip("반사 탄 사이 간격 (초)")] public float AbsorbReleaseInterval = 0.2f;
-    [Tooltip("반사 탄 속도 (칸/초)")] public float AbsorbBoltSpeed = 8f;
+    [Tooltip("반사할 때 방패를 뻗었다 돌아오는 시간 (초)")] public float ReflectPoseTime = 0.25f;
+    [Tooltip("반사할 때 방패가 앞으로 뻗는 거리")] public float ReflectPush = 0.35f;
     public int ScoreAbsorb = 250;
 
     [Header("돌진 방패병")]

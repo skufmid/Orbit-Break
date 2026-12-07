@@ -275,7 +275,7 @@ public partial class StageController : MonoBehaviour
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
             {
                 if (ShieldBlocks(e, pr)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; }
-                if (AbsorbCatches(e, pr)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0xc084fc)); return true; }
+                if (ShieldReflects(e, pr)) continue; // bounced back: the same shot flies on
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 SoundFX.EnemyHit();
@@ -339,7 +339,7 @@ public partial class StageController : MonoBehaviour
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
             if (e.kingSpider) { UpdateKingSpider(e, player, world, dt); KingFxUpdate(e); continue; }
             if (e.spider) { UpdateSpider(e, player, world, dt); continue; }
-            if (e.absorb) { UpdateAbsorbShield(e, player, dt); continue; }
+            if (e.absorb) { UpdateReflectShield(e, player, dt); continue; }
             if (e.charger) { UpdateChargeShield(e, player, world, dt); continue; }
             if (e.shield) { UpdateShieldSoldier(e, player, dt); continue; }
             if (e.breaker) { UpdateBreaker(e, player, world, dt); continue; }

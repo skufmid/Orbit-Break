@@ -239,10 +239,10 @@ public partial class GameUI : MonoBehaviour
     const float TU = 0.3556f;
     Image muteIcon;
 
-    // slot 0 is the rightmost; buttons 28 px apart. iconX: the icon's centre from the button's left, in px.
+    // slot 0 is the top one; each next slot sits 20 units under it. iconX: the icon's centre from the button's left, in px.
     void TopButton(Transform root, string name, string label, string icon, float iconX, UnityEngine.Events.UnityAction onClick, int slot, out Image iconImg)
     {
-        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16 - slot * (362 + 28) * TU, -12 - HudDrop), new Vector2(362 * TU, 90 * TU));
+        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12 - HudDrop - slot * (90 * TU + 20)), new Vector2(362 * TU, 90 * TU));
         var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // the clickable area = the visible button
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = hit; b.transition = Selectable.Transition.None;
@@ -456,9 +456,9 @@ public partial class GameUI : MonoBehaviour
 
         BuildStagePlate(root);
 
-        // top right: PAUSE and SOUND (UI_png_v2/RtopBTN), SOUND's right edge 16 units from the screen edge
-        TopButton(root, "SoundBtn", "SOUND", "ICON_sound_on", 54, ToggleMute, 0, out muteIcon);
-        TopButton(root, "PauseBtn", "PAUSE", "ICON_pause", 48, TogglePause, 1, out _);
+        // top right: PAUSE, and SOUND under it (UI_png_v2/RtopBTN), right edges 16 units from the screen edge
+        TopButton(root, "PauseBtn", "PAUSE", "ICON_pause", 48, TogglePause, 0, out _);
+        TopButton(root, "SoundBtn", "SOUND", "ICON_sound_on", 54, ToggleMute, 1, out muteIcon);
     }
 
     // Stage plate, top centre (UI_png_v2/stage): the plate with its inner frame, "STAGE | 1 - 1", and a line ending in a

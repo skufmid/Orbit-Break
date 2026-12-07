@@ -118,7 +118,7 @@ public partial class StageController
 
     void UpdateKey(PlayerController player, float dt)
     {
-        if (KeyState == KeyStage.Hidden && enemies.Count == 0) SpawnKey();
+        if (KeyState == KeyStage.Hidden && enemies.Count == 0 && boss == null && king == null) SpawnKey(); // boss stages: once the boss is dead
         if (keyItem == null) return;
 
         if (keyVy == 0f) // resting on a moving platform: ride it

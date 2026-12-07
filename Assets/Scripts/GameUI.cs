@@ -88,12 +88,12 @@ public partial class GameUI : MonoBehaviour
         {
             if (sc.StageLabel != lastStage) stageT.text = lastStage = sc.StageLabel;
             if (sc.EnemiesRemaining != lastEnemies) enemiesT.text = (lastEnemies = sc.EnemiesRemaining).ToString();
-            string exit = sc.IsBossStage ? "BOSS" : sc.ExitOpen ? "OPEN" : "LOCKED";
+            string exit = sc.ExitOpen ? "OPEN" : "LOCKED"; // boss stages have a door and key too
             if (exit != lastExit)
             {
                 lastExit = exit;
                 exitT.text = Loc.T(exit);
-                exitT.color = sc.IsBossStage ? C(0xf43f5e) : sc.ExitOpen ? C(0x10b981) : C(0x94a3b8);
+                exitT.color = sc.ExitOpen ? C(0x10b981) : C(0x94a3b8);
             }
             bool boss = sc.BossActive;
             if (bossHud.activeSelf != boss) bossHud.SetActive(boss);
@@ -103,7 +103,7 @@ public partial class GameUI : MonoBehaviour
                 bossHpT.text = $"{sc.BossHp} / {sc.BossMaxHp}";
                 bossFill.anchorMax = new Vector2(Mathf.Clamp01(sc.BossHp / (float)sc.BossMaxHp), 1f);
             }
-            if (keyStat.activeSelf == sc.IsBossStage) keyStat.SetActive(!sc.IsBossStage);
+            if (!keyStat.activeSelf) keyStat.SetActive(true);
             var tex = sc.KeyState == StageController.KeyStage.Collected ? KeyCollected : sc.KeyState == StageController.KeyStage.Appeared ? KeyAppeared : KeyLocked;
             if (keyIcon.texture != tex) keyIcon.texture = tex;
             keyPopT -= Time.unscaledDeltaTime;

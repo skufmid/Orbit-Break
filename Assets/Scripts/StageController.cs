@@ -102,7 +102,8 @@ public partial class StageController : MonoBehaviour
 
     // ---------- Stage building ----------
 
-    // Exit door on the middle whole cell of the first top-tier platform; grey and locked until the key is taken. None on boss stages.
+    // Exit door on the middle whole cell of the first top-tier platform; grey and locked until the key is taken. Boss stages
+    // too (the key appears where the boss died); a boss level without an exit gets one on the ground opposite the player's start.
     void BuildExit()
     {
         foreach (Transform c in stageRoot) Destroy(c.gameObject);
@@ -113,10 +114,14 @@ public partial class StageController : MonoBehaviour
         lastKillSet = false;
         ExitOpen = false; doorWalk = false;
         lockedMsgTimer = 0f; atLockedDoor = false;
-        if (IsBossStage) return;
 
         var level = LevelData.Load(CurrentStage);
-        if (level != null)
+        if (level != null && level.exitCell < 0 && IsBossStage)
+        {
+            exitTheta = CylMath.WrapAngle(CylMath.CellToTheta(level.playerCell) + Mathf.PI);
+            exitY = 0f;
+        }
+        else if (level != null)
         {
             if (level.exitCell < 0) return;
             exitTheta = CylMath.CellToTheta(level.exitCell);
@@ -306,11 +311,12 @@ public partial class StageController : MonoBehaviour
             ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
             if (boss.hp <= 0)
             {
+                lastKillTheta = boss.theta; lastKillY = boss.y; lastKillSet = true; // the key appears where it died
                 BossDeathFx(boss); // destroys (or dissolves, then destroys) the body
                 boss = null;
                 AddScore(GameTuning.I.ScoreBoss);
                 SoundFX.WaveClear();
-                bossClearTimer = GameTuning.I.BossClearDelay;
+                if (exitDoor == null) bossClearTimer = GameTuning.I.BossClearDelay; // no door: straight on as before
             }
         }
         return false;

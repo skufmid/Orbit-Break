@@ -23,6 +23,8 @@ public class UiKitImport : AssetPostprocessor
         if (assetPath.StartsWith(TitleDir)) ti.spriteBorder = Vector4.zero;
         else if (n.StartsWith("ROW_")) ti.spriteBorder = new Vector4(90, 70, 90, 70);
         else if (n.StartsWith("SMALLBTN_")) ti.spriteBorder = new Vector4(70, 55, 70, 55);
+        else if (n == "CARD_Frame") ti.spriteBorder = new Vector4(60, 64, 60, 58); // copy of BOTTOM_Plate: corners + edges only, the dots stay in the (undrawn) centre
+        else if (n.StartsWith("BTN_")) ti.spriteBorder = new Vector4(70, 50, 240, 50); // right border keeps the top-right notch unstretched (menus draw it Simple, so they ignore this)
         else ti.spriteBorder = Vector4.zero;
     }
 

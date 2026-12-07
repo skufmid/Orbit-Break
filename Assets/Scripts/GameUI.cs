@@ -472,44 +472,124 @@ public partial class GameUI : MonoBehaviour
         KitBtn(card, "RestartBtn", "RESTART", Restart, 360, 77);
         KitBtn(card, "OptionsBtn", "OPTIONS", OpenSettings, 360, 77);
         KitBtn(card, "ExitBtn", "EXIT|menu", ExitGame, 360, 77);
-        card.GetComponent<VerticalLayoutGroup>().spacing = -8;
+        {
+            // five equal gaps between the visible shapes: title plate, the four buttons, bottom plate.
+            // The buttons are BTN_Default drawn whole at 77 high: 40 transparent px above and below the box, of 196.
+            float free = KitPanelSpace(660, out float tb, out _), m = 77 * 40f / 196f, g = (free - 4 * (77 - 2 * m)) / 5f;
+            var crt = (RectTransform)card;
+            crt.offsetMax = new Vector2(crt.offsetMax.x, -(tb + g - m));
+            card.GetComponent<VerticalLayoutGroup>().spacing = g - 2 * m;
+        }
 
         // game over
         card = KitPanel(root, "GameOverOverlay", out overO, "GAME OVER", 660, out cw);
-        var cause = Node("Cause", card);
-        Panel(cause, C(0x0b1626, 0.9f), 8, true, C(0x38bdf8, 0.35f));
-        Layout<VerticalLayoutGroup>(cause.gameObject, 2, 22, 8, TextAnchor.MiddleLeft, true);
-        Size(cause.gameObject, cw, 64);
-        var bar = Rt("RedBar", cause, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(9, 0), new Vector2(7, 38));
-        bar.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-        Panel(bar, C(0xe0414f), 0);
-        Label(cause, "CAUSE OF DEATH", 11, C(0x7dd3fc), FontStyle.Bold);
-        finalReason = Label(cause, "You ran out of health on the cylinder.", 14, C(0xf1f5f9), FontStyle.Bold);
-        Pad(card, 12);
+        // cards are 500 wide (as in the mockup), centred in the panel; content starts just under the title plate
+        var cardRt = (RectTransform)card;
+        cw = 500;
+        // Four equal gaps: title plate -> cause card -> results -> TRY AGAIN -> bottom plate, measured between the visible
+        // shapes (the plate/button sprites have transparent margins, in sprite px: TITLE_Plate 42 below its box in 240,
+        // BOTTOM_Plate 39 above in 144, BTN 40 above and below in 196 at the 2.45 slice used here).
+        const float CauseH = 84, ResultsH = 94, BtnH = 80, BtnSlice = 2.45f;
+        float btnM = 40f / BtnSlice;
+        float gap = (KitPanelSpace(660, out float titleBottom, out _) - CauseH - ResultsH - (BtnH - 2 * btnM)) / 4f;
+        cardRt.offsetMin = new Vector2((660 - cw) / 2, cardRt.offsetMin.y); cardRt.offsetMax = new Vector2(-(660 - cw) / 2, -(titleBottom + gap));
+        var cause = InfoCard(card, "Cause");
+        // card text: every label's box is exactly its cap height and its letters are centred in it (KitTextCenter), and the
+        // block is centred in the card, so the space above the caption equals the space below the reason
+        Layout<VerticalLayoutGroup>(cause.gameObject, 10, 18, 16, TextAnchor.MiddleLeft, true);
+        Size(cause.gameObject, cw, CauseH);
+        Caption(cause, "CAUSE OF DEATH");
+        // always one line: size 16 with a touch of tracking; a longer reason is scaled down to the card width (fitWidth)
+        finalReason = CapLabel(cause, "You ran out of health on the cylinder.", 16, C(0xf8fafc), 0.04f);
+        finalReason.GetComponent<KitTextCenter>().fitWidth = true;
+        Pad(card, gap);
         var res = Node("Results", card);
-        Layout<HorizontalLayoutGroup>(res.gameObject, 12, 0, 0, TextAnchor.UpperCenter, true);
-        Size(res.gameObject, cw, 74);
+        Layout<HorizontalLayoutGroup>(res.gameObject, 18, 0, 0, TextAnchor.UpperCenter, true);
+        Size(res.gameObject, cw, ResultsH);
         finalStage = Result(res, "STAGE REACHED");
         finalBest = Result(res, "BEST STAGE");
-        Pad(card, 14);
-        KitBtn(card, "TryAgainBtn", "TRY AGAIN", Restart, 300, 64);
+        Pad(card, gap - btnM); // the button sprite's own top margin makes up the rest
+        // TRY AGAIN: the kit button 9-sliced into a long, thin bar (notch kept at the top right), as in the mockup
+        var retry = KitBtn(card, "TryAgainBtn", "TRY AGAIN", Restart, 400, BtnH, 22);
+        var retryImg = (Image)retry.targetGraphic;
+        retryImg.type = Image.Type.Sliced; retryImg.pixelsPerUnitMultiplier = BtnSlice;
+        foreach (Transform a in retry.transform) if (a.name.StartsWith("Arrow")) a.localScale = Vector3.zero; // no side arrows on this one
+
+        // title a little smaller (fits between the plate's dot marks), first dot of the bottom plate lit
+        var go = overO.transform.Find("Panel");
+        go.Find("TitlePlate").GetComponentInChildren<Text>().fontSize = 26;
+        var plate = (RectTransform)go.Find("BottomPlate");
+        var dot = Rt("ActiveDot", plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-48f / 380f * plate.sizeDelta.x, 4f / 144f * plate.sizeDelta.y), Vector2.one * (18f / 380f * plate.sizeDelta.x));
+        Panel(dot, C(0xe0f2fe), dot.sizeDelta.x * 0.5f);
 
         startO.SetActive(false); pauseO.SetActive(false); overO.SetActive(false);
+    }
+
+    // Free height inside a KitPanel of width w between the visible title plate (its box ends 42 px above the bottom of
+    // its 240 px sprite) and the visible bottom plate (its box starts 39 px below the top of its 144 px sprite).
+    // titleBottom: from the panel top to the plate's visible bottom; plateTop: from the panel bottom to the bottom plate's visible top.
+    static float KitPanelSpace(float w, out float titleBottom, out float plateTop)
+    {
+        float k = w / 1644f, h = w * 1164f / 1644f, plateH = 0.2f * w * 144f / 380f; // same numbers as KitPanel
+        titleBottom = (62 + 120 - 42) * k;
+        plateTop = 64 * k + plateH / 2 - plateH * 39f / 144f;
+        return h - titleBottom - plateTop;
     }
 
     // "STAGE   1 - 1" box; returns the value label.
     Text Result(Transform row, string title)
     {
-        var rt = Node("Result", row);
-        Panel(rt, C(0x0b1626, 0.9f), 8, true, C(0x38bdf8, 0.35f));
-        Layout<VerticalLayoutGroup>(rt.gameObject, 6, 14, 8, TextAnchor.UpperLeft, true);
-        Label(rt, title, 11, C(0x7dd3fc), FontStyle.Bold);
+        var rt = InfoCard(row, "Result");
+        Layout<VerticalLayoutGroup>(rt.gameObject, 16, 18, 18, TextAnchor.MiddleLeft, true); // text block centred, like the cause card
+        Caption(rt, title);
         var line = Node("Line", rt);
-        Layout<HorizontalLayoutGroup>(line.gameObject, 12, 0, 0, TextAnchor.LowerLeft);
-        var l = Label(line, "STAGE", 11, C(0x94a3b8), FontStyle.Bold, TextAnchor.LowerLeft);
-        l.horizontalOverflow = HorizontalWrapMode.Overflow;
-        var v = Label(line, "1 - 1", 22, C(0xf8fafc), FontStyle.Bold, TextAnchor.LowerLeft);
-        v.horizontalOverflow = HorizontalWrapMode.Overflow;
-        return v;
+        Layout<HorizontalLayoutGroup>(line.gameObject, 20, 0, 0, TextAnchor.MiddleLeft);
+        CapLabel(line, "STAGE", 12, C(0x94a3b8), 0.2f);
+        return CapLabel(line, "1 - 1", 26, C(0xf8fafc), 0.06f);
+    }
+
+    // One-line label whose layout box is exactly its cap height, letters centred in it: stacked in a layout, the gaps
+    // between such labels and around them are the real visible gaps.
+    Text CapLabel(Transform parent, string text, int size, Color col, float tracking)
+    {
+        var t = Label(parent, text, size, col, FontStyle.Bold, TextAnchor.MiddleLeft);
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        if (tracking != 0f) t.gameObject.AddComponent<KitLetterSpacing>().Em = tracking;
+        t.gameObject.AddComponent<KitTextCenter>();
+        Size(t.gameObject, -1, KitTextCenter.CapHeight * size);
+        return t;
+    }
+
+    // Game-over info box: an octagon frame, all four corners cut, thin sky border, dark navy fill. Drawn from the kit's
+    // BOTTOM_Plate (copied as CARD_Frame, 9-slice borders set in UiKitImport) with its centre - the dots - left out and
+    // refilled with the plate's own navy. The frame is a child that overhangs the card by the sprite's transparent margin,
+    // so the card's rect is exactly the visible box.
+    const float CardSlice = 1.8f; // sprite px per UI unit: a ~9.5 unit corner cut, as in the mockup
+    RectTransform InfoCard(Transform parent, string name)
+    {
+        var rt = Node(name, parent);
+        var frame = Node("Frame", rt);
+        frame.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        frame.offsetMin = new Vector2(-40f, -48f) / CardSlice; frame.offsetMax = new Vector2(40f, 39f) / CardSlice; // margins: 40 l/r, 48 bottom, 39 top (px)
+        var img = KitImage(frame, "CARD_Frame");
+        img.type = Image.Type.Sliced; img.fillCenter = false; img.pixelsPerUnitMultiplier = CardSlice;
+        img.color = Color.white; // colours are baked into CARD_Frame.png: fill #0A1A2A, border #38607E (mockup)
+        var fill = Node("Fill", frame);
+        var b = K("CARD_Frame").border; // l, b, r, t
+        fill.offsetMin = new Vector2(b.x, b.y) / CardSlice; fill.offsetMax = -new Vector2(b.z, b.w) / CardSlice;
+        var fi = fill.gameObject.AddComponent<Image>();
+        fi.color = C(0x0a1a2a); fi.raycastTarget = false; // same fill as the frame sprite
+        return rt;
+    }
+
+    // Small caption: a sky tick, then wide-spaced pale-blue caps ("| CAUSE OF DEATH").
+    Text Caption(Transform parent, string text)
+    {
+        var row = Node("Caption", parent);
+        Layout<HorizontalLayoutGroup>(row.gameObject, 6, 0, 0, TextAnchor.MiddleLeft);
+        var tick = Node("Tick", row);
+        KitImage(tick, "TICK"); // UI_png_v2 "Title top tick", stood upright as a bar
+        Size(tick.gameObject, 3, KitTextCenter.CapHeight * 11); // tick as tall as the caps
+        return CapLabel(row, text, 11, C(0x7dd3fc, 0.9f), 0.22f);
     }
 }

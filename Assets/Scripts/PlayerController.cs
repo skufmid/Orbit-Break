@@ -52,6 +52,14 @@ public class PlayerController : MonoBehaviour
         if (gun == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Player'에 Gun 렌더러가 없습니다.");
         foreach (var clip in new[] { "Idle", "Run", "Jump", "Shoot" })
             if (anim == null || anim[clip] == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 'Player'에 {clip} 클립이 있는 Animation이 없습니다.");
+        // Upper/lower body split: Shoot moves only the spine and everything above it (arms, head), on a layer over
+        // Idle/Run/Jump, so the legs keep running or jumping while firing.
+        var spine = anim.transform.Find("Rig/root/hips/spine");
+        if (spine == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Player'에 Rig/root/hips/spine 본이 없습니다.");
+        var shootState = anim["Shoot"];
+        shootState.layer = 1;
+        shootState.wrapMode = WrapMode.ClampForever; // holds the last frame while it fades out
+        shootState.AddMixingTransform(spine, true);
     }
 
     void Update()
@@ -137,18 +145,19 @@ public class PlayerController : MonoBehaviour
             PlayerProjectile.Fire(Theta, Y, Facing);
             shootCooldown = GameTuning.I.ShootCooldown;
             shootAnim = anim["Shoot"].length;
-            anim.Stop("Shoot"); // restart the clip on every shot
+            anim.Rewind("Shoot"); // restart the clip on every shot
+            anim.Play("Shoot");   // layer 1: stops nothing on the lower body's layer
         }
-        if (shootAnim > 0f) shootAnim -= dt;
+        if (shootAnim > 0f && (shootAnim -= dt) <= 0f) anim.Blend("Shoot", 0f, 0.15f); // upper body back to the lower body's motion
 
         SyncTransform();
         UpdateAnimation();
     }
 
-    // Air: Jump. Standing: Shoot right after a shot, then Run or Idle.
+    // Lower body (layer 0): Jump in the air, else Run or Idle. Shoot plays over it on layer 1 (upper body only).
     void UpdateAnimation()
     {
-        string clip = !OnGround ? "Jump" : shootAnim > 0f ? "Shoot" : moving ? "Run" : "Idle";
+        string clip = !OnGround ? "Jump" : moving ? "Run" : "Idle";
         if (!anim.IsPlaying(clip)) anim.CrossFade(clip, 0.08f);
     }
 

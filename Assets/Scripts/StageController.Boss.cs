@@ -120,7 +120,11 @@ public partial class StageController
         float half = CylMath.Arc(g.BossContactArc); // (yellow platforms it passes break in UpdateBreakConditions)
 
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < half && player.Y >= b.y - g.BossContactBottom && player.Y <= b.y + g.BossContactTop)
+        {
+            bool open = player.Invuln <= 0f;
             player.Damage("You ran out of health colliding with the boss.");
+            if (open && player.Invuln > 0f) BossKnock(player, b.theta, b.dir); // walking or charging; missiles don't knock
+        }
     }
 
     static void EndBossAttack(Boss b)

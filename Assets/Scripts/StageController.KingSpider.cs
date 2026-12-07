@@ -334,12 +334,7 @@ public partial class StageController
         {
             bool open = player.Invuln <= 0f;
             player.Damage("Collided with the King Spider.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
-            if (open && player.Invuln > 0f) // the hit landed: knocked away from the king and down through its platform
-            {
-                float away = CylMath.AngleDiff(player.Theta, e.theta);
-                player.Push(Mathf.Abs(away) > 0.001f ? (away > 0f ? 1 : -1) : e.dir, g.KingKnockCells, g.KingKnockTime);
-                player.DropThrough();
-            }
+            if (open && player.Invuln > 0f) BossKnock(player, e.theta, e.dir); // the hit landed
         }
     }
 
@@ -385,6 +380,14 @@ public partial class StageController
         float pulse = 0.75f + 0.25f * Mathf.Sin(kingWarnT * Mathf.PI * 2f * g.KingLapWarnPulse);
         var c = kingWarnMat.color; c.a = g.KingLapWarnAlpha * Mathf.Clamp01(kingWarnT / g.KingLapWarnFadeIn) * pulse;
         kingWarnMat.color = c;
+    }
+
+    // A boss body / charge hit (king spider, ground boss): knocked away from the boss and down through the platform underfoot.
+    static void BossKnock(PlayerController player, float bossTheta, int bossDir)
+    {
+        float away = CylMath.AngleDiff(player.Theta, bossTheta);
+        player.Push(Mathf.Abs(away) > 0.001f ? (away > 0f ? 1 : -1) : bossDir, GameTuning.I.BossKnockCells, GameTuning.I.BossKnockTime);
+        player.DropThrough();
     }
 
     void KingLapWarnOff()

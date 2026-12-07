@@ -445,13 +445,13 @@ public partial class GameUI : MonoBehaviour
         hpPer = Mathf.Max(1, GameTuning.I.EnemyDamage);
         int cells = Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20);
         hpOn = new Image[cells];
-        var hp = HudPanel(root, "HpPanel", "HP", 12);
+        var hp = HudPanel(root, "HpPanel", "HP", 12, HpPanelH);
         HudSlots(cells, (i, cx, sw) =>
         {
-            HudPart(hp, "CellOff" + i, "HUD_CellOff", cx - 99 * sw / 200, 221 - 48, 198 * sw / 200, 96);
-            hpOn[i] = HudPart(hp, "CellOn" + i, "HUD_CellOn", cx - 120 * sw / 200, 221 - 69, 240 * sw / 200, 138).GetComponent<Image>();
+            HudPart(hp, "CellOff" + i, "HUD_CellOff", cx - 99 * sw / 200, HpRowY - 48, 198 * sw / 200, 96);
+            hpOn[i] = HudPart(hp, "CellOn" + i, "HUD_CellOn", cx - 120 * sw / 200, HpRowY - 69, 240 * sw / 200, 138).GetComponent<Image>();
         });
-        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", 12 + 385 * HU + 8);
+        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", 12 + HpPanelH * HU + 6, EnemyPanelH);
 
         BuildStagePlate(root);
 
@@ -521,16 +521,20 @@ public partial class GameUI : MonoBehaviour
     public static void FlashKey() { }
 
     // ---------- HP / Enemies panels (mockups "HP Panel", "Enemies Panel") ----------
-    // Laid out in the panel sprite's pixels (1224 x 385); HU = UI units per px, so a panel is 233 x 73 units.
+    // Laid out in the panel sprite's pixels (1224 wide); HU = UI units per px. The panel art (1224 x 385) is 9-sliced
+    // down to just its content: 30 px above the title, title caps 38 px, then the row, 30 px under it.
     const float HU = 0.19f;
+    const float HpPanelH = 216, HpRowY = 137;        // title 30..68, cells 88..186 (centre 137)
+    const float EnemyPanelH = 230, EnemyRowY = 144;  // title 30..68, heads 84..204 (centre 144)
 
-    RectTransform HudPanel(Transform root, string name, string title, float top)
+    RectTransform HudPanel(Transform root, string name, string title, float top, float hPx)
     {
-        var p = Rt(name, root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -top), new Vector2(1224 * HU, 385 * HU));
-        KitImage(p, "HUD_Panel");
+        var p = Rt(name, root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -top), new Vector2(1224 * HU, hPx * HU));
+        var bg = KitImage(p, "HUD_Panel");
+        bg.type = Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 1f / HU; // corners (60 px border, UiKitImport) keep their chamfers
         HudPart(p, "AccentTL", "HUD_AccentTL", -12, -12, 173, 128);
-        HudPart(p, "AccentBR", "HUD_AccentBR", 1073, 322, 167, 83);
-        var t = Label(HudPart(p, "Title", null, 88, 68, 700, 38), title, 10, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleLeft);
+        HudPart(p, "AccentBR", "HUD_AccentBR", 1073, hPx - 63, 167, 83);
+        var t = Label(HudPart(p, "Title", null, 88, 30, 700, 38), title, 10, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleLeft);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.12f;
         t.gameObject.AddComponent<KitTextCenter>();
@@ -566,7 +570,7 @@ public partial class GameUI : MonoBehaviour
         {
             float k = Mathf.Min(1f, sw / 130f); // heads shrink only when the slots get narrow
             var rt = enemyIcons[i].rectTransform;
-            rt.anchoredPosition = new Vector2((cx - 58.5f * k) * HU, -(219 - 60 * k) * HU);
+            rt.anchoredPosition = new Vector2((cx - 58.5f * k) * HU, -(EnemyRowY - 60 * k) * HU);
             rt.sizeDelta = new Vector2(117 * k * HU, 120 * k * HU);
             enemyIcons[i].sprite = K(i < left ? "HUD_EnemyLive" : "HUD_EnemyDead");
         });

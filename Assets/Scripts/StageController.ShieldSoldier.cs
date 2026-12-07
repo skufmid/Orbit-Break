@@ -34,7 +34,8 @@ public partial class StageController
         e.t.localScale = Vector3.one * GameTuning.I.ShieldSoldierScale; // look only; hit/contact unchanged
         e.shieldT = Build.Child(e.t, "Model/Mon_ShieldBot_Shield");
         e.shieldT.localScale *= GameTuning.I.ShieldScale;
-        e.shieldScale0 = e.shieldT.localScale; e.shieldPos0 = e.shieldT.localPosition; // rest pose (the reflect shield thrusts from it)
+        // The shield mesh is skinned to this bone (moving the renderer's own transform shows nothing); the clips pose it every frame.
+        e.shieldBone = Build.Child(e.t, "Model/Mon_ShieldBot_Rig/root/pelvis/spine/upperarm_L/forearm_L/shield");
         e.shieldMat = e.shieldT.GetComponent<Renderer>().material;
         e.shieldColor = e.shieldMat.color;
         var anim = Build.Child(e.t, "Model").GetComponent<Animation>();
@@ -55,11 +56,18 @@ public partial class StageController
     // Block / reflect pose: the shield thrusts out toward its side by `push` and swells, easing back over `time`.
     static void StartShieldThrust(Enemy e, float time, float push) { e.thrustT = e.thrustTime = time; e.thrustPush = push; }
 
-    static void ShieldThrust(Enemy e, float dt)
+    static void ShieldThrust(Enemy e, float dt) { if (e.thrustT > 0f) e.thrustT -= dt; }
+
+    // After the Animation component has posed the bones for this frame: push the shield bone out on top of the clip's pose.
+    void LateUpdate()
     {
-        float f = e.thrustT > 0f ? Mathf.Clamp01((e.thrustT -= dt) / e.thrustTime) : 0f;
-        e.shieldT.localScale = e.shieldScale0 * (1f + 0.3f * f);
-        e.shieldT.localPosition = e.shieldPos0 + e.shieldT.parent.InverseTransformVector(CylMath.Tangent(e.theta) * e.shieldSide * e.thrustPush * f);
+        foreach (var e in enemies)
+        {
+            if (e.shieldBone == null || e.thrustT <= 0f) continue;
+            float f = Mathf.Clamp01(e.thrustT / e.thrustTime);
+            e.shieldBone.position += CylMath.Tangent(e.theta) * e.shieldSide * e.thrustPush * f;
+            e.shieldBone.localScale *= 1f + 0.3f * f;
+        }
     }
 
     // Seconds until the soonest player shot on the hit band of a body with feet at y reaches it from each theta side

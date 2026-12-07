@@ -8,7 +8,7 @@ public partial class StageController
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
         public int laserState, laserDir; public bool laserVertical; public float laserLen, laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a flip
-        public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor; public Vector3 shieldScale0, shieldPos0; public float thrustT, thrustTime, thrustPush;
+        public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor; public Transform shieldBone; public float thrustT, thrustTime, thrustPush;
         // platform breaker: breakTargets = the normal platforms it may smash (level editor), breakTarget = the one being smashed
         public bool breaker; public System.Collections.Generic.List<Platform> breakTargets; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; // phase 0 rush to edge, 1 wind-up, 2 swing
         // back: shooter that fires away from the player. hitScale: hit/contact box size (king spider)

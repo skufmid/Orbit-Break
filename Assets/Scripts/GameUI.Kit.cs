@@ -13,6 +13,8 @@ public class KitHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     public GameObject[] arrows;
     public Text text;
     public Color textNormal = Color.white, textHover = Color.white;
+    public Graphic icon;                                            // optional: tinted like the text
+    public Color iconNormal = Color.white, iconHover = Color.white;
     public bool selectOnHover; // menu buttons: hovering also selects, so only one button shows the highlight
     bool over, sel;
 
@@ -38,6 +40,7 @@ public class KitHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
         if (img != null && normal != null) img.sprite = on && hover != null ? hover : normal;
         if (arrows != null) foreach (var a in arrows) if (a != null) a.SetActive(on);
         if (text != null) text.color = on ? textHover : textNormal;
+        if (icon != null) icon.color = on ? iconHover : iconNormal;
     }
 }
 

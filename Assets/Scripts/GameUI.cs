@@ -27,7 +27,7 @@ public partial class GameUI : MonoBehaviour
     int enemyTotal, shownTotal = -1, shownLeft = -1;
     int hpPer;
     Button startBtn, resumeBtn;
-    Text stageT, muteT, bossTitle, bannerT, finalReason, finalStage, finalBest;
+    Text stageT, bossTitle, bannerT, finalReason, finalStage, finalBest;
     GameObject banner, bossHud, startO, pauseO, overO, successO, stagePlate;
     Text successStage, successBest;
     RectTransform bossFill, bossTrail, bossShine, bossHighlight, bossEdge, bossHead;
@@ -229,7 +229,43 @@ public partial class GameUI : MonoBehaviour
     void ToggleMute()
     {
         SoundFX.Muted = !SoundFX.Muted;
-        muteT.text = Loc.T(SoundFX.Muted ? "♪ Muted" : "♪ Sound");
+        muteIcon.sprite = K(SoundFX.Muted ? "ICON_sound_off" : "ICON_sound_on"); // the speaker gets an x; the label stays SOUND
+    }
+
+    // ---------- top-right buttons (mockup "Top Right Buttons") ----------
+    // In the button sprite's pixels: the visible button is 362 x 90 px (TOPBTN_Default has 23 px around it,
+    // TOPBTN_Hover 32 px with the corner brackets); TU = UI units per px, so a button is 129 x 32 units.
+    const float TU = 0.3556f;
+    Image muteIcon;
+
+    // slot 0 is the rightmost; buttons 28 px apart. iconX: the icon's centre from the button's left, in px.
+    void TopButton(Transform root, string name, string label, string icon, float iconX, UnityEngine.Events.UnityAction onClick, int slot, out Image iconImg)
+    {
+        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16 - slot * (362 + 28) * TU, -12), new Vector2(362 * TU, 90 * TU));
+        var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // the clickable area = the visible button
+        var b = rt.gameObject.AddComponent<Button>();
+        b.targetGraphic = hit; b.transition = Selectable.Transition.None;
+        b.navigation = new Navigation { mode = Navigation.Mode.None };
+        b.onClick.AddListener(onClick);
+        Func<string, string, float, float, float, float, RectTransform> art = (n, sprite, x, y, w, h) =>
+        {
+            var a = Rt(n, rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * TU, -y * TU), new Vector2(w * TU, h * TU));
+            KitImage(a, sprite);
+            return a;
+        };
+        art("Art", "TOPBTN_Default", -23, -23, 408, 136);
+        var hover = art("ArtHover", "TOPBTN_Hover", -32, -32, 427, 155).gameObject;
+        hover.SetActive(false);
+        var ic = Rt("Icon", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(iconX * TU, 0), Vector2.one * 64 * TU);
+        iconImg = KitImage(ic, icon);
+        var t = Label(Rt("Label", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(97 * TU, 0), new Vector2(240 * TU, 20)), label, 10, KitText, FontStyle.Bold, TextAnchor.MiddleLeft);
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.15f;
+        t.gameObject.AddComponent<KitTextCenter>();
+        var kh = rt.gameObject.AddComponent<KitHover>();
+        kh.arrows = new[] { hover }; kh.text = t; kh.textNormal = KitText; kh.textHover = Color.white;
+        kh.icon = iconImg; kh.iconNormal = C(0x4fb3e6); kh.iconHover = Color.white;
+        kh.Refresh();
     }
 
     // the best stage reached so far, updated with the current one
@@ -419,12 +455,9 @@ public partial class GameUI : MonoBehaviour
 
         BuildStagePlate(root);
 
-        var actions = Rt("HudActions", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12), Vector2.zero);
-        Layout<HorizontalLayoutGroup>(actions.gameObject, 8);
-        Fit(actions.gameObject);
-        SmallBtn(actions, "PauseBtn", "II Pause", TogglePause, 124, 40, 12, false);
-        var mute = SmallBtn(actions, "MuteBtn", "♪ Sound", ToggleMute, 112, 40, 12, false);
-        muteT = mute.GetComponentInChildren<Text>();
+        // top right: PAUSE and SOUND (UI_png_v2/RtopBTN), SOUND's right edge 16 units from the screen edge
+        TopButton(root, "SoundBtn", "SOUND", "ICON_sound_on", 54, ToggleMute, 0, out muteIcon);
+        TopButton(root, "PauseBtn", "PAUSE", "ICON_pause", 48, TogglePause, 1, out _);
     }
 
     // Stage plate, top centre (UI_png_v2/stage): the plate with its inner frame, "STAGE | 1 - 1", and a line ending in a

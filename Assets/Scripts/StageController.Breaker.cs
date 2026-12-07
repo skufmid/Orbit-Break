@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Platform breaker: patrols its platform; when the player stands on one of its target platforms (normal platforms picked in
 // the level editor; formula stages: the next platform left and right on its tier) it walks to the end of its platform on that
-// side, raises the hammer (BreakerTellTime) and slams it down; the target (blinking since the decision) breaks on impact -
+// side, raises the hammer (BreakerTellTime) and slams it down; the target (glowing red since the decision, BreakWarn) breaks on impact -
 // even if the player already left. It never breaks yellow platforms, the floor or its own platform.
 // Yellow platforms break by fixed rules instead (UpdateBreakConditions): the player stands on one YellowStandTime s, all the
 // enemies that started on it die, or a boss passes over / under / through it.
@@ -108,7 +108,7 @@ public partial class StageController
         if (e.breakTarget != null)
         {
             // Committed: rush to the platform end facing the target, wind up, swing; the target breaks on impact.
-            e.breakTarget.mesh.SetActive(Mathf.Repeat(Time.time * 10f, 1f) < 0.6f);
+            BreakWarn(e, dt);
             if (e.breakPhase == 0)
             {
                 float edge = e.dir > 0 ? e.plat.thetaEnd - CylMath.Rad(0.5f) : e.plat.thetaStart + CylMath.Rad(0.5f);
@@ -130,6 +130,7 @@ public partial class StageController
                 {
                     e.anim["Smash"].speed = 1f; // play the recovery from the impact frame
                     SmashPlatform(e.breakTarget);
+                    BreakWarnOff(e);
                     e.breakTarget = null;
                     e.breakCooldown = GameTuning.I.BreakerCooldown;
                 }
@@ -229,9 +230,37 @@ public partial class StageController
         return any;
     }
 
-    // A breaker killed mid-tell must not leave its target hidden by the blink.
-    static void CancelBreak(Enemy e)
+    // A breaker killed mid-tell (or cleared with its wave) takes its warning with it.
+    static void CancelBreak(Enemy e) => BreakWarnOff(e);
+
+    // The target glows red until the hammer lands: a copy of its mesh (all submeshes as one) puffed 0.03 out along the
+    // normals, in the king lap warning's translucent red, fading in and pulsing the same way (KingLapWarn*).
+    void BreakWarn(Enemy e, float dt)
     {
-        if (e.breakTarget != null && !e.breakTarget.broken) e.breakTarget.mesh.SetActive(true);
+        var g = GameTuning.I;
+        if (e.breakWarn == null)
+        {
+            var src = e.breakTarget.mesh.GetComponent<MeshFilter>();
+            if (src == null) return;
+            var m = Object.Instantiate(src.sharedMesh);
+            var vs = m.vertices; var ns = m.normals;
+            for (int i = 0; i < vs.Length; i++) vs[i] += ns[i] * 0.03f;
+            m.vertices = vs; m.SetTriangles(m.triangles, 0); m.subMeshCount = 1; m.RecalculateBounds();
+            e.breakWarnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0f));
+            e.breakWarn = Build.MeshObject("BreakWarn", e.breakTarget.mesh.transform, m, e.breakWarnMat); // rides a moving platform
+            e.breakWarn.transform.localPosition = Vector3.zero; e.breakWarn.transform.localRotation = Quaternion.identity; e.breakWarn.transform.localScale = Vector3.one;
+            e.breakWarnT = 0f;
+        }
+        e.breakWarnT += dt;
+        float pulse = 0.75f + 0.25f * Mathf.Sin(e.breakWarnT * Mathf.PI * 2f * g.KingLapWarnPulse);
+        var c = e.breakWarnMat.color; c.a = g.KingLapWarnAlpha * Mathf.Clamp01(e.breakWarnT / g.KingLapWarnFadeIn) * pulse;
+        e.breakWarnMat.color = c;
+    }
+
+    static void BreakWarnOff(Enemy e)
+    {
+        if (e.breakWarn == null) return;
+        Destroy(e.breakWarn.GetComponent<MeshFilter>().sharedMesh); Destroy(e.breakWarn); Destroy(e.breakWarnMat);
+        e.breakWarn = null;
     }
 }

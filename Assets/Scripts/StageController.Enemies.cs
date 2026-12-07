@@ -11,6 +11,7 @@ public partial class StageController
         public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor; public Transform shieldBone, spineBone, armBone; public float thrustT, thrustTime, thrustPush;
         // platform breaker: breakTargets = the normal platforms it may smash (level editor), breakTarget = the one being smashed
         public bool breaker; public System.Collections.Generic.List<Platform> breakTargets; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; // phase 0 rush to edge, 1 wind-up, 2 swing
+        public GameObject breakWarn; public Material breakWarnMat; public float breakWarnT; // red warning over breakTarget
         // back: shooter that fires away from the player. hitScale: hit/contact box size (king spider)
         // spider (state 0 walk, 1 climb, 2 hang, 3 drop; lift = height above baseY), absorb shield (state 0 idle, 1 spin,
         // 2 release; stored = shots held), charge shield (state 0 watch, 1 wind-up, 2 charge; chargeLeft = rad left)

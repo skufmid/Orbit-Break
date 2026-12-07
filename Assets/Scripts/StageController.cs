@@ -143,7 +143,7 @@ public partial class StageController : MonoBehaviour
 
     void SpawnWave(int wave)
     {
-        foreach (var e in enemies) Destroy(e.t.gameObject);
+        foreach (var e in enemies) { CancelBreak(e); Destroy(e.t.gameObject); }
         enemies.Clear();
         riders.Clear();
         king = null;

@@ -31,7 +31,7 @@ public partial class StageController
 
     void UpdateSpider(Enemy e, PlayerController player, World world, float dt)
     {
-        if (SpiderDodge(e, world, dt, GameTuning.I.SpiderClingMinTiers, GameTuning.I.SpiderClingMaxTiers)) { if (e.lift < 0.5f && TouchesPlayer(e.theta, e.baseY, player)) player.Damage("적과 충돌해 체력을 모두 소진했습니다."); }
+        if (SpiderDodge(e, world, dt, GameTuning.I.SpiderClingMinTiers, GameTuning.I.SpiderClingMaxTiers)) { if (e.lift < 0.5f && TouchesPlayer(e.theta, e.baseY, player)) player.Damage("You ran out of health colliding with an enemy."); }
         else UpdateWalker(e, player, world, dt); // patrol, falls with a smashed platform, contact damage
     }
 

@@ -185,7 +185,7 @@ public partial class StageController
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, feet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
         KingWebLine(e, e.lift > 0.01f ? feet : -1f);
         bool touching = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < halfArc && Mathf.Abs(player.Y - e.y) < g.EnemyContactY * e.hitScale;
-        if (touching) player.Damage("왕거미와 충돌했습니다.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
+        if (touching) player.Damage("Collided with the King Spider.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
     }
 
     // Web line straight up from its (upside-down) feet while it hangs; top < 0 hides it.

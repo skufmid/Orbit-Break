@@ -88,6 +88,6 @@ public partial class StageController
         e.shieldMat.color = e.turnTimer > 0f ? GameConstants.Hex(0xfbbf24) : e.shieldColor;
 
         if (TouchesPlayer(e.theta, e.y, player))
-            player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
+            player.Damage("You ran out of health colliding with an enemy.");
     }
 }

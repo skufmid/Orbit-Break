@@ -120,7 +120,7 @@ public partial class StageController
         float half = CylMath.Arc(g.BossContactArc); // (yellow platforms it passes break in UpdateBreakConditions)
 
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < half && player.Y >= b.y - g.BossContactBottom && player.Y <= b.y + g.BossContactTop)
-            player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
+            player.Damage("You ran out of health colliding with the boss.");
     }
 
     static void EndBossAttack(Boss b)
@@ -167,7 +167,7 @@ public partial class StageController
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));
         b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;
         if (Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) < CylMath.Arc(GameTuning.I.BossContactArc) && player.Y >= b.y - GameTuning.I.BossContactBottom && player.Y <= b.y + GameTuning.I.BossContactTop)
-            player.Damage("보스와 충돌해 체력을 모두 소진했습니다.");
+            player.Damage("You ran out of health colliding with the boss.");
     }
 
     // Falls straight down from under the boss; bursts on the first platform (or the ground) it reaches.

@@ -26,8 +26,8 @@ public partial class StageController : MonoBehaviour
     public bool GroundBossActive => boss != null && !boss.flying;
     public int BossHp => boss != null ? boss.hp : king != null ? king.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : king != null ? kingMaxHp : 0;
-    public string BannerText => heartTimer > 0f ? "하트가 부서졌습니다 — 스테이지 재시작" : lockedMsgTimer > 0f ? "모든 적을 처치하고 열쇠를 얻어야 합니다." : ExitOpen ? "문이 열렸습니다! 출구로 들어가세요"
-        : KeyState == KeyStage.Appeared ? "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다" : null;
+    public string BannerText => heartTimer > 0f ? Loc.T("The heart broke — restarting the stage") : lockedMsgTimer > 0f ? Loc.T("Defeat all enemies and get the key.") : ExitOpen ? Loc.T("The door is open! Head for the exit")
+        : KeyState == KeyStage.Appeared ? Loc.T("The key appeared! Grab it to open the door") : null;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
     float lockedMsgTimer;           // > 0: "locked door" banner showing (set when the player walks up to the locked door)
     bool atLockedDoor;              // player stood at the locked door last frame (the banner shows once per arrival)
@@ -86,7 +86,7 @@ public partial class StageController : MonoBehaviour
         shots.Clear();
         var player = PlayerController.Instance;
         player.Invuln = 0f; // the heart always costs its 1 HP, even right after another hit
-        player.Damage("하트가 부서졌습니다!", GameTuning.I.HeartBreakDamage);
+        player.Damage("The heart was broken!", GameTuning.I.HeartBreakDamage);
         if (player.Hp <= 0) heartTimer = 0f; // game over instead of a restart
     }
 
@@ -356,7 +356,7 @@ public partial class StageController : MonoBehaviour
         UpdateParticles(dt);
         UpdateSmashedPlatforms(dt);
         UpdateBreakConditions(player, dt);
-        if (world.SpikeAt(player.Theta, player.Y) != null) player.Damage("가시에 찔렸습니다.", GameTuning.I.SpikeDamage); // invuln frames as any hit
+        if (world.SpikeAt(player.Theta, player.Y) != null) player.Damage("Impaled by spikes.", GameTuning.I.SpikeDamage); // invuln frames as any hit
 
         // 7. Boss clear timer, key, exit door
         if (bossClearTimer > 0f)

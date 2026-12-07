@@ -126,7 +126,7 @@ public partial class StageController
                     SoundFX.Bomb();
                     Destroy(s.t.gameObject);
                     shots.RemoveAt(i);
-                    if (hit) player.Damage("보스의 폭탄에 피격되었습니다.");
+                    if (hit) player.Damage("Hit by the boss's bomb.");
                 }
                 continue;
             }
@@ -145,8 +145,8 @@ public partial class StageController
                 EnemyShotHitFx(s.theta, s.y, s.dir);
                 Destroy(s.t.gameObject);
                 shots.RemoveAt(i);
-                if (s.damage > 0) player.Damage("적의 에너지탄에 피격되었습니다.", s.damage);
-                else player.Damage("적의 에너지탄에 피격되었습니다.");
+                if (s.damage > 0) player.Damage("Hit by an enemy energy shot.", s.damage);
+                else player.Damage("Hit by an enemy energy shot.");
             }
         }
     }

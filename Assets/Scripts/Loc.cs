@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+public enum Lang { En, Ko }
+
+// Minimal localization. The English source string is the key (English is the default language): T(en) returns the
+// Korean text when the language is Korean and the table has it, otherwise the string itself.
+// New UI text = write it in English, add one row below.
+public static class Loc
+{
+    const string PrefKey = "orbit_breaker_lang";
+    static Lang? cur;
+
+    public static Lang Current => cur ??= (Lang)Mathf.Clamp(PlayerPrefs.GetInt(PrefKey, (int)Lang.En), 0, 1);
+    public static event Action Changed;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() { cur = null; Changed = null; } // domain reload may be off
+
+    public static void Set(Lang l)
+    {
+        bool changed = Current != l;
+        cur = l;
+        PlayerPrefs.SetInt(PrefKey, (int)l);
+        PlayerPrefs.Save();
+        if (changed) Changed?.Invoke();
+    }
+
+    // 일반 tab's "reset": language back to English. Later General rows reset themselves here too.
+    public static void ResetGeneral() => Set(Lang.En);
+
+    public static bool Has(string en) => Ko.ContainsKey(en);
+    public static string T(string en) => Current == Lang.Ko && Ko.TryGetValue(en, out var s) ? s : en;
+
+    static readonly Dictionary<string, string> Ko = new Dictionary<string, string>
+    {
+        // HUD
+        ["HP"] = "체력", ["SCORE"] = "점수", ["STAGE"] = "스테이지", ["ENEMIES"] = "남은 적", ["EXIT"] = "출구", ["KEY"] = "열쇠",
+        ["BOSS"] = "보스전", ["OPEN"] = "열림", ["LOCKED"] = "닫힘",
+        ["II Pause"] = "II 일시정지", ["♪ Sound"] = "♪ 소리", ["♪ Muted"] = "♪ 음소거",
+        // banners (StageController.BannerText)
+        ["The heart broke — restarting the stage"] = "하트가 부서졌습니다 — 스테이지 재시작",
+        ["Defeat all enemies and get the key."] = "모든 적을 처치하고 열쇠를 얻어야 합니다.",
+        ["The door is open! Head for the exit"] = "문이 열렸습니다! 출구로 들어가세요",
+        ["The key appeared! Grab it to open the door"] = "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다",
+        // start / pause / game over
+        ["TEMP TEST · STAGE SELECT"] = "임시 테스트용 · 스테이지 선택",
+        ["START GAME"] = "게임 시작", ["Settings"] = "설정",
+        ["Paused"] = "일시정지", ["Catch your breath. Every shot on the cylinder is frozen."] = "잠시 숨을 고르세요. 원기둥 위의 탄환들은 멈춰 있습니다.",
+        ["RESUME"] = "계속하기", ["Restart from the beginning"] = "처음부터 다시하기",
+        ["MISSION FAILED"] = "작전 실패", ["You ran out of health on the cylinder."] = "원기둥 위에서 체력을 모두 소진했습니다.",
+        ["FINAL SCORE"] = "최종 점수", ["BEST / STAGE"] = "최고 기록 / 웨이브", ["TRY AGAIN"] = "다시 도전",
+        // game-over reasons (Damage(...) texts)
+        ["Hit by your own shot that came around the cylinder!"] = "원기둥을 돌아온 내 투사체에 피격되었습니다!",
+        ["You ran out of health colliding with the boss."] = "보스와 충돌해 체력을 모두 소진했습니다.",
+        ["You ran out of health colliding with an enemy."] = "적과 충돌해 체력을 모두 소진했습니다.",
+        ["The heart was broken!"] = "하트가 부서졌습니다!",
+        ["Impaled by spikes."] = "가시에 찔렸습니다.",
+        ["Hit by the boss's bomb."] = "보스의 폭탄에 피격되었습니다.",
+        ["Hit by an enemy energy shot."] = "적의 에너지탄에 피격되었습니다.",
+        ["Collided with the King Spider."] = "왕거미와 충돌했습니다.",
+        ["Hit by a laser drone's beam."] = "레이저 드론의 레이저에 피격되었습니다.",
+        // settings window
+        ["Close"] = "닫기", ["General"] = "일반", ["Graphics"] = "그래픽", ["Sound"] = "소리", ["Keys"] = "키 변경",
+        ["Coming soon"] = "준비 중", ["Language"] = "언어",
+        ["Reset general settings"] = "일반 설정 초기화", ["Reset"] = "초기화",
+        ["Reset general settings? The language goes back to English."] = "일반 설정을 초기화할까요? 언어가 영어로 돌아갑니다.",
+        ["Yes"] = "예", ["No"] = "아니오",
+    };
+}

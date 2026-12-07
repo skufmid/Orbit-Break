@@ -64,7 +64,7 @@ public partial class StageController
         e.shieldMat.color = e.stored > 0 ? GameConstants.Hex(0xc084fc) : e.shieldColor;
 
         if (TouchesPlayer(e.theta, e.y, player))
-            player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
+            player.Damage("You ran out of health colliding with an enemy.");
     }
 
     void UpdateChargeShield(Enemy e, PlayerController player, World world, float dt)

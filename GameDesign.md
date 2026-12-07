@@ -172,6 +172,8 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 | `Assets/OrbitFX` | 파티클 키트(`README.md`). 셰이더 `OrbitFX/Particle`·`OrbitFX/Dissolve`, 런타임 `OrbitFX.Spawn`·`OrbitFXDissolve`·`OrbitFXKey`, 에디터 `OrbitFXBuilder`(Tools > OrbitFX, `Resources/OrbitFX` 프리팹이 없으면 다시 만듦) |
 | `CameraFollow` | 원기둥 둘레를 따라가는 카메라 |
 | `GameUI` | HUD(체력 게이지 포함), 보스 체력바, 배너, 시작(제목·게임 시작 버튼만)·일시정지·게임오버 화면 (uGUI, 코드로 생성). **임시 테스트 기능(모든 빌드, 화면에 "임시 테스트용 · 스테이지 선택" 표기, 출시 전 `GameConstants.ShowTestStagePicker = false`로 끌 것)**: 시작 화면의 "스테이지 − 1-1 +" 선택기로 원하는 스테이지(TEST, 1~50)에서 바로 시작. 1-1에서 −를 누르면 TEST(새 적 시험용, `Stage_TEST` 에셋, 클리어하면 1-1로) (`StageController.JumpToStage`) |
+| `GameUI.Settings` | 설정 창(시작·일시정지 화면의 "Settings" 버튼, Esc/닫기로 닫음, 열려 있는 동안 발사 입력 차단). 탭 4개: General / Graphics / Sound / Keys (General만 내용 있음: 언어 English/한국어, "Reset general settings" 예/아니오 확인. 나머지는 "Coming soon"). 탭을 채우려면 `BuildSettings`의 빌더 배열에 메서드를 넣고 `SettingsRow`로 행을 추가 |
+| `Loc` | 최소 현지화. **기본 언어는 영어, 한국어는 설정에서 바꾸는 선택지**(PlayerPrefs `orbit_breaker_lang`, 일반 설정 초기화 → 영어). 코드에는 영어 원문을 쓰고 `Loc.T("English")`가 한국어 표의 번역(`Ko` 사전)을 돌려준다. 표에 없으면 원문 그대로. 새 UI 문구 = 영어로 쓰고 `Loc.cs`에 한 줄 추가. 언어를 바꾸면 `GameUI.RefreshLoc`가 즉시 다시 적용 |
 | `SoundFX` | 효과음을 코드로 합성 (오디오 파일 없음), 음소거 |
 | `Editor/OrbitSceneSetup` | 머티리얼과 Main 씬 재생성 메뉴 |
 

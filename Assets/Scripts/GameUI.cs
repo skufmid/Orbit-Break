@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 // Port of the HTML overlay UI (#hud, boss hud, banner, modals). Built in code at startup.
 // No radar (dropped by decision). Text uses legacy UI.Text with an OS font because the default font has no Korean.
-public class GameUI : MonoBehaviour
+public partial class GameUI : MonoBehaviour
 {
     const string BestKey = "orbit_breaker_best";
 
@@ -33,6 +33,8 @@ public class GameUI : MonoBehaviour
     float flashT;
     int lastHp = -1, lastScore = -1, lastEnemies = -1; string lastStage, lastExit;
     GameState shown = (GameState)(-1);
+    readonly System.Collections.Generic.List<(Text t, string ko)> tr = new System.Collections.Generic.List<(Text, string)>(); // every Label with its Korean source text
+    string lastReason;
 
     void Awake()
     {
@@ -47,6 +49,7 @@ public class GameUI : MonoBehaviour
             es.AddComponent<InputSystemUIInputModule>();
         }
         BuildUI();
+        Loc.Changed += RefreshLoc;
     }
 
     void Start()
@@ -56,7 +59,7 @@ public class GameUI : MonoBehaviour
         gm.GameOver += OnGameOver;
     }
 
-    void OnDestroy() { if (gm != null) gm.GameOver -= OnGameOver; }
+    void OnDestroy() { Loc.Changed -= RefreshLoc; if (gm != null) gm.GameOver -= OnGameOver; }
 
     // ---------- per-frame ----------
 
@@ -64,7 +67,8 @@ public class GameUI : MonoBehaviour
     {
         if (gm == null) return;
         var kb = Keyboard.current;
-        if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) TogglePause();
+        if (kb != null && kb.escapeKey.wasPressedThisFrame) { if (settingsOpen) CloseSettings(); else TogglePause(); }
+        else if (kb != null && kb.pKey.wasPressedThisFrame && !settingsOpen) TogglePause();
 
         if (gm.State != shown)
         {
@@ -84,11 +88,11 @@ public class GameUI : MonoBehaviour
         {
             if (sc.StageLabel != lastStage) stageT.text = lastStage = sc.StageLabel;
             if (sc.EnemiesRemaining != lastEnemies) enemiesT.text = (lastEnemies = sc.EnemiesRemaining).ToString();
-            string exit = sc.IsBossStage ? "보스전" : sc.ExitOpen ? "열림" : "닫힘";
+            string exit = sc.IsBossStage ? "BOSS" : sc.ExitOpen ? "OPEN" : "LOCKED";
             if (exit != lastExit)
             {
                 lastExit = exit;
-                exitT.text = exit;
+                exitT.text = Loc.T(exit);
                 exitT.color = sc.IsBossStage ? C(0xf43f5e) : sc.ExitOpen ? C(0x10b981) : C(0x94a3b8);
             }
             bool boss = sc.BossActive;
@@ -166,7 +170,7 @@ public class GameUI : MonoBehaviour
     {
         debugStage = Mathf.Clamp(debugStage + d, GameConstants.TestStage, GameConstants.DebugMaxStage);
         var i = GameManager.GetStageInfo(debugStage);
-        debugStageT.text = "스테이지  " + (i.isBoss ? i.label + " BOSS" : i.label);
+        debugStageT.text = Loc.T("STAGE") + "  " + (i.isBoss ? i.label + " BOSS" : i.label);
     }
 
     void Restart()
@@ -177,14 +181,15 @@ public class GameUI : MonoBehaviour
     void ToggleMute()
     {
         SoundFX.Muted = !SoundFX.Muted;
-        muteT.text = SoundFX.Muted ? "♪ 음소거" : "♪ 소리";
+        muteT.text = Loc.T(SoundFX.Muted ? "♪ Muted" : "♪ Sound");
     }
 
     void OnGameOver(string reason)
     {
         int best = PlayerPrefs.GetInt(BestKey, 0);
         if (gm.Score > best) { best = gm.Score; PlayerPrefs.SetInt(BestKey, best); PlayerPrefs.Save(); }
-        finalReason.text = reason;
+        lastReason = reason;
+        finalReason.text = Loc.T(reason);
         finalScore.text = gm.Score.ToString();
         finalBest.text = $"{best} (Stage {GameManager.GetStageInfo(gm.Stage).label})";
     }
@@ -258,7 +263,7 @@ public class GameUI : MonoBehaviour
     Text Label(Transform parent, string text, int size, Color col, FontStyle style = FontStyle.Normal, TextAnchor align = TextAnchor.MiddleLeft)
     {
         var t = Node("Text", parent).gameObject.AddComponent<Text>();
-        t.font = font; t.text = text; t.fontSize = size; t.color = col; t.fontStyle = style; t.alignment = align;
+        t.font = font; t.text = Loc.T(text); tr.Add((t, text)); t.fontSize = size; t.color = col; t.fontStyle = style; t.alignment = align;
         t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
         t.supportRichText = true; t.raycastTarget = false; t.lineSpacing = 1.15f;
         return t;
@@ -332,6 +337,7 @@ public class GameUI : MonoBehaviour
         banner = Pill(root, "StageBanner", -132, C(0x10b981, 0.92f), "", C(0x06281e), 13, out bannerT);
         BuildBossHud(root);
         BuildOverlays(root);
+        BuildSettings(root); // last: drawn over the start and pause screens
         banner.SetActive(false); bossHud.SetActive(false);
     }
 
@@ -356,20 +362,20 @@ public class GameUI : MonoBehaviour
 
         var hp = Node("Hp", panel);
         Layout<VerticalLayoutGroup>(hp.gameObject, 4);
-        Label(hp, "체력", 11, C(0x94a3b8), FontStyle.Bold);
+        Label(hp, "HP", 11, C(0x94a3b8), FontStyle.Bold);
         var bar = Node("HpBar", hp);
         Panel(bar, C(0x1e293b, 0.9f), 5);
         Size(bar.gameObject, 110, 12);
         var hf = Rt("Fill", bar, Vector2.zero, Vector2.one, new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
         Panel(hf, C(0xf43f5e), 5);
         hpFill = hf;
-        scoreT = Stat(panel, "점수", "0");
-        stageT = Stat(panel, "스테이지", "1-1");
-        enemiesT = Stat(panel, "남은 적", "0");
-        exitT = Stat(panel, "출구", "닫힘", 15);
+        scoreT = Stat(panel, "SCORE", "0");
+        stageT = Stat(panel, "STAGE", "1-1");
+        enemiesT = Stat(panel, "ENEMIES", "0");
+        exitT = Stat(panel, "EXIT", "LOCKED", 15);
         var key = Node("KeyStat", panel);
         Layout<VerticalLayoutGroup>(key.gameObject, 2);
-        Label(key, "열쇠", 11, C(0x94a3b8), FontStyle.Bold);
+        Label(key, "KEY", 11, C(0x94a3b8), FontStyle.Bold);
         keyIcon = Node("KeyIcon", key).gameObject.AddComponent<RawImage>();
         keyIcon.raycastTarget = false;
         keyIcon.texture = KeyLocked;
@@ -379,8 +385,8 @@ public class GameUI : MonoBehaviour
         var actions = Rt("HudActions", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12), Vector2.zero);
         Layout<HorizontalLayoutGroup>(actions.gameObject, 8);
         Fit(actions.gameObject);
-        var pause = MakeButton(actions, "PauseBtn", "II 일시정지", C(0x0f172a, 0.85f), C(0xe2e8f0), 13, TogglePause);
-        var mute = MakeButton(actions, "MuteBtn", "♪ 소리", C(0x0f172a, 0.85f), C(0xe2e8f0), 13, ToggleMute);
+        var pause = MakeButton(actions, "PauseBtn", "II Pause", C(0x0f172a, 0.85f), C(0xe2e8f0), 13, TogglePause);
+        var mute = MakeButton(actions, "MuteBtn", "♪ Sound", C(0x0f172a, 0.85f), C(0xe2e8f0), 13, ToggleMute);
         muteT = mute.GetComponentInChildren<Text>();
         Size(pause.gameObject, 110, 36); Size(mute.gameObject, 96, 36);
     }
@@ -413,7 +419,7 @@ public class GameUI : MonoBehaviour
         Pad(card, 12);
         if (DebugOn)
         {
-            var cap = Label(card, "임시 테스트용 · 스테이지 선택", 12, C(0x94a3b8), FontStyle.Bold, TextAnchor.MiddleCenter);
+            var cap = Label(card, "TEMP TEST · STAGE SELECT", 12, C(0x94a3b8), FontStyle.Bold, TextAnchor.MiddleCenter);
             cap.name = "TestStageCaption";
             Size(cap.gameObject, -1, 18);
             Pad(card, 4);
@@ -434,40 +440,44 @@ public class GameUI : MonoBehaviour
             ShiftDebugStage(0);
             Pad(card, 10);
         }
-        PrimaryButton(card, "게임 시작", StartGame);
+        PrimaryButton(card, "START GAME", StartGame);
+        Pad(card, 10);
+        Size(MakeButton(card, "SettingsBtn", "Settings", C(0x0f172a, 0.85f), C(0xe2e8f0), 14, OpenSettings).gameObject, -1, 44);
 
         // pause
         card = Overlay(root, "PauseOverlay", out pauseO);
         Badge(card, "PAUSED", C(0x38bdf8));
-        Title(card, "일시정지");
-        Para(card, "잠시 숨을 고르세요. 원기둥 위의 탄환들은 멈춰 있습니다.");
-        PrimaryButton(card, "계속하기", TogglePause);
+        Title(card, "Paused");
+        Para(card, "Catch your breath. Every shot on the cylinder is frozen.");
+        PrimaryButton(card, "RESUME", TogglePause);
         Pad(card, 10);
-        var rb = MakeButton(card, "RestartFromPause", "처음부터 다시하기", C(0x0f172a, 0.85f), C(0xe2e8f0), 14, Restart);
+        Size(MakeButton(card, "SettingsBtn", "Settings", C(0x0f172a, 0.85f), C(0xe2e8f0), 14, OpenSettings).gameObject, -1, 44);
+        Pad(card, 10);
+        var rb = MakeButton(card, "RestartFromPause", "Restart from the beginning", C(0x0f172a, 0.85f), C(0xe2e8f0), 14, Restart);
         Size(rb.gameObject, -1, 44);
 
         // game over
         card = Overlay(root, "GameOverOverlay", out overO);
         Badge(card, "GAME OVER", C(0xf43f5e));
-        Title(card, "작전 실패");
-        finalReason = Para(card, "원기둥 위에서 체력을 모두 소진했습니다.");
+        Title(card, "MISSION FAILED");
+        finalReason = Para(card, "You ran out of health on the cylinder.");
         var res = Node("Results", card);
         var gl = res.gameObject.AddComponent<GridLayoutGroup>();
         gl.cellSize = new Vector2(207, 84); gl.spacing = new Vector2(10, 10); gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 2;
-        finalScore = Result(res, "최종 점수", C(0xf8fafc));
-        finalBest = Result(res, "최고 기록 / 웨이브", C(0x38bdf8));
+        finalScore = Result(res, "FINAL SCORE", C(0xf8fafc));
+        finalBest = Result(res, "BEST / STAGE", C(0x38bdf8));
         Pad(card, 20);
-        PrimaryButton(card, "다시 도전", Restart);
+        PrimaryButton(card, "TRY AGAIN", Restart);
 
         startO.SetActive(false); pauseO.SetActive(false); overO.SetActive(false);
     }
 
-    Transform Overlay(Transform root, string name, out GameObject go)
+    Transform Overlay(Transform root, string name, out GameObject go, float width = 480)
     {
         var rt = Node(name, root);
         Panel(rt, C(0x060a14, 0.82f), 0).raycastTarget = true; // blocks clicks to the game
         go = rt.gameObject;
-        var card = Rt("Card", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(480, 0));
+        var card = Rt("Card", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, 0));
         Panel(card, C(0x0d1426, 0.98f), 20, true, C(0x38bdf8, 0.35f));
         Layout<VerticalLayoutGroup>(card.gameObject, 0, 28, 28, TextAnchor.UpperCenter, true);
         Fit(card.gameObject, false, true);

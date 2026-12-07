@@ -66,7 +66,7 @@ public partial class StageController
             }
             else if (e.laserState == 2)
             {
-                if (LaserHitsPlayer(e, player)) player.Damage("레이저 드론의 레이저에 피격되었습니다.");
+                if (LaserHitsPlayer(e, player)) player.Damage("Hit by a laser drone's beam.");
                 if (e.laserTimer <= 0f)
                 {
                     Destroy(e.beam.gameObject);
@@ -82,7 +82,7 @@ public partial class StageController
         // Holds position while attacking (the beam is parented to it).
         if (e.laserState == 0) e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
         if (TouchesPlayer(e.theta, e.y, player))
-            player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
+            player.Damage("You ran out of health colliding with an enemy.");
     }
 
     // Warning line or beam along the locked path: vertical = one bar (passes through platforms), horizontal = arc segments.

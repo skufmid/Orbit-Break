@@ -155,7 +155,7 @@ public partial class StageController
         if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, null, out var landedOn) && landedOn != null) e.plat = landedOn;
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
         if (TouchesPlayer(e.theta, e.y, player))
-            player.Damage("적과 충돌해 체력을 모두 소진했습니다.");
+            player.Damage("You ran out of health colliding with an enemy.");
     }
 
     void SmashPlatform(Platform p)

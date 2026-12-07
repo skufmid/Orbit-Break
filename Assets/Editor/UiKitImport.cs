@@ -1,0 +1,35 @@
+using UnityEditor;
+using UnityEngine;
+
+// Import settings for the UI kit in Assets/Resources/UIKit: sprites (9-slice borders for rows and small buttons),
+// and the Orbitron fonts with OS fallbacks so Korean (and the ♪ ▼ glyphs) draw with a system font.
+public class UiKitImport : AssetPostprocessor
+{
+    const string Dir = "Assets/Resources/UIKit/";
+
+    void OnPreprocessTexture()
+    {
+        if (!assetPath.StartsWith(Dir)) return;
+        var ti = (TextureImporter)assetImporter;
+        ti.textureType = TextureImporterType.Sprite;
+        ti.spriteImportMode = SpriteImportMode.Single;
+        ti.mipmapEnabled = false;
+        ti.alphaIsTransparency = true;
+        ti.maxTextureSize = 2048;
+        ti.textureCompression = TextureImporterCompression.Uncompressed;
+        ti.filterMode = FilterMode.Bilinear;
+        ti.spritePixelsPerUnit = 100f;
+        string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+        if (n.StartsWith("ROW_")) ti.spriteBorder = new Vector4(90, 70, 90, 70);
+        else if (n.StartsWith("SMALLBTN_")) ti.spriteBorder = new Vector4(70, 55, 70, 55);
+        else ti.spriteBorder = Vector4.zero;
+    }
+
+    void OnPreprocessAsset()
+    {
+        if (!assetPath.StartsWith(Dir) || !(assetImporter is TrueTypeFontImporter f)) return;
+        var names = new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" };
+        if (f.fontNames != null && f.fontNames.Length == names.Length) return;
+        f.fontNames = names;
+    }
+}

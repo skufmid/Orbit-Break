@@ -31,7 +31,8 @@ public static class Loc
     public static void ResetGeneral() => Set(Lang.En);
 
     public static bool Has(string en) => Ko.ContainsKey(en);
-    public static string T(string en) => Current == Lang.Ko && Ko.TryGetValue(en, out var s) ? s : en;
+    // A "|context" suffix tells apart two uses of one English word ("EXIT" door vs "EXIT|menu"); it is never shown.
+    public static string T(string en) => Current == Lang.Ko && Ko.TryGetValue(en, out var s) ? s : en.Contains("|") ? en.Substring(0, en.IndexOf('|')) : en;
 
     static readonly Dictionary<string, string> Ko = new Dictionary<string, string>
     {
@@ -67,6 +68,8 @@ public static class Loc
         ["Reset general settings"] = "일반 설정 초기화", ["Reset"] = "초기화",
         ["Reset general settings? The language goes back to English."] = "일반 설정을 초기화할까요? 언어가 영어로 돌아갑니다.",
         ["Yes"] = "예", ["No"] = "아니오",
+        ["PAUSE"] = "일시정지", ["RESTART"] = "다시 시작", ["OPTIONS"] = "설정", ["EXIT|menu"] = "종료", ["CLOSE"] = "닫기", ["SETTINGS"] = "설정",
+        ["GAME OVER"] = "게임 오버", ["CAUSE OF DEATH"] = "사망 원인", ["STAGE REACHED"] = "도달 스테이지", ["BEST STAGE"] = "최고 스테이지",
         ["Resolution"] = "해상도", ["Frame limit (VSync off)"] = "프레임 제한 (수직동기화 꺼짐)", ["Unlimited"] = "무제한",
         ["VSync"] = "수직동기화", ["On"] = "켜짐", ["Off"] = "꺼짐",
         ["Reset graphics settings"] = "그래픽 설정 초기화",

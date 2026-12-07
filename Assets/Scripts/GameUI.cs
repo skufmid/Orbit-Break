@@ -10,7 +10,7 @@ using UnityEngine.UI;
 // No radar (dropped by decision). Text uses legacy UI.Text with an OS font because the default font has no Korean.
 public partial class GameUI : MonoBehaviour
 {
-    const string BestKey = "orbit_breaker_best";
+    const string BestKey = "orbit_breaker_best_stage";
 
     // HUD key icons (Assets/Art/UI/Key), set on the Game object in Main.unity: not appeared / appeared / taken.
     public Texture2D KeyLocked, KeyAppeared, KeyCollected;
@@ -21,8 +21,10 @@ public partial class GameUI : MonoBehaviour
     Texture2D radial;
     GameManager gm; PlayerController player; StageController sc;
 
-    RectTransform hpFill;
-    Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalScore, finalBest;
+    Image[] hpCells;
+    int hpPer;
+    Button startBtn, resumeBtn;
+    Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalStage, finalBest;
     GameObject banner, bossHud, startO, pauseO, overO;
     RectTransform bossFill;
     RawImage flash;
@@ -40,7 +42,7 @@ public partial class GameUI : MonoBehaviour
     {
         if (KeyLocked == null || KeyAppeared == null || KeyCollected == null)
             throw new MissingReferenceException("[OrbitBreaker] GameUI에 열쇠 아이콘(Assets/Art/UI/Key)이 지정되지 않았습니다.");
-        font = Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
+        font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Bold") ?? Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
         MakeSprites();
         if (FindFirstObjectByType<EventSystem>() == null)
         {
@@ -76,12 +78,16 @@ public partial class GameUI : MonoBehaviour
             startO.SetActive(shown == GameState.Start);
             pauseO.SetActive(shown == GameState.Paused);
             overO.SetActive(shown == GameState.GameOver);
+            if (!settingsOpen) SelectFirst();
         }
+        // a selected button must not react to Space/Enter while playing (Space is jump)
+        if (gm.State == GameState.Playing && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)
+            EventSystem.current.SetSelectedGameObject(null);
 
         if (player != null && player.Hp != lastHp)
         {
             lastHp = player.Hp;
-            hpFill.anchorMax = new Vector2(Mathf.Clamp01(lastHp / (float)GameTuning.I.MaxHp), 1f);
+            for (int i = 0; i < hpCells.Length; i++) hpCells[i].sprite = K(lastHp > i * hpPer ? "HP_Cell_On" : "HP_Cell_Off");
         }
         if (gm.Score != lastScore) scoreT.text = (lastScore = gm.Score).ToString();
         if (sc != null)
@@ -173,6 +179,23 @@ public partial class GameUI : MonoBehaviour
         debugStageT.text = Loc.T("STAGE") + "  " + (i.isBoss ? i.label + " BOSS" : i.label);
     }
 
+    // keyboard/gamepad: the menu opens with its first button selected (not game over: mashed jump keys would restart at once)
+    void SelectFirst()
+    {
+        if (EventSystem.current == null) return;
+        var b = shown == GameState.Start ? startBtn : shown == GameState.Paused ? resumeBtn : null;
+        EventSystem.current.SetSelectedGameObject(b != null ? b.gameObject : null);
+    }
+
+    void ExitGame()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
     void Restart()
     {
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -187,12 +210,14 @@ public partial class GameUI : MonoBehaviour
     void OnGameOver(string reason)
     {
         int best = PlayerPrefs.GetInt(BestKey, 0);
-        if (gm.Score > best) { best = gm.Score; PlayerPrefs.SetInt(BestKey, best); PlayerPrefs.Save(); }
+        if (gm.Stage > best) { best = gm.Stage; PlayerPrefs.SetInt(BestKey, best); PlayerPrefs.Save(); }
         lastReason = reason;
         finalReason.text = Loc.T(reason);
-        finalScore.text = gm.Score.ToString();
-        finalBest.text = $"{best} (Stage {GameManager.GetStageInfo(gm.Stage).label})";
+        finalStage.text = StageText(gm.Stage);
+        finalBest.text = StageText(best);
     }
+
+    static string StageText(int stage) => GameManager.GetStageInfo(stage).label.Replace("-", " - ");
 
     // ---------- sprites ----------
 
@@ -301,20 +326,6 @@ public partial class GameUI : MonoBehaviour
         return Label(rt, value, valueSize, C(0xf8fafc), FontStyle.Bold);
     }
 
-    Button MakeButton(Transform parent, string name, string text, Color bg, Color fg, int fontSize, UnityEngine.Events.UnityAction onClick, bool border = true)
-    {
-        var rt = Node(name, parent);
-        var img = Panel(rt, bg, 10, border, C(0x94a3b8, 0.3f));
-        img.raycastTarget = true;
-        var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = img;
-        b.colors = new ColorBlock { normalColor = Color.white, highlightedColor = new Color(1.25f, 1.25f, 1.25f), pressedColor = new Color(0.8f, 0.8f, 0.8f), selectedColor = Color.white, disabledColor = Color.gray, colorMultiplier = 1f, fadeDuration = 0.08f };
-        b.onClick.AddListener(onClick);
-        var t = Label(rt, text, fontSize, fg, FontStyle.Bold, TextAnchor.MiddleCenter);
-        var tr = (RectTransform)t.transform; tr.offsetMin = new Vector2(12, 6); tr.offsetMax = new Vector2(-12, -6);
-        return b;
-    }
-
     // ---------- construction ----------
 
     void BuildUI()
@@ -355,40 +366,55 @@ public partial class GameUI : MonoBehaviour
 
     void BuildHud(Transform root)
     {
-        var panel = Rt("HudPanel", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), Vector2.zero);
-        Panel(panel, C(0x0a101e, 0.72f), 12, true, C(0x38bdf8, 0.25f));
-        Layout<HorizontalLayoutGroup>(panel.gameObject, 16, 14, 10);
-        Fit(panel.gameObject);
+        var col = Rt("HudLeft", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), Vector2.zero);
+        Layout<VerticalLayoutGroup>(col.gameObject, 6);
+        Fit(col.gameObject);
 
-        var hp = Node("Hp", panel);
-        Layout<VerticalLayoutGroup>(hp.gameObject, 4);
-        Label(hp, "HP", 11, C(0x94a3b8), FontStyle.Bold);
-        var bar = Node("HpBar", hp);
-        Panel(bar, C(0x1e293b, 0.9f), 5);
-        Size(bar.gameObject, 110, 12);
-        var hf = Rt("Fill", bar, Vector2.zero, Vector2.one, new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
-        Panel(hf, C(0xf43f5e), 5);
-        hpFill = hf;
-        scoreT = Stat(panel, "SCORE", "0");
-        stageT = Stat(panel, "STAGE", "1-1");
-        enemiesT = Stat(panel, "ENEMIES", "0");
-        exitT = Stat(panel, "EXIT", "LOCKED", 15);
-        var key = Node("KeyStat", panel);
+        // health: one cell per EnemyDamage hit points (a hit takes one cell)
+        hpPer = Mathf.Max(1, GameTuning.I.EnemyDamage);
+        hpCells = new Image[Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20)];
+        var hp = Node("HpPanel", col);
+        Panel(hp, C(0x0a101e, 0.72f), 10, true, C(0x38bdf8, 0.35f));
+        Layout<VerticalLayoutGroup>(hp.gameObject, 4, 12, 8);
+        Label(hp, "HP", 11, C(0x7dd3fc), FontStyle.Bold);
+        var cells = Node("Cells", hp);
+        Layout<HorizontalLayoutGroup>(cells.gameObject, 3);
+        for (int i = 0; i < hpCells.Length; i++)
+        {
+            var c = Node("Cell", cells);
+            hpCells[i] = KitImage(c, "HP_Cell_On");
+            Size(c.gameObject, 28, 18);
+        }
+
+        var stats = Node("StatsPanel", col);
+        Panel(stats, C(0x0a101e, 0.72f), 10, true, C(0x38bdf8, 0.35f));
+        Layout<HorizontalLayoutGroup>(stats.gameObject, 16, 12, 8);
+        scoreT = Stat(stats, "SCORE", "0");
+        enemiesT = Stat(stats, "ENEMIES", "0");
+        exitT = Stat(stats, "EXIT", "LOCKED", 15);
+        var key = Node("KeyStat", stats);
         Layout<VerticalLayoutGroup>(key.gameObject, 2);
-        Label(key, "KEY", 11, C(0x94a3b8), FontStyle.Bold);
+        Label(key, "KEY", 11, C(0x7dd3fc), FontStyle.Bold);
         keyIcon = Node("KeyIcon", key).gameObject.AddComponent<RawImage>();
         keyIcon.raycastTarget = false;
         keyIcon.texture = KeyLocked;
         Size(keyIcon.gameObject, 26, 26);
         keyStat = key.gameObject;
 
+        // stage plate, top centre
+        var plate = Rt("StagePlate", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(210, 60));
+        KitImage(plate, "TITLE_Plate");
+        Layout<HorizontalLayoutGroup>(plate.gameObject, 8, 0, 0, TextAnchor.MiddleCenter);
+        stageT = Label(plate, "1-1", 22, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleCenter);
+        stageT.horizontalOverflow = HorizontalWrapMode.Overflow;
+        Label(plate, "STAGE", 11, C(0x7dd3fc), FontStyle.Bold, TextAnchor.MiddleCenter).horizontalOverflow = HorizontalWrapMode.Overflow;
+
         var actions = Rt("HudActions", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12), Vector2.zero);
         Layout<HorizontalLayoutGroup>(actions.gameObject, 8);
         Fit(actions.gameObject);
-        var pause = MakeButton(actions, "PauseBtn", "II Pause", C(0x0f172a, 0.85f), C(0xe2e8f0), 13, TogglePause);
-        var mute = MakeButton(actions, "MuteBtn", "♪ Sound", C(0x0f172a, 0.85f), C(0xe2e8f0), 13, ToggleMute);
+        SmallBtn(actions, "PauseBtn", "II Pause", TogglePause, 124, 40, 12, false);
+        var mute = SmallBtn(actions, "MuteBtn", "♪ Sound", ToggleMute, 112, 40, 12, false);
         muteT = mute.GetComponentInChildren<Text>();
-        Size(pause.gameObject, 110, 36); Size(mute.gameObject, 96, 36);
     }
 
     void BuildBossHud(Transform root)
@@ -412,117 +438,78 @@ public partial class GameUI : MonoBehaviour
 
     void BuildOverlays(Transform root)
     {
+        float cw;
         // start
-        Transform card = Overlay(root, "StartOverlay", out startO);
-        Badge(card, "3D CYLINDRICAL RUN & GUN", C(0x38bdf8));
-        Title(card, "ORBIT BREAKER");
-        Pad(card, 12);
+        var card = KitPanel(root, "StartOverlay", out startO, "ORBIT BREAKER", 660, out cw);
+        Label(card, "3D CYLINDRICAL RUN & GUN", 12, C(0x7dd3fc), FontStyle.Bold, TextAnchor.MiddleCenter).horizontalOverflow = HorizontalWrapMode.Overflow;
+        Pad(card, 14);
         if (DebugOn)
         {
-            var cap = Label(card, "TEMP TEST · STAGE SELECT", 12, C(0x94a3b8), FontStyle.Bold, TextAnchor.MiddleCenter);
+            var cap = Label(card, "TEMP TEST · STAGE SELECT", 11, C(0x94a3b8), FontStyle.Bold, TextAnchor.MiddleCenter);
             cap.name = "TestStageCaption";
-            Size(cap.gameObject, -1, 18);
-            Pad(card, 4);
+            Size(cap.gameObject, cw, 16);
             var row = Node("DebugStage", card);
             Layout<HorizontalLayoutGroup>(row.gameObject, 8, 0, 0, TextAnchor.MiddleCenter);
-            Size(row.gameObject, -1, 40);
-            var minus = MakeButton(row, "StageMinus", "−", C(0x0f172a, 0.85f), C(0xe2e8f0), 18, () => ShiftDebugStage(-1));
-            Size(minus.gameObject, 48, 40);
-            debugStageT = Label(row, "", 15, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
+            Size(row.gameObject, cw, 40);
+            SmallBtn(row, "StageMinus", "−", () => ShiftDebugStage(-1), 56, 36, 16);
+            debugStageT = Label(row, "", 14, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
             Size(debugStageT.gameObject, 200, 40);
-            var plus = MakeButton(row, "StagePlus", "+", C(0x0f172a, 0.85f), C(0xe2e8f0), 18, () => ShiftDebugStage(1));
-            Size(plus.gameObject, 48, 40);
+            SmallBtn(row, "StagePlus", "+", () => ShiftDebugStage(1), 56, 36, 16);
 #if UNITY_EDITOR
             // Level Editor's "Play this stage" presets the picker for the next Play.
             int pick = UnityEditor.SessionState.GetInt("OrbitBreaker.PlayStage", -1);
             if (pick >= GameConstants.TestStage) { debugStage = pick; UnityEditor.SessionState.EraseInt("OrbitBreaker.PlayStage"); }
 #endif
             ShiftDebugStage(0);
-            Pad(card, 10);
+            Pad(card, 8);
         }
-        PrimaryButton(card, "START GAME", StartGame);
-        Pad(card, 10);
-        Size(MakeButton(card, "SettingsBtn", "Settings", C(0x0f172a, 0.85f), C(0xe2e8f0), 14, OpenSettings).gameObject, -1, 44);
+        startBtn = KitBtn(card, "StartBtn", "START GAME", StartGame, 360, 77);
+        KitBtn(card, "OptionsBtn", "OPTIONS", OpenSettings, 360, 77);
 
         // pause
-        card = Overlay(root, "PauseOverlay", out pauseO);
-        Badge(card, "PAUSED", C(0x38bdf8));
-        Title(card, "Paused");
-        Para(card, "Catch your breath. Every shot on the cylinder is frozen.");
-        PrimaryButton(card, "RESUME", TogglePause);
-        Pad(card, 10);
-        Size(MakeButton(card, "SettingsBtn", "Settings", C(0x0f172a, 0.85f), C(0xe2e8f0), 14, OpenSettings).gameObject, -1, 44);
-        Pad(card, 10);
-        var rb = MakeButton(card, "RestartFromPause", "Restart from the beginning", C(0x0f172a, 0.85f), C(0xe2e8f0), 14, Restart);
-        Size(rb.gameObject, -1, 44);
+        card = KitPanel(root, "PauseOverlay", out pauseO, "PAUSE", 660, out cw);
+        resumeBtn = KitBtn(card, "ResumeBtn", "RESUME", TogglePause, 360, 77);
+        KitBtn(card, "RestartBtn", "RESTART", Restart, 360, 77);
+        KitBtn(card, "OptionsBtn", "OPTIONS", OpenSettings, 360, 77);
+        KitBtn(card, "ExitBtn", "EXIT|menu", ExitGame, 360, 77);
+        card.GetComponent<VerticalLayoutGroup>().spacing = -8;
 
         // game over
-        card = Overlay(root, "GameOverOverlay", out overO);
-        Badge(card, "GAME OVER", C(0xf43f5e));
-        Title(card, "MISSION FAILED");
-        finalReason = Para(card, "You ran out of health on the cylinder.");
+        card = KitPanel(root, "GameOverOverlay", out overO, "GAME OVER", 660, out cw);
+        var cause = Node("Cause", card);
+        Panel(cause, C(0x0b1626, 0.9f), 8, true, C(0x38bdf8, 0.35f));
+        Layout<VerticalLayoutGroup>(cause.gameObject, 2, 22, 8, TextAnchor.MiddleLeft, true);
+        Size(cause.gameObject, cw, 64);
+        var bar = Rt("RedBar", cause, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(9, 0), new Vector2(7, 38));
+        bar.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+        Panel(bar, C(0xe0414f), 0);
+        Label(cause, "CAUSE OF DEATH", 11, C(0x7dd3fc), FontStyle.Bold);
+        finalReason = Label(cause, "You ran out of health on the cylinder.", 14, C(0xf1f5f9), FontStyle.Bold);
+        Pad(card, 12);
         var res = Node("Results", card);
-        var gl = res.gameObject.AddComponent<GridLayoutGroup>();
-        gl.cellSize = new Vector2(207, 84); gl.spacing = new Vector2(10, 10); gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 2;
-        finalScore = Result(res, "FINAL SCORE", C(0xf8fafc));
-        finalBest = Result(res, "BEST / STAGE", C(0x38bdf8));
-        Pad(card, 20);
-        PrimaryButton(card, "TRY AGAIN", Restart);
+        Layout<HorizontalLayoutGroup>(res.gameObject, 12, 0, 0, TextAnchor.UpperCenter, true);
+        Size(res.gameObject, cw, 74);
+        finalStage = Result(res, "STAGE REACHED");
+        finalBest = Result(res, "BEST STAGE");
+        Pad(card, 14);
+        KitBtn(card, "TryAgainBtn", "TRY AGAIN", Restart, 300, 64);
 
         startO.SetActive(false); pauseO.SetActive(false); overO.SetActive(false);
     }
 
-    Transform Overlay(Transform root, string name, out GameObject go, float width = 480)
+    // "STAGE   1 - 1" box; returns the value label.
+    Text Result(Transform row, string title)
     {
-        var rt = Node(name, root);
-        Panel(rt, C(0x060a14, 0.82f), 0).raycastTarget = true; // blocks clicks to the game
-        go = rt.gameObject;
-        var card = Rt("Card", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(width, 0));
-        Panel(card, C(0x0d1426, 0.98f), 20, true, C(0x38bdf8, 0.35f));
-        Layout<VerticalLayoutGroup>(card.gameObject, 0, 28, 28, TextAnchor.UpperCenter, true);
-        Fit(card.gameObject, false, true);
-        return card;
-    }
-
-    void Badge(Transform card, string text, Color col)
-    {
-        var holder = Node("BadgeRow", card);
-        Layout<HorizontalLayoutGroup>(holder.gameObject, 0, 0, 0, TextAnchor.MiddleCenter);
-        var pill = Node("Badge", holder);
-        Panel(pill, new Color(col.r, col.g, col.b, 0.12f), 12, true, new Color(col.r, col.g, col.b, 0.35f));
-        Layout<HorizontalLayoutGroup>(pill.gameObject, 0, 12, 4, TextAnchor.MiddleCenter);
-        Label(pill, text, 11, col, FontStyle.Bold, TextAnchor.MiddleCenter).horizontalOverflow = HorizontalWrapMode.Overflow;
-        Size(pill.gameObject, -1, 24); Size(holder.gameObject, -1, 24);
-        Pad(card, 12);
-    }
-
-    void Title(Transform card, string text)
-    {
-        Label(card, text, 30, C(0xbfe9fb), FontStyle.Bold, TextAnchor.MiddleCenter);
-        Pad(card, 10);
-    }
-
-    Text Para(Transform card, string text)
-    {
-        var t = Label(card, text, 14, C(0xcbd5e1), FontStyle.Normal, TextAnchor.MiddleCenter);
-        Pad(card, 18);
-        return t;
-    }
-
-    Text Result(Transform grid, string title, Color col)
-    {
-        var rt = Node("Result", grid);
-        Panel(rt, C(0x1e293b, 0.55f), 12, true, C(0x94a3b8, 0.15f));
-        var l = Label(rt, title, 12, C(0x38bdf8), FontStyle.Bold, TextAnchor.UpperLeft);
-        var lr = (RectTransform)l.transform; lr.offsetMin = new Vector2(12, 10); lr.offsetMax = new Vector2(-12, -10);
-        var v = Label(rt, "0", 18, col, FontStyle.Bold, TextAnchor.LowerLeft);
-        var vr = (RectTransform)v.transform; vr.offsetMin = new Vector2(12, 10); vr.offsetMax = new Vector2(-12, -10);
+        var rt = Node("Result", row);
+        Panel(rt, C(0x0b1626, 0.9f), 8, true, C(0x38bdf8, 0.35f));
+        Layout<VerticalLayoutGroup>(rt.gameObject, 6, 14, 8, TextAnchor.UpperLeft, true);
+        Label(rt, title, 11, C(0x7dd3fc), FontStyle.Bold);
+        var line = Node("Line", rt);
+        Layout<HorizontalLayoutGroup>(line.gameObject, 12, 0, 0, TextAnchor.LowerLeft);
+        var l = Label(line, "STAGE", 11, C(0x94a3b8), FontStyle.Bold, TextAnchor.LowerLeft);
+        l.horizontalOverflow = HorizontalWrapMode.Overflow;
+        var v = Label(line, "1 - 1", 22, C(0xf8fafc), FontStyle.Bold, TextAnchor.LowerLeft);
+        v.horizontalOverflow = HorizontalWrapMode.Overflow;
         return v;
-    }
-
-    void PrimaryButton(Transform card, string text, UnityEngine.Events.UnityAction onClick)
-    {
-        var b = MakeButton(card, "Primary " + text, text, C(0x1396e8), Color.white, 16, onClick, false);
-        Size(b.gameObject, -1, 48);
     }
 }

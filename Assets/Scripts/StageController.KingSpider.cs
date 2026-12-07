@@ -58,22 +58,28 @@ public partial class StageController
 
     // Ceiling level: how far below the ceiling hang it hangs from the underside of an unbreakable tier-(KingCeilTier - 1) platform
     // overlapping its body here (it runs along under it), else 0.
-    float KingCeilObstacleDip(World world, Enemy e, float halfArc)
+    float KingCeilObstacleDip(World world, Enemy e, PlayerController player, float halfArc)
     {
         float y = (GameTuning.I.KingCeilTier - 1) * GameConstants.TierSpacing, dip = 0f;
         foreach (var p in world.Platforms)
-            if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f && Overlaps(p, e.theta, halfArc))
+            if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingLapStays(e, p, player, halfArc))
                 dip = Mathf.Max(dip, (e.ceil.y - e.ceil.thickness) - (p.y - p.thickness));
         return dip;
     }
 
     // Floor level: top of an unbreakable tier-1 platform overlapping its body here (it runs over it), else 0.
-    float KingObstacleTop(World world, float theta, float halfArc)
+    float KingObstacleTop(World world, Enemy e, PlayerController player, float halfArc)
     {
         foreach (var p in world.Platforms)
-            if (!p.broken && !p.breakable && Mathf.Abs(p.y - GameConstants.TierSpacing) < 0.1f && Overlaps(p, theta, halfArc)) return p.y;
+            if (!p.broken && !p.breakable && Mathf.Abs(p.y - GameConstants.TierSpacing) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingLapStays(e, p, player, halfArc)) return p.y;
         return 0f;
     }
+
+    // During the lap: no hop for obstacle p when running on at its own level (floor 0 / ceiling hang) would hit the player,
+    // i.e. the player is within p's span and at the height its body has without the hop. It then runs straight under / over
+    // p (platforms never block it; only the hop moves its body).
+    bool KingLapStays(Enemy e, Platform p, PlayerController player, float halfArc) =>
+        e.kingAttack == 3 && Overlaps(p, player.Theta, halfArc) && Mathf.Abs(player.Y - e.lift) < GameTuning.I.EnemyContactY * e.hitScale;
 
     // Boss death: explode, score, and end the stage like the ground boss.
     void KingSpiderDied(Enemy e)
@@ -174,7 +180,7 @@ public partial class StageController
         // Floor: ride over unbreakable tier-1 platforms (hop on, run along, drop off). Ceiling: the mirror image under the tier below.
         if (e.state == 0)
         {
-            float hopTo = e.lift <= 0f ? KingObstacleTop(world, e.theta, halfArc) : e.ceil != null ? -KingCeilObstacleDip(world, e, halfArc) : 0f;
+            float hopTo = e.lift <= 0f ? KingObstacleTop(world, e, player, halfArc) : e.ceil != null ? -KingCeilObstacleDip(world, e, player, halfArc) : 0f;
             e.kingHop = Mathf.MoveTowards(e.kingHop, hopTo, GameConstants.TierSpacing / g.KingObstacleHopTime * dt);
         }
 

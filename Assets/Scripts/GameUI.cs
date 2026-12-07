@@ -451,7 +451,7 @@ public partial class GameUI : MonoBehaviour
             HudPart(hp, "CellOff" + i, "HUD_CellOff", cx - 99 * sw / 200, HpRowY - 48, 198 * sw / 200, 96);
             hpOn[i] = HudPart(hp, "CellOn" + i, "HUD_CellOn", cx - 120 * sw / 200, HpRowY - 69, 240 * sw / 200, 138).GetComponent<Image>();
         });
-        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", 12 + HpPanelH * HU + 6, EnemyPanelH);
+        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", 12 + HpPanelH * HU + 20, EnemyPanelH); // 20 units under the HP panel
 
         BuildStagePlate(root);
 
@@ -521,20 +521,20 @@ public partial class GameUI : MonoBehaviour
     public static void FlashKey() { }
 
     // ---------- HP / Enemies panels (mockups "HP Panel", "Enemies Panel") ----------
-    // Laid out in the panel sprite's pixels (1224 wide); HU = UI units per px. The panel art (1224 x 385) is 9-sliced
-    // down to just its content: 30 px above the title, title caps 38 px, then the row, 30 px under it.
-    const float HU = 0.19f;
-    const float HpPanelH = 216, HpRowY = 137;        // title 30..68, cells 88..186 (centre 137)
-    const float EnemyPanelH = 230, EnemyRowY = 144;  // title 30..68, heads 84..204 (centre 144)
+    // Laid out in the panel sprite's pixels; HU = UI units per px. The panel art (1224 x 385) is 9-sliced to
+    // PanelW x its content: 40 px above the title, title caps 38 px, then the row, 40 px under it.
+    const float HU = 0.19f, PanelW = 1100;           // 209 units wide
+    const float HpPanelH = 236, HpRowY = 147;        // title 40..78, cells 98..196 (centre 147)
+    const float EnemyPanelH = 250, EnemyRowY = 154;  // title 40..78, heads 94..214 (centre 154)
 
     RectTransform HudPanel(Transform root, string name, string title, float top, float hPx)
     {
-        var p = Rt(name, root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -top), new Vector2(1224 * HU, hPx * HU));
+        var p = Rt(name, root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -top), new Vector2(PanelW * HU, hPx * HU));
         var bg = KitImage(p, "HUD_Panel");
         bg.type = Image.Type.Sliced; bg.pixelsPerUnitMultiplier = 1f / HU; // corners (60 px border, UiKitImport) keep their chamfers
         HudPart(p, "AccentTL", "HUD_AccentTL", -12, -12, 173, 128);
-        HudPart(p, "AccentBR", "HUD_AccentBR", 1073, hPx - 63, 167, 83);
-        var t = Label(HudPart(p, "Title", null, 88, 30, 700, 38), title, 10, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleLeft);
+        HudPart(p, "AccentBR", "HUD_AccentBR", PanelW - 151, hPx - 63, 167, 83);
+        var t = Label(HudPart(p, "Title", null, 88, 40, 700, 38), title, 10, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleLeft);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.12f;
         t.gameObject.AddComponent<KitTextCenter>();
@@ -549,11 +549,12 @@ public partial class GameUI : MonoBehaviour
         return rt;
     }
 
-    // n slots in a row (HP cells, enemy heads): 200 px wide, 20 px apart from x 84, narrower when more than five fit
-    // in the 1080 px row. Calls place(i, centre x, slot width).
+    // n slots in a row (HP cells, enemy heads): up to 200 px wide, 20 px apart, from x 84 to 60 px short of the
+    // panel's right edge. Calls place(i, centre x, slot width).
     static void HudSlots(int n, Action<int, float, float> place)
     {
-        float sw = n <= 0 ? 200 : Mathf.Min(200f, (1080f - (n - 1) * 20f) / n);
+        float row = PanelW - 84 - 60;
+        float sw = n <= 0 ? 200 : Mathf.Min(200f, (row - (n - 1) * 20f) / n);
         for (int i = 0; i < n; i++) place(i, 84 + sw / 2 + i * (sw + 20), sw);
     }
 

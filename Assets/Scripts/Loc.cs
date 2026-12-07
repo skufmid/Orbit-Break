@@ -43,8 +43,8 @@ public static class Loc
         // banners (StageController.BannerText)
         ["The heart broke — restarting the stage"] = "하트가 부서졌습니다 — 스테이지 재시작",
         ["Defeat all enemies and get the key."] = "모든 적을 처치하고 열쇠를 얻어야 합니다.",
-        ["The door is open! Head for the exit"] = "문이 열렸습니다! 출구로 들어가세요",
-        ["The key appeared! Grab it to open the door"] = "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다",
+        ["The door is open! Head to the exit."] = "문이 열렸습니다! 출구로 들어가세요",
+        ["Key appeared! Grab it to open the door."] = "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다",
         // start / pause / game over
         ["TEMP TEST · STAGE SELECT"] = "임시 테스트용 · 스테이지 선택",
         ["START GAME"] = "게임 시작", ["Settings"] = "설정",
@@ -76,6 +76,7 @@ public static class Loc
         ["MOVE LEFT"] = "왼쪽 이동", ["MOVE RIGHT"] = "오른쪽 이동", ["JUMP"] = "점프", ["DROP DOWN"] = "아래로 내려가기", ["FIRE"] = "사격",
         ["PRESS A KEY"] = "키를 누르세요",
         ["SUCCESS"] = "성공", ["STAGE CLEARED"] = "클리어 스테이지", ["MAIN MENU"] = "메인 메뉴",
+        ["EXIT OPEN"] = "출구 개방", ["KEY APPEARED"] = "열쇠 등장", ["LOCKED|notice"] = "잠김",
         ["CANCEL / MENU"] = "취소 / 메뉴", ["RESET KEY BINDINGS"] = "키 설정 초기화",
         ["Reset sound settings? Volumes go back to BGM 70, SFX 85, UI 60, footsteps 50, mute in background on."] = "소리 설정을 초기화할까요? 배경음 70, 효과음 85, UI 60, 발소리 50, 백그라운드 음소거 켬으로 돌아갑니다.",
         ["Reset key bindings to the defaults?"] = "키 설정을 기본값으로 되돌릴까요?",

@@ -555,6 +555,7 @@ public partial class GameUI
         foreach (var (t, ko) in tr) if (t != null && Loc.Has(ko)) t.text = Loc.T(ko);
         if (!optionsOnly) // the Title's options window has no HUD or game texts
         {
+        shownNotice = (StageController.Notice)(-1); // Update redraws the notice in the new language
         if (gm != null && gm.State == GameState.GameOver && lastReason != null) finalReason.text = Loc.T(lastReason);
         if (debugStageT != null) ShiftDebugStage(0);
         }

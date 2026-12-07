@@ -28,8 +28,8 @@ public partial class GameUI : MonoBehaviour
     int enemyTotal, shownTotal = -1, shownLeft = -1;
     int hpPer;
     Button startBtn, resumeBtn;
-    Text stageT, bossTitle, bannerT, finalReason, finalStage, finalBest;
-    GameObject banner, bossHud, startO, pauseO, overO, successO, stagePlate;
+    Text stageT, bossTitle, bannerT, noticeTitle, noticeMsg, finalReason, finalStage, finalBest;
+    GameObject banner, notice, bossHud, startO, pauseO, overO, successO, stagePlate;
     Text successStage, successBest;
     RectTransform bossFill, bossTrail, bossShine, bossHighlight, bossEdge, bossHead;
     float bossShown = 1f, bossTrailF = 1f, bossTrailHold; // HP fraction drawn, the damage trail's fraction, its hold before it drains
@@ -143,9 +143,11 @@ public partial class GameUI : MonoBehaviour
             if (bossHud.activeSelf != boss) { bossHud.SetActive(boss); bossShown = bossTrailF = 1f; bossTrailHold = 0f; }
             if (boss) UpdateBossHud(sc.BossActive && sc.BossMaxHp > 0 ? Mathf.Clamp01(sc.BossHp / (float)sc.BossMaxHp) : sc.BossActive ? 1f : 0f);
             UpdateKeyArrow();
-            string b = sc.BannerText;
+            var n = sc.CurrentNotice;
+            string b = n == StageController.Notice.Heart ? sc.BannerText : null; // the heart message keeps the old banner
             if (banner.activeSelf != (b != null)) banner.SetActive(b != null);
             if (b != null && bannerT.text != b) bannerT.text = b;
+            ShowNotice(n);
         }
         // damage flash: full for ~0.16s, then fades out
         flashT -= Time.unscaledDeltaTime;
@@ -425,7 +427,8 @@ public partial class GameUI : MonoBehaviour
         BuildBossHud(root);
         BuildOverlays(root);
         BuildSettings(root); // last: drawn over the start and pause screens
-        banner.SetActive(false); bossHud.SetActive(false);
+        BuildNotice(root);
+        banner.SetActive(false); bossHud.SetActive(false); notice.SetActive(false);
     }
 
     GameObject Pill(Transform root, string name, float top, Color bg, string text, Color fg, int size, out Text label)
@@ -578,6 +581,57 @@ public partial class GameUI : MonoBehaviour
             rt.sizeDelta = new Vector2(117 * k * HU, 120 * k * HU);
             enemyIcons[i].sprite = K(i < left ? "HUD_EnemyLive" : "HUD_EnemyDead");
         }, EnemySlotW);
+    }
+
+    // ---------- notice card (UI_png_v2/key, mockups "Notice - Exit Open / Key Appeared / Locked") ----------
+    // Level with the Enemies panel and as tall (52 units), centred. Laid out in mockup px from the card body's
+    // top-left (mockup 64, 84; body 948 x 110); NU = UI units per mockup px. The background (NOTICE_Bg) is
+    // 9-sliced at NS = UI units per sprite px, so its corner accents, notch and stripes keep their shape.
+    const float NU = 0.473f, NS = 0.359f, NB = 0.369f; // NB: UI units per badge / icon sprite px
+    Image noticeBadge, noticeIcon;
+    StageController.Notice shownNotice = (StageController.Notice)(-1);
+
+    RectTransform NoticePart(string name, float mx, float my, float w, float h) =>
+        Rt(name, notice.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2((mx - 64) * NU, -(my - 84) * NU), new Vector2(w, h));
+
+    void BuildNotice(Transform root)
+    {
+        float top = 12 + HudDrop + HpPanelH * HU + 20; // the Enemies panel's top
+        notice = Rt("Notice", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -top), new Vector2(948 * NU, 110 * NU)).gameObject;
+        var bg = Rt("Bg", notice.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(-39 * NS, 47 * NS), new Vector2(948 * NU + 77 * NS, 110 * NU + 95 * NS));
+        var bi = KitImage(bg, "NOTICE_Bg");
+        bi.type = Image.Type.Sliced; bi.pixelsPerUnitMultiplier = 1f / NS;
+        noticeBadge = KitImage(NoticePart("Badge", 129, 139, 128 * NB, 136 * NB), "NOTICE_Badge_Exit");
+        noticeIcon = KitImage(NoticePart("Icon", 129, 139, 72 * NB, 72 * NB), "NOTICE_IconExit");
+        Panel(NoticePart("Divider", 184.5f, 139, 1, 62 * NU), C(0x214a64), 0);
+        noticeTitle = Label(NoticePart("Title", 210 + 300, 116.5f, 600 * NU, 12), "", 8, Color.white, FontStyle.Bold, TextAnchor.MiddleLeft);
+        noticeTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+        noticeTitle.gameObject.AddComponent<KitLetterSpacing>().Em = 0.3f;
+        noticeTitle.gameObject.AddComponent<KitTextCenter>();
+        noticeMsg = Label(NoticePart("Message", 210 + 385, 152.5f, 770 * NU, 14), "", 11, C(0xf1f5f9), FontStyle.Bold, TextAnchor.MiddleLeft);
+        noticeMsg.horizontalOverflow = HorizontalWrapMode.Overflow;
+        noticeMsg.gameObject.AddComponent<KitLetterSpacing>().Em = 0.04f;
+        noticeMsg.gameObject.AddComponent<KitTextCenter>().fitWidth = true; // a long (Korean) line shrinks to the card
+    }
+
+    // Locked / ExitOpen / KeyAppeared: the card with that badge, icon, colour and text; anything else hides it.
+    void ShowNotice(StageController.Notice n)
+    {
+        if (n == shownNotice) return;
+        shownNotice = n;
+        string badge, icon, title, msg; Color col;
+        switch (n)
+        {
+            case StageController.Notice.ExitOpen: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0x3bd68f); title = "EXIT OPEN"; msg = "The door is open! Head to the exit."; break;
+            case StageController.Notice.KeyAppeared: badge = "NOTICE_Badge_Key"; icon = "NOTICE_IconKey"; col = C(0xf2b53a); title = "KEY APPEARED"; msg = "Key appeared! Grab it to open the door."; break;
+            case StageController.Notice.Locked: badge = "NOTICE_Badge_Locked"; icon = "NOTICE_IconLock"; col = C(0xe8404f); title = "LOCKED|notice"; msg = "Defeat all enemies and get the key."; break;
+            default: notice.SetActive(false); return;
+        }
+        noticeBadge.sprite = K(badge);
+        noticeIcon.sprite = K(icon); noticeIcon.color = col;
+        noticeTitle.text = Loc.T(title); noticeTitle.color = col;
+        noticeMsg.text = Loc.T(msg);
+        notice.SetActive(true);
     }
 
     void BuildBossHud(Transform root)

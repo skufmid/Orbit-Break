@@ -12,10 +12,10 @@ public static class SoundFX
     static AudioSource src, bgm, bgmIntro;
     static AudioClip[] guns;
     static int lastGun = -1;
-    static AudioClip shoot, jump, enemyHit, playerHit, exitOpened, waveClear, push, bomb, keyPicked;
+    static AudioClip shoot, jump, enemyHit, playerHit, exitOpened, waveClear, push, bomb, keyPicked, click;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { src = bgm = bgmIntro = null; guns = null; lastGun = -1; shoot = jump = enemyHit = playerHit = exitOpened = waveClear = push = bomb = keyPicked = null; }
+    static void ResetStatics() { src = bgm = bgmIntro = null; guns = null; lastGun = -1; shoot = jump = enemyHit = playerHit = exitOpened = waveClear = push = bomb = keyPicked = null; click = null; }
 
     public static void Shoot() => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f));
     // Player gun: a random one of the five recorded shots, never the one just played. PlayOneShot lets rapid shots overlap.
@@ -62,6 +62,7 @@ public static class SoundFX
         if (bgmIntro != null) bgmIntro.volume = v;
     }
 
+    public static void UiClick() => Play(ref click, () => Tone(900, 600, 0.05f, Wave.Square, 0.06f)); // menu button click
     public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f));
     public static void EnemyHit() => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f));
     public static void PlayerHit() => Play(ref playerHit, () => Tone(170, 55, 0.32f, Wave.Saw, 0.18f));

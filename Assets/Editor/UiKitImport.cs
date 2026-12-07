@@ -5,11 +5,11 @@ using UnityEngine;
 // and the Orbitron fonts with OS fallbacks so Korean (and the ♪ ▼ glyphs) draw with a system font.
 public class UiKitImport : AssetPostprocessor
 {
-    const string Dir = "Assets/Resources/UIKit/";
+    const string Dir = "Assets/Resources/UIKit/", TitleDir = "Assets/Resources/UI/Title/"; // Title: the Title scene's art, plain sprites
 
     void OnPreprocessTexture()
     {
-        if (!assetPath.StartsWith(Dir)) return;
+        if (!assetPath.StartsWith(Dir) && !assetPath.StartsWith(TitleDir)) return;
         var ti = (TextureImporter)assetImporter;
         ti.textureType = TextureImporterType.Sprite;
         ti.spriteImportMode = SpriteImportMode.Single;
@@ -20,7 +20,8 @@ public class UiKitImport : AssetPostprocessor
         ti.filterMode = FilterMode.Bilinear;
         ti.spritePixelsPerUnit = 100f;
         string n = System.IO.Path.GetFileNameWithoutExtension(assetPath);
-        if (n.StartsWith("ROW_")) ti.spriteBorder = new Vector4(90, 70, 90, 70);
+        if (assetPath.StartsWith(TitleDir)) ti.spriteBorder = Vector4.zero;
+        else if (n.StartsWith("ROW_")) ti.spriteBorder = new Vector4(90, 70, 90, 70);
         else if (n.StartsWith("SMALLBTN_")) ti.spriteBorder = new Vector4(70, 55, 70, 55);
         else ti.spriteBorder = Vector4.zero;
     }

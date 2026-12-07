@@ -89,7 +89,8 @@ public partial class StageController
         {
             float dx = CylMath.AngleDiff(player.Theta, e.theta) * CylMath.PlayRadius; // cells, + = player to the right
             int tierDiff = Mathf.RoundToInt((player.Y - e.y) / H);
-            bool ready = e.jumpCooldown <= 0f && player.OnGround;
+            bool near = Mathf.Abs(dx) <= GameTuning.I.WalkerHopRangeCells; // farther: stays on its tier, stops at platform ends
+            bool ready = near && e.jumpCooldown <= 0f && player.OnGround;
             if (Mathf.Abs(dx) > 0.3f) e.dir = dx > 0f ? 1 : -1;
             if (ready && tierDiff >= 1 && PlatformAt(world, e.theta, e.y + H) != null)
                 Jump(e, 0f); // straight up; platforms are one-way so it lands on the tier above
@@ -103,7 +104,7 @@ public partial class StageController
                 float next = CylMath.WrapAngle(e.theta + e.dir * e.speed * dt);
                 if (world.WallBlocks(next, e.y)) { } // waits at a wall
                 else if (e.plat.isFullRing || CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false)) e.theta = next;
-                else if (e.jumpCooldown <= 0f && Mathf.Abs(dx) >= GameTuning.I.ChaserGapJumpCells)
+                else if (near && e.jumpCooldown <= 0f && Mathf.Abs(dx) >= GameTuning.I.ChaserGapJumpCells)
                 {
                     var target = NextPlatformOnTier(world, e);
                     if (target != null)

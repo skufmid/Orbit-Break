@@ -57,7 +57,7 @@ public static class SoundFX
             bgm.PlayScheduled(start);
         }
         var g = GameTuning.I;
-        float v = Muted ? 0f : g.BgmVolume * SoundSettings.Bgm / 100f * (state == GameState.Paused || state == GameState.GameOver ? g.BgmDuck : 1f);
+        float v = Muted ? 0f : g.BgmVolume * SoundSettings.Bgm / 100f * (state == GameState.Paused || state == GameState.GameOver || state == GameState.Cleared ? g.BgmDuck : 1f);
         bgm.volume = v;
         if (bgmIntro != null) bgmIntro.volume = v;
     }

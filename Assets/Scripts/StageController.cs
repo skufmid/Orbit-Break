@@ -404,6 +404,13 @@ public partial class StageController : MonoBehaviour
     {
         var gm = GameManager.Instance;
         var player = PlayerController.Instance;
+        if (gm.Stage >= GameTuning.I.FinalStage) // the last stage: the run ends here (SUCCESS screen), no next stage
+        {
+            gm.Score += GameTuning.I.ScoreStageClear;
+            SoundFX.WaveClear();
+            gm.Win();
+            return;
+        }
         gm.Stage += 1;
         gm.Score += GameTuning.I.ScoreStageClear;
         if (player.Hp < GameTuning.I.MaxHp) player.Heal(GameTuning.I.StageClearHeal);

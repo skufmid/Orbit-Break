@@ -25,7 +25,8 @@ public partial class GameUI : MonoBehaviour
     int hpPer;
     Button startBtn, resumeBtn;
     Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalStage, finalBest;
-    GameObject banner, bossHud, startO, pauseO, overO;
+    GameObject banner, bossHud, startO, pauseO, overO, successO;
+    Text successStage, successBest;
     RectTransform bossFill;
     RawImage flash;
     RectTransform keyArrow, canvasRt;
@@ -59,9 +60,10 @@ public partial class GameUI : MonoBehaviour
         gm = GameManager.Instance; player = PlayerController.Instance; sc = StageController.Instance; // Start: all Awakes have run
         if (player != null) player.Damaged += _ => flashT = 0.16f;
         gm.GameOver += OnGameOver;
+        gm.Won += OnWon;
     }
 
-    void OnDestroy() { Loc.Changed -= RefreshLoc; if (gm != null) gm.GameOver -= OnGameOver; }
+    void OnDestroy() { Loc.Changed -= RefreshLoc; if (gm != null) { gm.GameOver -= OnGameOver; gm.Won -= OnWon; } }
 
     // ---------- per-frame ----------
 
@@ -79,6 +81,7 @@ public partial class GameUI : MonoBehaviour
             startO.SetActive(shown == GameState.Start);
             pauseO.SetActive(shown == GameState.Paused);
             overO.SetActive(shown == GameState.GameOver);
+            successO.SetActive(shown == GameState.Cleared);
             if (!settingsOpen) SelectFirst();
         }
         // a selected button must not react to Space/Enter while playing (Space is jump)
@@ -208,10 +211,31 @@ public partial class GameUI : MonoBehaviour
         muteT.text = Loc.T(SoundFX.Muted ? "♪ Muted" : "♪ Sound");
     }
 
-    void OnGameOver(string reason)
+    // the best stage reached so far, updated with the current one
+    int SaveBest()
     {
         int best = PlayerPrefs.GetInt(BestKey, 0);
         if (gm.Stage > best) { best = gm.Stage; PlayerPrefs.SetInt(BestKey, best); PlayerPrefs.Save(); }
+        return best;
+    }
+
+    void OnWon()
+    {
+        int best = SaveBest();
+        successStage.text = StageText(gm.Stage);
+        successBest.text = StageText(best);
+    }
+
+    // MAIN MENU: back to the Title scene when the build has it, else Main's own start screen.
+    void MainMenu()
+    {
+        if (Application.CanStreamedLevelBeLoaded(TitleFlow.TitleScene)) SceneManager.LoadScene(TitleFlow.TitleScene);
+        else Restart();
+    }
+
+    void OnGameOver(string reason)
+    {
+        int best = SaveBest();
         lastReason = reason;
         finalReason.text = Loc.T(reason);
         finalStage.text = StageText(gm.Stage);
@@ -523,7 +547,9 @@ public partial class GameUI : MonoBehaviour
         var dot = Rt("ActiveDot", plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-48f / 380f * plate.sizeDelta.x, 4f / 144f * plate.sizeDelta.y), Vector2.one * (18f / 380f * plate.sizeDelta.x));
         Panel(dot, C(0xe0f2fe), dot.sizeDelta.x * 0.5f);
 
-        startO.SetActive(false); pauseO.SetActive(false); overO.SetActive(false);
+        BuildSuccess(root);
+
+        startO.SetActive(false); pauseO.SetActive(false); overO.SetActive(false); successO.SetActive(false);
     }
 
     // Free height inside a KitPanel of width w between the visible title plate (its box ends 42 px above the bottom of
@@ -535,6 +561,40 @@ public partial class GameUI : MonoBehaviour
         titleBottom = (62 + 120 - 42) * k;
         plateTop = 64 * k + plateH / 2 - plateH * 39f / 144f;
         return h - titleBottom - plateTop;
+    }
+
+    // SUCCESS (mockup "Success - In game"): STAGE CLEARED / BEST STAGE cards, TRY AGAIN and MAIN MENU. Placed in mockup
+    // pixels, mapped like the Options window: title plate visible bottom y 203, bottom plate visible top y 607, centre x 561.5.
+    void BuildSuccess(Transform root)
+    {
+        KitPanel(root, "SuccessOverlay", out successO, "SUCCESS", 660, out _);
+        var panel = successO.transform.Find("Panel");
+        float k = KitPanelSpace(660, out float tb, out _) / (607f - 203f);
+        Func<float, float> X = px => (px - 561.5f) * k, Y = py => tb + (py - 203f) * k;
+
+        // cards: 261 x 95 px at x 292 / 570, y 265
+        successStage = Result(At("ClearedCard", panel, X(292 + 130.5f), Y(312.5f), 261 * k, 95 * k), "STAGE CLEARED");
+        successBest = Result(At("BestCard", panel, X(570 + 130.5f), Y(312.5f), 261 * k, 95 * k), "BEST STAGE");
+
+        // buttons: visible 366 x 50 px at x 379, y 408 / 474 (the kit button, 9-sliced, notch kept)
+        float visW = 366 * k, visH = 50 * k, m = 118f / visH; // BTN box 118 px high, 39 px margins
+        string[] names = { "TRY AGAIN", "MAIN MENU" };
+        UnityEngine.Events.UnityAction[] acts = { Restart, MainMenu };
+        float[] ys = { 433, 499 };
+        for (int i = 0; i < 2; i++)
+        {
+            var slot = At(names[i] == "TRY AGAIN" ? "TryAgain" : "MainMenu", panel, X(562), Y(ys[i]), visW + 78f / m, visH + 78f / m);
+            var b = KitBtn(slot, slot.name + "Btn", names[i], acts[i], -1, -1, 17);
+            var img = (Image)b.targetGraphic;
+            img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = m;
+            foreach (Transform a in b.transform) if (a.name.StartsWith("Arrow")) a.localScale = Vector3.zero; // no side arrows here
+        }
+
+        var go = successO.transform.Find("Panel");
+        go.Find("TitlePlate").GetComponentInChildren<Text>().fontSize = 26;
+        var plate = (RectTransform)go.Find("BottomPlate"); // first dot lit, as on GAME OVER
+        var dot = Rt("ActiveDot", plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-48f / 380f * plate.sizeDelta.x, 4f / 144f * plate.sizeDelta.y), Vector2.one * (18f / 380f * plate.sizeDelta.x));
+        Panel(dot, C(0xe0f2fe), dot.sizeDelta.x * 0.5f);
     }
 
     // "STAGE   1 - 1" box; returns the value label.

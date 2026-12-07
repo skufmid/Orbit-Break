@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public enum GameState { Start, Playing, Paused, GameOver }
+public enum GameState { Start, Playing, Paused, GameOver, Cleared } // Cleared: the final stage was cleared (SUCCESS screen)
 
 public struct StageInfo
 {
@@ -20,6 +20,7 @@ public class GameManager : MonoBehaviour
     public GameState State = GameState.Start;
 
     public event Action<string> GameOver; // reason text
+    public event Action Won;              // the final stage (GameTuning.FinalStage) was cleared
 
     public static StageInfo GetStageInfo(int w)
     {
@@ -52,9 +53,18 @@ public class GameManager : MonoBehaviour
 
     public void EndGame(string reason)
     {
-        if (State == GameState.GameOver) return;
+        if (State == GameState.GameOver || State == GameState.Cleared) return;
         State = GameState.GameOver;
         Debug.Log($"[OrbitBreaker] GAME OVER: {reason} (score {Score}, stage {GetStageInfo(Stage).label})");
         GameOver?.Invoke(reason);
+    }
+
+    // The final stage was cleared: the run ends with the SUCCESS screen.
+    public void Win()
+    {
+        if (State == GameState.GameOver || State == GameState.Cleared) return;
+        State = GameState.Cleared;
+        Debug.Log($"[OrbitBreaker] SUCCESS (score {Score}, stage {GetStageInfo(Stage).label})");
+        Won?.Invoke();
     }
 }

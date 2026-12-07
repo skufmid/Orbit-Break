@@ -124,6 +124,15 @@ public partial class StageController
         }
         else if (e.kingAttack == 3) // lap: one full lap on its level, ends where it started (a wall stops it early)
         {
+            // Player ahead at the other level's contact height (floor <-> ceiling hang): switch levels (the climb / drop above
+            // pauses the lap meanwhile), at most once per KingLevelSwitchCooldown.
+            if (e.ceil != null && (e.kingSwitchT -= dt) <= 0f)
+            {
+                float band = g.EnemyContactY * e.hitScale, other = e.kingUp ? 0f : hang;
+                float ahead = Mathf.Repeat(CylMath.AngleDiff(player.Theta, e.theta) * e.dir, Mathf.PI * 2f);
+                if (Mathf.Abs(player.Y - other) < band && Mathf.Abs(player.Y - e.lift) >= band && ahead <= CylMath.Rad(g.KingLevelSwitchCells))
+                { e.kingUp = !e.kingUp; e.kingSwitchT = g.KingLevelSwitchCooldown; }
+            }
             float step = Mathf.Min(CylMath.Rad(g.KingLapSpeed) * dt, e.chargeLeft);
             float next = CylMath.WrapAngle(e.theta + e.dir * step);
             if (world.WallBlocks(next, e.y, 2f)) KingEndAttack(e);

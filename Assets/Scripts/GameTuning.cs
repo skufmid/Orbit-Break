@@ -177,6 +177,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("왕거미가 거꾸로 매달리는 천장 층 (그 층의 플랫폼·천장 밑면 높이로 링을 돈다, 끊긴 곳은 거미줄로). 그 층에 아무것도 없으면 늘 바닥")] public int KingCeilTier = 4;
     [Tooltip("천장에서 쏘는 큰 투사체가 날아가는 층 (그 층에 선 플레이어 높이)")] public int KingCeilShotTier = 3;
     [Tooltip("바닥에서 안 부서지는 1층 플랫폼에 올라타거나 내려오는 시간 (초, 2 높이)")] public float KingObstacleHopTime = 0.2f;
+    [Tooltip("한 바퀴 돌진 중 플레이어가 반대 높이(바닥↔천장)의 접촉 범위에 있고 진행 방향 앞 이 칸 안이면 그 높이로 옮겨 붙는다")] public float KingLevelSwitchCells = 8f;
+    [Tooltip("돌진 중 높이를 바꾼 뒤 다시 바꿀 수 있기까지 (초)")] public float KingLevelSwitchCooldown = 1f;
     [Tooltip("매달린 돌진 중 발 위로 그리는 거미줄 길이")] public float KingWebLength = 3f;
     [Tooltip("한 바퀴 돌진에 부딪혔을 때 피해")] public int KingLapDamage = 2;
     [Tooltip("큰 투사체 개수")] public int KingBigShotCount = 3;

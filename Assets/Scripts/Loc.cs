@@ -70,6 +70,13 @@ public static class Loc
         ["Yes"] = "예", ["No"] = "아니오",
         // options window
         ["GENERAL"] = "일반", ["GRAPHICS"] = "그래픽", ["SOUND"] = "소리", ["CONTROLS"] = "조작", ["LANGUAGE"] = "언어",
+        ["RESOLUTION"] = "해상도", ["FRAME RATE"] = "프레임 제한", ["V-SYNC"] = "수직 동기화", ["RESET GRAPHICS"] = "그래픽 초기화",
+        ["UNLIMITED"] = "무제한", ["OFF"] = "끔", ["ON"] = "켬",
+        ["BGM"] = "배경음", ["SFX"] = "효과음", ["UI SOUND"] = "UI 소리", ["FOOTSTEPS"] = "발소리", ["MUTE IN BACKGROUND"] = "백그라운드 음소거", ["RESET SOUND"] = "소리 초기화",
+        ["MOVE LEFT"] = "왼쪽 이동", ["MOVE RIGHT"] = "오른쪽 이동", ["JUMP"] = "점프", ["DROP DOWN"] = "아래로 내려가기", ["FIRE"] = "사격",
+        ["CANCEL / MENU"] = "취소 / 메뉴", ["RESET KEY BINDINGS"] = "키 설정 초기화",
+        ["Reset sound settings? Volumes go back to BGM 70, SFX 85, UI 60, footsteps 50, mute in background on."] = "소리 설정을 초기화할까요? 배경음 70, 효과음 85, UI 60, 발소리 50, 백그라운드 음소거 켬으로 돌아갑니다.",
+        ["Reset key bindings to the defaults?"] = "키 설정을 기본값으로 되돌릴까요?",
         ["RESET GENERAL SETTINGS"] = "일반 설정 초기화", ["RESET"] = "초기화", ["BACK"] = "뒤로", ["APPLY"] = "적용",
         ["PAUSE"] = "일시정지", ["RESTART"] = "다시 시작", ["OPTIONS"] = "설정", ["EXIT|menu"] = "종료", ["CLOSE"] = "닫기", ["SETTINGS"] = "설정",
         ["GAME OVER"] = "게임 오버", ["CAUSE OF DEATH"] = "사망 원인", ["STAGE REACHED"] = "도달 스테이지", ["BEST STAGE"] = "최고 스테이지",

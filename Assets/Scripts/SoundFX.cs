@@ -30,7 +30,7 @@ public static class SoundFX
         int n = Random.Range(0, lastGun < 0 ? guns.Length : guns.Length - 1);
         if (lastGun >= 0 && n >= lastGun) n++; // skip the last one
         lastGun = n;
-        if (guns[n] != null) Source().PlayOneShot(guns[n], GameTuning.I.GunVolume);
+        if (guns[n] != null) Source().PlayOneShot(guns[n], GameTuning.I.GunVolume * SoundSettings.Sfx / 100f);
     }
 
     // Called every frame by GameManager. The first call (start screen) plays OB - Intro once, then OB - Main theme loops,
@@ -57,12 +57,12 @@ public static class SoundFX
             bgm.PlayScheduled(start);
         }
         var g = GameTuning.I;
-        float v = Muted ? 0f : g.BgmVolume * (state == GameState.Paused || state == GameState.GameOver ? g.BgmDuck : 1f);
+        float v = Muted ? 0f : g.BgmVolume * SoundSettings.Bgm / 100f * (state == GameState.Paused || state == GameState.GameOver ? g.BgmDuck : 1f);
         bgm.volume = v;
         if (bgmIntro != null) bgmIntro.volume = v;
     }
 
-    public static void UiClick() => Play(ref click, () => Tone(900, 600, 0.05f, Wave.Square, 0.06f)); // menu button click
+    public static void UiClick() => Play(ref click, () => Tone(900, 600, 0.05f, Wave.Square, 0.06f), SoundSettings.Ui); // menu button click
     public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f));
     public static void EnemyHit() => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f));
     public static void PlayerHit() => Play(ref playerHit, () => Tone(170, 55, 0.32f, Wave.Saw, 0.18f));
@@ -72,7 +72,9 @@ public static class SoundFX
     public static void KeyPicked() => Play(ref keyPicked, () => Arp(new[] { 783.99f, 1046.5f, 1318.51f, 1567.98f }, 0.05f, 1.03f, 0.12f, 0.13f));
     public static void WaveClear() => Play(ref waveClear, () => Arp(new[] { 392f, 493.88f, 587.33f, 783.99f }, 0.08f, 1.02f, 0.18f, 0.11f));
 
-    static void Play(ref AudioClip clip, System.Func<float[]> make)
+    // volume: the Options slider it follows (0-100); game sounds use SFX, menu clicks UI SOUND
+    static void Play(ref AudioClip clip, System.Func<float[]> make) => Play(ref clip, make, SoundSettings.Sfx);
+    static void Play(ref AudioClip clip, System.Func<float[]> make, int volume)
     {
         if (Muted) return;
         if (clip == null)
@@ -81,7 +83,7 @@ public static class SoundFX
             clip = AudioClip.Create("sfx", d.Length, 1, Rate, false);
             clip.SetData(d, 0);
         }
-        Source().PlayOneShot(clip);
+        Source().PlayOneShot(clip, volume / 100f);
     }
 
     static AudioSource Source()

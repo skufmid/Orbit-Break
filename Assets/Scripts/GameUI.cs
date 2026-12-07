@@ -11,6 +11,7 @@ using UnityEngine.UI;
 public partial class GameUI : MonoBehaviour
 {
     const string BestKey = "orbit_breaker_best_stage";
+    const float HudDrop = 30; // every top-edge HUD element (panels, stage plate / boss bar, top-right buttons) sits this much lower
 
     // HUD key icons (Assets/Art/UI/Key), set on the Game object in Main.unity: not appeared / appeared / taken.
     public Texture2D KeyLocked, KeyAppeared, KeyCollected;
@@ -241,7 +242,7 @@ public partial class GameUI : MonoBehaviour
     // slot 0 is the rightmost; buttons 28 px apart. iconX: the icon's centre from the button's left, in px.
     void TopButton(Transform root, string name, string label, string icon, float iconX, UnityEngine.Events.UnityAction onClick, int slot, out Image iconImg)
     {
-        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16 - slot * (362 + 28) * TU, -12), new Vector2(362 * TU, 90 * TU));
+        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16 - slot * (362 + 28) * TU, -12 - HudDrop), new Vector2(362 * TU, 90 * TU));
         var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // the clickable area = the visible button
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = hit; b.transition = Selectable.Transition.None;
@@ -445,13 +446,13 @@ public partial class GameUI : MonoBehaviour
         hpPer = Mathf.Max(1, GameTuning.I.EnemyDamage);
         int cells = Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20);
         hpOn = new Image[cells];
-        var hp = HudPanel(root, "HpPanel", "HP", 12, HpPanelH);
+        var hp = HudPanel(root, "HpPanel", "HP", 12 + HudDrop, HpPanelH);
         HudSlots(cells, (i, cx, sw) =>
         {
             HudPart(hp, "CellOff" + i, "HUD_CellOff", cx - 99 * sw / 200, HpRowY - 48, 198 * sw / 200, 96);
             hpOn[i] = HudPart(hp, "CellOn" + i, "HUD_CellOn", cx - 120 * sw / 200, HpRowY - 69, 240 * sw / 200, 138).GetComponent<Image>();
         });
-        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", 12 + HpPanelH * HU + 20, EnemyPanelH); // 20 units under the HP panel
+        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", 12 + HudDrop + HpPanelH * HU + 20, EnemyPanelH); // 20 units under the HP panel
 
         BuildStagePlate(root);
 
@@ -466,7 +467,7 @@ public partial class GameUI : MonoBehaviour
     void BuildStagePlate(Transform root)
     {
         const float S = 0.4f, W = 556, H = 196;
-        var plate = Rt("StagePlate", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10 + 36 * S), new Vector2(W * S, H * S));
+        var plate = Rt("StagePlate", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10 - HudDrop + 36 * S), new Vector2(W * S, H * S));
         KitImage(plate, "STAGE_Plate");
         stagePlate = plate.gameObject; // hidden on boss stages (they get their own UI)
         // a child centred on plate sprite px (x, y from the top-left), w x h sprite px
@@ -580,7 +581,7 @@ public partial class GameUI : MonoBehaviour
 
     void BuildBossHud(Transform root)
     {
-        bossHud = Rt("BossHud", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(1060 * BU, 115 * BU)).gameObject;
+        bossHud = Rt("BossHud", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10 - HudDrop), new Vector2(1060 * BU, 115 * BU)).gameObject;
 
         BossPart("Frame", "BOSS_Frame", 40.7f + 1677 * BK / 2, 104.7f + 143 * BK / 2, 1677, 143);
         BossPart("Track", "BOSS_Track", 560.5f, 147.5f, 1587, 60);

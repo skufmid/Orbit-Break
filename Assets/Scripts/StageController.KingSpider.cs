@@ -167,9 +167,11 @@ public partial class StageController
             // climb. At most once per KingLevelSwitchCooldown.
             if (e.ceil != null && (e.kingSwitchT -= dt) <= 0f) // (right after a dodge the cooldown is set, so it stays up)
             {
-                float band = g.EnemyContactY * e.hitScale, other = e.kingUp ? 0f : hang;
-                if (Mathf.Abs(player.Y - other) < band && Mathf.Abs(player.Y - e.lift) >= band
-                    && Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.KingLevelSwitchArc * e.hitScale))
+                // Down: the player is on the floor. Up: the player is above tier-1 reach (tier 2+): the ceiling gets it, hanging
+                // or lowered on its web (below). Tier 1 stays with the floor (hop onto the platform).
+                float band = g.EnemyContactY * e.hitScale;
+                bool want = e.kingUp ? player.Y < band : player.Y >= GameConstants.TierSpacing + band;
+                if (want && Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.KingLevelSwitchArc * e.hitScale))
                 { e.kingUp = !e.kingUp; e.kingSwitchT = g.KingLevelSwitchCooldown; }
             }
             bool move = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) > CylMath.Rad(0.3f);
@@ -192,6 +194,12 @@ public partial class StageController
         if (e.state == 0)
         {
             float hopTo = e.lift <= 0f ? KingObstacleTop(world, e, player, halfArc) : e.ceil != null ? -KingCeilObstacleDip(world, e, player, halfArc) : 0f;
+            // Following, on the ceiling, the player right below it between tier-1 reach and its hang reach (tier 2): it lowers
+            // itself on its web line to the player's height (same speed as the obstacle hop), and goes back up when they part.
+            float cband = g.EnemyContactY * e.hitScale;
+            if (e.lift > 0f && e.kingAttack == 0 && player.Y >= GameConstants.TierSpacing + cband && player.Y < e.lift - cband
+                && Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.KingLevelSwitchArc * e.hitScale))
+                hopTo = Mathf.Min(hopTo, player.Y - e.lift);
             e.kingHop = Mathf.MoveTowards(e.kingHop, hopTo, GameConstants.TierSpacing / g.KingObstacleHopTime * dt);
         }
 

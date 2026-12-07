@@ -13,6 +13,7 @@ public class PlayerProjectile : MonoBehaviour
     public int VDir;     // +1 up / -1 down while vertical, 0 while horizontal
     public bool Armed;
     Ramp riding;         // ramp whose slope it follows (shot height above the surface); null = flies level
+    bool bonked;         // flew into a ramp's body from below / the side (not at riding height): bursts
     float armFrom;       // TraveledAngle at which it can hit the player (re-set by each mirror bounce)
     public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
 
@@ -63,6 +64,7 @@ public class PlayerProjectile : MonoBehaviour
         float dTheta = CylMath.Rad(GameTuning.I.ProjSpeed) * dt;
         TraveledAngle += dTheta;
         Move(dTheta);
+        if (bonked) { StageController.ShotHitFx(Theta, Y, Dir, VDir, StageController.ShotColor); Destroy(gameObject); return; }
         if (Y < 0f || Y > GameConstants.CylHeight - 2.2f) // a vertical shot hit the ground or left the top of the cylinder
         {
             StageController.ShotHitFx(Theta, Mathf.Clamp(Y, 0.2f, GameConstants.CylHeight), Dir, VDir, StageController.ShotColor);
@@ -176,8 +178,9 @@ public class PlayerProjectile : MonoBehaviour
             foreach (var r in ramps)
             {
                 if (!CylMath.IsAngleInArc(Theta, r.thetaStart, r.thetaEnd, false)) continue;
-                float on = r.Height(Theta) + GameConstants.ShotHeight;
+                float h = r.Height(Theta), on = h + GameConstants.ShotHeight;
                 if (Mathf.Abs(Y - on) <= 0.1f + GameConstants.TierSpacing / r.lengthCells * RampStep) { riding = r; Y = on; break; }
+                if (Y < h + 0.3f && Y > h - r.thickness - 0.2f) { bonked = true; return; } // into the slab (its underside or edge), well below riding height
             }
         }
     }

@@ -2,8 +2,8 @@ using UnityEngine;
 
 // Melee spider: patrols its platform like a walker (Prefabs/Spider, the AI Spider model). A player shot coming at its face
 // (arriving within SpiderSenseTime) makes it leap under the nearest platform SpiderClingTiers above (1..2 tiers; climb and
-// drop times grow with the gap), lifting its body out of the shot's height; it hangs for SpiderHangTime (whatever comes
-// meanwhile) and drops back. It never notices a shot from behind, and
+// drop times grow with the gap); the shot it dodged flies on under it. It hangs for SpiderHangTime and drops back. Hanging,
+// its hit box is where its upside-down body is (just under that platform), so a shot along its old tier can hit it. It never notices a shot from behind, and
 // it can't climb again until it has landed, so a shot timed to the drop hits. No platform above: it can't dodge.
 // King spider (1-5 boss, Prefabs/KingSpider): the same dodge, plus chasing, web spit and a pounce (StageController.KingSpider).
 public partial class StageController
@@ -62,6 +62,10 @@ public partial class StageController
             if (!shotAtFace) return false;
             var ceil = CeilingAbove(world, e.theta, e.y, minTiers, maxTiers);
             if (ceil == null) return false;
+            float speed = CylMath.Rad(g.ProjSpeed);
+            foreach (var pr in PlayerProjectile.All) // the shot it dodges passes under it; later shots can hit it hanging
+                if (pr.Dir == -e.dir && Mathf.Abs(pr.Y - (e.y + g.EnemyHitCenterY)) < g.ProjRadius + g.EnemyHitHalfY
+                    && Mathf.Repeat(CylMath.AngleDiff(e.theta, pr.Theta) * pr.Dir, Mathf.PI * 2f) / speed <= g.SpiderSenseTime) pr.HitTargets.Add(e);
             e.ceil = ceil;
             e.state = 1;
             e.baseY = e.y;
@@ -79,11 +83,12 @@ public partial class StageController
         }
         if (e.ceil.broken && e.state != 3) e.state = 3; // ceiling smashed: let go
 
-        e.y = e.baseY + e.lift; // hit box follows the body
         float k = e.lift / hang;
         // Flips over onto the underside of the platform above (feet up, hanging under it).
         float ceilingFeet = e.ceil.y - e.baseY - e.ceil.thickness; // feet on the underside (platform 0.36, ceiling thicker)
-        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.baseY + k * ceilingFeet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
+        float feet = e.baseY + k * ceilingFeet, c = g.EnemyHitCenterY * e.hitScale;
+        e.y = feet + c * (Mathf.Cos(Mathf.PI * k) - 1f); // hit box centre (e.y + c) = the body centre as it turns over: c below its feet when hanging
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, feet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
         return true;
     }
 }

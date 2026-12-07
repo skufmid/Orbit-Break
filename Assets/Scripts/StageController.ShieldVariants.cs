@@ -2,7 +2,8 @@ using UnityEngine;
 
 // Two more ShieldBot soldiers (tinted prefabs ShieldAbsorb / ShieldCharge).
 // Absorb: standing still, it soaks up the first shot that hits it from any side, then spins for AbsorbSpinTime. While it
-// spins, shots that meet its shield are soaked up too (up to AbsorbMaxStored kept) and shots that meet its back hurt it.
+// spins it can't be hurt: shots that meet its shield are soaked up too (up to AbsorbMaxStored kept), shots that meet its back
+// just burst on it (not stored).
 // It stops facing a random side and fires every kept shot back that way as enemy bolts, then waits for the next hit.
 // Charge: stands facing the player with its shield (blocks shots from the front, like the other shield soldiers). When the
 // player is on its tier within ChargeRange it winds up, charges along its platform and shoves the player away on contact
@@ -25,7 +26,8 @@ public partial class StageController
     {
         if (!e.absorb) return false;
         bool idle = e.state == 0;
-        if (!idle && !(e.state == 1 && pr.Dir != 0 && -pr.Dir == e.shieldSide)) return false; // back while spinning, or releasing
+        if (e.state == 2) return false; // releasing: hittable
+        if (e.state == 1 && !(pr.Dir != 0 && -pr.Dir == e.shieldSide)) return true; // spinning, hit on the back: no damage, not stored
         e.stored = Mathf.Min(e.stored + 1, GameTuning.I.AbsorbMaxStored);
         if (idle) { e.state = 1; e.stateTimer = GameTuning.I.AbsorbSpinTime; e.spinAngle = e.shieldSide > 0 ? 0f : 180f; }
         return true;

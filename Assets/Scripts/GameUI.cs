@@ -25,7 +25,7 @@ public partial class GameUI : MonoBehaviour
     int hpPer;
     Button startBtn, resumeBtn;
     Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalStage, finalBest;
-    GameObject banner, bossHud, startO, pauseO, overO, successO;
+    GameObject banner, bossHud, startO, pauseO, overO, successO, stagePlate;
     Text successStage, successBest;
     RectTransform bossFill;
     RawImage flash;
@@ -133,6 +133,7 @@ public partial class GameUI : MonoBehaviour
         if (sc != null)
         {
             if (sc.StageLabel != lastStage) stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); // "1 - 1", as on the plate art
+            if (stagePlate.activeSelf == sc.IsBossStage) stagePlate.SetActive(!sc.IsBossStage); // boss stages: no stage plate
             if (sc.EnemiesRemaining != lastEnemies) enemiesT.text = (lastEnemies = sc.EnemiesRemaining).ToString();
             string exit = sc.ExitOpen ? "OPEN" : "LOCKED"; // boss stages have a door and key too
             if (exit != lastExit)
@@ -480,6 +481,7 @@ public partial class GameUI : MonoBehaviour
         const float S = 0.4f, W = 556, H = 196;
         var plate = Rt("StagePlate", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10 + 36 * S), new Vector2(W * S, H * S));
         KitImage(plate, "STAGE_Plate");
+        stagePlate = plate.gameObject; // hidden on boss stages (they get their own UI)
         // a child centred on plate sprite px (x, y from the top-left), w x h sprite px
         Func<string, float, float, float, float, RectTransform> part = (name, x, y, w, h) =>
             Rt(name, plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((x - W / 2) * S, (H / 2 - y) * S), new Vector2(w * S, h * S));

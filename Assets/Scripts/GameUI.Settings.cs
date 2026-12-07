@@ -556,7 +556,6 @@ public partial class GameUI
         if (!optionsOnly) // the Title's options window has no HUD or game texts
         {
         muteT.text = Loc.T(SoundFX.Muted ? "♪ Muted" : "♪ Sound");
-        lastExit = null; // Update rebuilds the exit text
         if (gm != null && gm.State == GameState.GameOver && lastReason != null) finalReason.text = Loc.T(lastReason);
         if (debugStageT != null) ShiftDebugStage(0);
         }

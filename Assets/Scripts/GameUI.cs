@@ -21,10 +21,13 @@ public partial class GameUI : MonoBehaviour
     Texture2D radial;
     GameManager gm; PlayerController player; StageController sc;
 
-    Image[] hpCells;
+    Image[] hpOn;   // HP cells: the lit cell over its empty one
+    RectTransform enemiesPanel;
+    readonly System.Collections.Generic.List<Image> enemyIcons = new System.Collections.Generic.List<Image>();
+    int enemyTotal, shownTotal = -1, shownLeft = -1;
     int hpPer;
     Button startBtn, resumeBtn;
-    Text scoreT, stageT, enemiesT, exitT, muteT, bossTitle, bannerT, finalReason, finalStage, finalBest;
+    Text stageT, muteT, bossTitle, bannerT, finalReason, finalStage, finalBest;
     GameObject banner, bossHud, startO, pauseO, overO, successO, stagePlate;
     Text successStage, successBest;
     RectTransform bossFill, bossTrail, bossShine, bossHighlight, bossEdge, bossHead;
@@ -32,11 +35,8 @@ public partial class GameUI : MonoBehaviour
     int bossWorld = -1;
     RawImage flash;
     RectTransform keyArrow, canvasRt;
-    GameObject keyStat;
-    RawImage keyIcon;
-    static float keyPopT; // > 0: the key icon pops after a pick-up
     float flashT;
-    int lastHp = -1, lastScore = -1, lastEnemies = -1; string lastStage, lastExit;
+    int lastHp = -1; string lastStage;
     GameState shown = (GameState)(-1);
     readonly System.Collections.Generic.List<(Text t, string ko)> tr = new System.Collections.Generic.List<(Text, string)>(); // every Label with its Korean source text
     string lastReason;
@@ -129,30 +129,17 @@ public partial class GameUI : MonoBehaviour
         if (player != null && player.Hp != lastHp)
         {
             lastHp = player.Hp;
-            for (int i = 0; i < hpCells.Length; i++) hpCells[i].sprite = K(lastHp > i * hpPer ? "HP_Cell_On" : "HP_Cell_Off");
+            for (int i = 0; i < hpOn.Length; i++) hpOn[i].enabled = lastHp > i * hpPer;
         }
-        if (gm.Score != lastScore) scoreT.text = (lastScore = gm.Score).ToString();
         if (sc != null)
         {
-            if (sc.StageLabel != lastStage) stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); // "1 - 1", as on the plate art
+            if (sc.StageLabel != lastStage) { stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); enemyTotal = 0; } // "1 - 1", as on the plate art
             if (stagePlate.activeSelf == sc.IsBossStage) stagePlate.SetActive(!sc.IsBossStage); // boss stages: no stage plate
-            if (sc.EnemiesRemaining != lastEnemies) enemiesT.text = (lastEnemies = sc.EnemiesRemaining).ToString();
-            string exit = sc.ExitOpen ? "OPEN" : "LOCKED"; // boss stages have a door and key too
-            if (exit != lastExit)
-            {
-                lastExit = exit;
-                exitT.text = Loc.T(exit);
-                exitT.color = sc.ExitOpen ? C(0x10b981) : C(0x94a3b8);
-            }
+            UpdateEnemyIcons(sc.EnemiesRemaining);
             // boss stages: the boss bar sits where the stage plate is, the whole stage long (empty once the boss is down)
             bool boss = sc.IsBossStage;
             if (bossHud.activeSelf != boss) { bossHud.SetActive(boss); bossShown = bossTrailF = 1f; bossTrailHold = 0f; }
             if (boss) UpdateBossHud(sc.BossActive && sc.BossMaxHp > 0 ? Mathf.Clamp01(sc.BossHp / (float)sc.BossMaxHp) : sc.BossActive ? 1f : 0f);
-            if (!keyStat.activeSelf) keyStat.SetActive(true);
-            var tex = sc.KeyState == StageController.KeyStage.Collected ? KeyCollected : sc.KeyState == StageController.KeyStage.Appeared ? KeyAppeared : KeyLocked;
-            if (keyIcon.texture != tex) keyIcon.texture = tex;
-            keyPopT -= Time.unscaledDeltaTime;
-            keyIcon.rectTransform.localScale = Vector3.one * (1f + 0.6f * Mathf.Max(0f, keyPopT) / 0.5f);
             UpdateKeyArrow();
             string b = sc.BannerText;
             if (banner.activeSelf != (b != null)) banner.SetActive(b != null);
@@ -165,7 +152,6 @@ public partial class GameUI : MonoBehaviour
         flash.color = fc;
     }
 
-    public static void FlashKey() => keyPopT = 0.5f;
 
     // Key marker: a down arrow above the key when it is on screen, else an arrow on the screen edge pointing at it.
     void UpdateKeyArrow()
@@ -378,14 +364,6 @@ public partial class GameUI : MonoBehaviour
 
     static void Pad(Transform parent, float h) => Size(Node("Pad", parent).gameObject, -1, h);
 
-    Text Stat(Transform parent, string label, string value, int valueSize = 18)
-    {
-        var rt = Node("Stat", parent);
-        Layout<VerticalLayoutGroup>(rt.gameObject, 2);
-        Label(rt, label, 11, C(0x94a3b8), FontStyle.Bold);
-        return Label(rt, value, valueSize, C(0xf8fafc), FontStyle.Bold);
-    }
-
     // ---------- construction ----------
 
     void BuildUI()
@@ -426,40 +404,18 @@ public partial class GameUI : MonoBehaviour
 
     void BuildHud(Transform root)
     {
-        var col = Rt("HudLeft", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), Vector2.zero);
-        Layout<VerticalLayoutGroup>(col.gameObject, 6);
-        Fit(col.gameObject);
-
+        // top left: the HP panel and, under it, the Enemies panel (UI_png_v2: HP panel, accents, cells, enemy heads)
         // health: one cell per EnemyDamage hit points (a hit takes one cell)
         hpPer = Mathf.Max(1, GameTuning.I.EnemyDamage);
-        hpCells = new Image[Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20)];
-        var hp = Node("HpPanel", col);
-        Panel(hp, C(0x0a101e, 0.72f), 10, true, C(0x38bdf8, 0.35f));
-        Layout<VerticalLayoutGroup>(hp.gameObject, 4, 12, 8);
-        Label(hp, "HP", 11, C(0x7dd3fc), FontStyle.Bold);
-        var cells = Node("Cells", hp);
-        Layout<HorizontalLayoutGroup>(cells.gameObject, 3);
-        for (int i = 0; i < hpCells.Length; i++)
+        int cells = Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20);
+        hpOn = new Image[cells];
+        var hp = HudPanel(root, "HpPanel", "HP", 12);
+        HudSlots(cells, (i, cx, sw) =>
         {
-            var c = Node("Cell", cells);
-            hpCells[i] = KitImage(c, "HP_Cell_On");
-            Size(c.gameObject, 28, 18);
-        }
-
-        var stats = Node("StatsPanel", col);
-        Panel(stats, C(0x0a101e, 0.72f), 10, true, C(0x38bdf8, 0.35f));
-        Layout<HorizontalLayoutGroup>(stats.gameObject, 16, 12, 8);
-        scoreT = Stat(stats, "SCORE", "0");
-        enemiesT = Stat(stats, "ENEMIES", "0");
-        exitT = Stat(stats, "EXIT", "LOCKED", 15);
-        var key = Node("KeyStat", stats);
-        Layout<VerticalLayoutGroup>(key.gameObject, 2);
-        Label(key, "KEY", 11, C(0x7dd3fc), FontStyle.Bold);
-        keyIcon = Node("KeyIcon", key).gameObject.AddComponent<RawImage>();
-        keyIcon.raycastTarget = false;
-        keyIcon.texture = KeyLocked;
-        Size(keyIcon.gameObject, 26, 26);
-        keyStat = key.gameObject;
+            HudPart(hp, "CellOff" + i, "HUD_CellOff", cx - 99 * sw / 200, 221 - 48, 198 * sw / 200, 96);
+            hpOn[i] = HudPart(hp, "CellOn" + i, "HUD_CellOn", cx - 120 * sw / 200, 221 - 69, 240 * sw / 200, 138).GetComponent<Image>();
+        });
+        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", 12 + 385 * HU + 8);
 
         BuildStagePlate(root);
 
@@ -525,6 +481,62 @@ public partial class GameUI : MonoBehaviour
     {
         rt.anchoredPosition = new Vector2((left + w / 2 - BossCx) * BU, -(my - BossTop) * BU);
         rt.sizeDelta = new Vector2(Mathf.Max(0f, w) * BU, h * BU);
+    }
+
+    // Called when the key is picked up (StageController.Key). The HUD has no key slot now (the old stats panel is gone);
+    // kept as the hook for the key / exit notice UI.
+    public static void FlashKey() { }
+
+    // ---------- HP / Enemies panels (mockups "HP Panel", "Enemies Panel") ----------
+    // Laid out in the panel sprite's pixels (1224 x 385); HU = UI units per px, so a panel is 233 x 73 units.
+    const float HU = 0.19f;
+
+    RectTransform HudPanel(Transform root, string name, string title, float top)
+    {
+        var p = Rt(name, root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -top), new Vector2(1224 * HU, 385 * HU));
+        KitImage(p, "HUD_Panel");
+        HudPart(p, "AccentTL", "HUD_AccentTL", -12, -12, 173, 128);
+        HudPart(p, "AccentBR", "HUD_AccentBR", 1073, 322, 167, 83);
+        var t = Label(HudPart(p, "Title", null, 88, 68, 700, 38), title, 10, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleLeft);
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.12f;
+        t.gameObject.AddComponent<KitTextCenter>();
+        return p;
+    }
+
+    // a part of a panel: top-left corner and size in panel px
+    static RectTransform HudPart(RectTransform panel, string name, string sprite, float x, float y, float w, float h)
+    {
+        var rt = Rt(name, panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * HU, -y * HU), new Vector2(w * HU, h * HU));
+        if (sprite != null) KitImage(rt, sprite);
+        return rt;
+    }
+
+    // n slots in a row (HP cells, enemy heads): 200 px wide, 20 px apart from x 84, narrower when more than five fit
+    // in the 1080 px row. Calls place(i, centre x, slot width).
+    static void HudSlots(int n, Action<int, float, float> place)
+    {
+        float sw = n <= 0 ? 200 : Mathf.Min(200f, (1080f - (n - 1) * 20f) / n);
+        for (int i = 0; i < n; i++) place(i, 84 + sw / 2 + i * (sw + 20), sw);
+    }
+
+    // One head per enemy of the stage: live ones first, then the defeated (grey). The stage's total is the most
+    // enemies seen alive at once since it started.
+    void UpdateEnemyIcons(int left)
+    {
+        enemyTotal = Mathf.Max(enemyTotal, left);
+        if (enemyTotal == shownTotal && left == shownLeft) return;
+        shownTotal = enemyTotal; shownLeft = left;
+        while (enemyIcons.Count < enemyTotal) enemyIcons.Add(HudPart(enemiesPanel, "Enemy" + enemyIcons.Count, "HUD_EnemyLive", 0, 0, 117, 120).GetComponent<Image>());
+        for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i < enemyTotal);
+        HudSlots(enemyTotal, (i, cx, sw) =>
+        {
+            float k = Mathf.Min(1f, sw / 130f); // heads shrink only when the slots get narrow
+            var rt = enemyIcons[i].rectTransform;
+            rt.anchoredPosition = new Vector2((cx - 58.5f * k) * HU, -(219 - 60 * k) * HU);
+            rt.sizeDelta = new Vector2(117 * k * HU, 120 * k * HU);
+            enemyIcons[i].sprite = K(i < left ? "HUD_EnemyLive" : "HUD_EnemyDead");
+        });
     }
 
     void BuildBossHud(Transform root)

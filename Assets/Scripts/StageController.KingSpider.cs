@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 // King spider: the 1-5 boss (LevelEnemyType.KingSpider, Prefabs/KingSpider = AI Spider model, 1.365x like KingHitScale). Uses the boss HP bar
 // and ends the boss stage when it dies.
@@ -67,7 +68,31 @@ public partial class StageController
         world.Ceilings.Add(ring);
         var slab = Build.Lit(GameConstants.Hex(0x0b1020), 0.6f);
         ring.mesh = Build.MeshObject("KingSlantCeiling", stageRoot, SlantSlab(ring.y - ring.thickness, ring.thickness), slab);
-        ring.mesh.GetComponent<MeshRenderer>().sharedMaterials = new[] { slab, Build.Unlit(GameConstants.Hex(0xf97316)) };
+        var strip = Build.Unlit(GameConstants.Hex(0xf97316));
+        ring.mesh.GetComponent<MeshRenderer>().sharedMaterials = new[] { slab, strip };
+        // The player jumps up through the slab and must stay in front of it. After every opaque object the slab is drawn
+        // as usual (2501), then depth-only passes on its mesh (Shaders/SlabMask): mark the pixels where the slab is the
+        // visible surface (stencil), push the depth there back to the far plane, draw the player (its depth test no longer
+        // sees the slab), then write the slab's depth again so later transparents stay behind it. Enemies, the king and
+        // shots are drawn as before.
+        slab.renderQueue = strip.renderQueue = 2501;
+        SlabMaskPass(ring.mesh, 2502, CompareFunction.LessEqual, CompareFunction.Always, StencilOp.Replace, false); // mark
+        SlabMaskPass(ring.mesh, 2503, CompareFunction.Always, CompareFunction.Equal, StencilOp.Zero, true);        // clear depth
+        if (PlayerController.Instance != null)
+            foreach (var r in PlayerController.Instance.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.materials) m.renderQueue = 2504;
+        SlabMaskPass(ring.mesh, 2505, CompareFunction.LessEqual, CompareFunction.Always, StencilOp.Keep, false);   // restore depth
+    }
+
+    // A colourless copy of the slab (both submeshes) drawing one SlabMask pass at `queue`.
+    static void SlabMaskPass(GameObject slab, int queue, CompareFunction zTest, CompareFunction stencil, StencilOp op, bool far)
+    {
+        var m = new Material(Resources.Load<Material>("OrbitMaterials/SlabMask")) { renderQueue = queue };
+        m.SetFloat("_ZTest", (float)zTest); m.SetFloat("_StencilComp", (float)stencil); m.SetFloat("_StencilOp", (float)op); m.SetFloat("_Far", far ? 1f : 0f);
+        var go = Build.MeshObject("SlabMask" + queue, slab.transform, slab.GetComponent<MeshFilter>().sharedMesh, m);
+        var r = go.GetComponent<MeshRenderer>();
+        r.sharedMaterials = new[] { m, m };
+        r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
     }
 
     // Underside height of the slanted ceiling at horizontal radius r (45 degrees: up 1 per 1 outward), through `under` at the walk radius.

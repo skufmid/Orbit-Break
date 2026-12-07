@@ -291,8 +291,9 @@ public class GameTuning : ScriptableObject
     [Tooltip("플레이어 깊이에서 화면 위아래 반폭")] public float CamHalfHeight = 5.2f;
     [Tooltip("카메라 높이 / 깊이")] public float CamPitch = 0.16f;
     [Tooltip("화면 중심 (발 위)")] public float CamFrameCenter = 1.5f;
-    [Tooltip("스테이지 시작 시야 이동: 캐릭터→출구(보스 스테이지는 보스), 출구→캐릭터 각각 걸리는 시간 (초)")] public float IntroPanTime = 1.0f;
-    [Tooltip("스테이지 시작 시야 이동: 출구에서 멈춰 있는 시간 (초)")] public float IntroHoldTime = 0.8f;
+    [Tooltip("스테이지 시작 연출: 출구(엘리베이터)에서 플레이어 시작 위치로 시야가 옮겨 가는 시간 (초)")] public float IntroPanTime = 1.0f;
+    [Tooltip("스테이지 시작 연출: 처음에 출구를 비추고 있는 시간 (초)")] public float IntroHoldTime = 0.8f;
+    [Tooltip("스테이지 시작 연출: 시작 위치에 도착한 뒤 플레이어가 나타나는(디졸브 거꾸로) 시간 (초). 끝나면 조작 시작")] public float IntroAppearTime = 0.6f;
     [Tooltip("플레이어 위치 안개 농도")] public float FogAtPlayer = 0.248f;
 
     [Header("점수")]

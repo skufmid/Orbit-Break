@@ -11,19 +11,36 @@ public class CameraFollow : MonoBehaviour
     Camera cam;
     float introT = -1f;   // >= 0: stage-start intro running (seconds in)
     float introTheta, introY; // where the intro looks (exit door / boss)
+    bool introAppeared;   // the player's materialise has started
 
-    // True while the stage-start intro (player -> exit -> player) runs; GameManager.IsPlaying is false meanwhile.
+    // True while the stage-start intro (exit -> player start -> player appears) runs; GameManager.IsPlaying is false meanwhile.
     public static bool IntroActive => instance != null && instance.introT >= 0f;
 
-    // Start the intro for the current stage (after a stage start or advance; not after a heart restart).
+    // Start the intro for the current stage (after a stage start or advance; not after a heart restart). The camera opens
+    // on the exit (boss stages without one: the boss) with the player not there yet, pans to the player's start and the
+    // player materialises; with nothing to show it just materialises.
     public static void PlayIntro()
     {
-        if (instance == null || StageController.Instance == null || !StageController.Instance.IntroTarget(out instance.introTheta, out instance.introY)) return;
+        var p = PlayerController.Instance;
+        if (instance == null || p == null || StageController.Instance == null) return;
+        var d = OrbitFXKit.OrbitFXDissolve.On(p.gameObject);
+        d.Restore(); // a teleport's dissolve-out may still hold the materials
+        if (!StageController.Instance.IntroTarget(out instance.introTheta, out instance.introY)) { Appear(p); return; }
+        d.SetAmount(1f); // not there yet
         Snap();
         instance.introT = 0f;
+        instance.introAppeared = false;
     }
 
-    // Camera feet position during the intro; ends the intro (back on the player) when done or on a click / fire press.
+    // The player materialises at its start: the teleport flash and the dissolve run backwards (IntroAppearTime).
+    static void Appear(PlayerController p)
+    {
+        OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.DoorTeleport, CylMath.CylToWorld(p.Theta, p.Y), Quaternion.LookRotation(CylMath.Outward(p.Theta)));
+        OrbitFXKit.OrbitFXDissolve.On(p.gameObject).DissolveIn(GameTuning.I.IntroAppearTime);
+    }
+
+    // Camera feet position during the intro: hold on the exit (IntroHoldTime), pan to the player's start (IntroPanTime),
+    // the player materialises (IntroAppearTime), then play. A click / fire press skips: the player is simply there.
     void UpdateIntro(PlayerController p)
     {
         if (GameManager.Instance.State != GameState.Playing) return; // paused: hold
@@ -31,10 +48,12 @@ public class CameraFollow : MonoBehaviour
         introT += Time.unscaledDeltaTime;
         var kb = Keyboard.current; var mouse = Mouse.current;
         bool skip = introT > 0.1f && ((mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && (kb.jKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)));
-        float total = 2f * g.IntroPanTime + g.IntroHoldTime;
-        if (skip || introT >= total) { introT = -1f; p.HoldFire = skip; Snap(); return; }
-        // 0..1 toward the target: ease out, hold, ease back
-        float k = introT < g.IntroPanTime ? introT / g.IntroPanTime : introT < g.IntroPanTime + g.IntroHoldTime ? 1f : 1f - (introT - g.IntroPanTime - g.IntroHoldTime) / g.IntroPanTime;
+        float arrive = g.IntroHoldTime + g.IntroPanTime;
+        if (skip) OrbitFXKit.OrbitFXDissolve.On(p.gameObject).Restore();
+        else if (!introAppeared && introT >= arrive) { introAppeared = true; Appear(p); }
+        if (skip || introT >= arrive + g.IntroAppearTime) { introT = -1f; p.HoldFire = skip; Snap(); return; }
+        // 1 = on the target: hold, then ease back to the player
+        float k = introT < g.IntroHoldTime ? 1f : 1f - Mathf.Min(1f, (introT - g.IntroHoldTime) / g.IntroPanTime);
         k = Mathf.SmoothStep(0f, 1f, k);
         camTheta = CylMath.WrapAngle(p.Theta + CylMath.AngleDiff(introTheta, p.Theta) * k);
         camY = Mathf.Lerp(p.Y, introY, k);

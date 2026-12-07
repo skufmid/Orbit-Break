@@ -112,8 +112,7 @@ public partial class StageController
         teleportTimer = 0f;
         var player = PlayerController.Instance;
         AdvanceToNextStage();
-        player.SetFrozen(false);
-        OrbitFXDissolve.On(player.gameObject).DissolveIn(0.6f); // reappear at the new start
+        player.SetFrozen(false); // it reappears in the new stage's intro (CameraFollow.PlayIntro)
     }
 
     void UpdateKey(PlayerController player, float dt)

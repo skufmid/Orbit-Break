@@ -71,6 +71,7 @@ public partial class GameUI : MonoBehaviour
         var kb = Keyboard.current;
         if (kb != null && kb.escapeKey.wasPressedThisFrame) { if (settingsOpen) CloseSettings(); else TogglePause(); }
         else if (kb != null && kb.pKey.wasPressedThisFrame && !settingsOpen) TogglePause();
+        if (settingsOpen) OptionsKeys(kb);
 
         if (gm.State != shown)
         {

@@ -52,6 +52,16 @@ public partial class StageController
     // A vertical shot (Dir 0, after a mirror) comes from above/below and is never blocked.
     static bool ShieldBlocks(Enemy e, PlayerProjectile pr) => (e.shield || e.charger) && -pr.Dir == e.shieldSide;
 
+    // Block / reflect pose: the shield thrusts out toward its side by `push` and swells, easing back over `time`.
+    static void StartShieldThrust(Enemy e, float time, float push) { e.thrustT = e.thrustTime = time; e.thrustPush = push; }
+
+    static void ShieldThrust(Enemy e, float dt)
+    {
+        float f = e.thrustT > 0f ? Mathf.Clamp01((e.thrustT -= dt) / e.thrustTime) : 0f;
+        e.shieldT.localScale = e.shieldScale0 * (1f + 0.3f * f);
+        e.shieldT.localPosition = e.shieldPos0 + e.shieldT.parent.InverseTransformVector(CylMath.Tangent(e.theta) * e.shieldSide * e.thrustPush * f);
+    }
+
     // Seconds until the soonest player shot on the hit band of a body with feet at y reaches it from each theta side
     // (minus = arriving on the -theta side, i.e. moving +theta). Shots wrap the ring, so distance is measured along travel.
     static void ShotArrivals(Enemy e, float y, out float minus, out float plus)
@@ -85,6 +95,7 @@ public partial class StageController
         }
 
         PlaceShieldSoldier(e);
+        ShieldThrust(e, dt);
         // Turning tell: the shield flashes amber right after it flips.
         e.shieldMat.color = e.turnTimer > 0f ? GameConstants.Hex(0xfbbf24) : e.shieldColor;
 

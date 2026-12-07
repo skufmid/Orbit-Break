@@ -274,7 +274,11 @@ public partial class StageController : MonoBehaviour
             if (e.spider && e.state == 1) continue; // climbing to the ceiling = already dodging (it can still be hit dropping)
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
             {
-                if (ShieldBlocks(e, pr)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; }
+                if (ShieldBlocks(e, pr))
+                {
+                    if (!e.charger || e.state == 0) StartShieldThrust(e, GameTuning.I.BlockPoseTime, GameTuning.I.BlockPush); // not over a charger's wind-up / charge
+                    ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true;
+                }
                 if (ShieldReflects(e, pr)) continue; // bounced back: the same shot flies on
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
@@ -339,7 +343,7 @@ public partial class StageController : MonoBehaviour
             if (e.drone) { UpdateLaserDrone(e, player, dt); continue; }
             if (e.kingSpider) { UpdateKingSpider(e, player, world, dt); KingFxUpdate(e); continue; }
             if (e.spider) { UpdateSpider(e, player, world, dt); continue; }
-            if (e.absorb) { UpdateReflectShield(e, player, dt); continue; }
+            if (e.absorb) { UpdateShieldSoldier(e, player, dt); continue; } // smart turning; the reflect thrust is in ShieldThrust
             if (e.charger) { UpdateChargeShield(e, player, world, dt); continue; }
             if (e.shield) { UpdateShieldSoldier(e, player, dt); continue; }
             if (e.breaker) { UpdateBreaker(e, player, world, dt); continue; }

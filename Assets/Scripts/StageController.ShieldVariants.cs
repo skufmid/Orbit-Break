@@ -27,21 +27,10 @@ public partial class StageController
         if (!e.absorb || pr.Dir == 0 || -pr.Dir != e.shieldSide) return false;
         pr.Reflect();
         pr.HitTargets.Add(e); // leaving through its body must not count as a hit on its back
-        e.stateTimer = GameTuning.I.ReflectPoseTime;
+        StartShieldThrust(e, GameTuning.I.ReflectPoseTime, GameTuning.I.ReflectPush);
         ShotHitFx(pr.Theta, pr.Y, -pr.Dir, 0, GameConstants.Hex(0x93c5fd));
         SoundFX.EnemyHit();
         return true;
-    }
-
-    void UpdateReflectShield(Enemy e, PlayerController player, float dt)
-    {
-        UpdateShieldSoldier(e, player, dt); // smart turning, placement, amber turn flash, contact damage
-        // Thrust: the shield pushes out toward its side and swells, easing back over ReflectPoseTime.
-        var g = GameTuning.I;
-        float f = e.stateTimer > 0f ? (e.stateTimer -= dt) / g.ReflectPoseTime : 0f;
-        f = Mathf.Clamp01(f);
-        e.shieldT.localScale = e.shieldScale0 * (1f + 0.3f * f);
-        e.shieldT.localPosition = e.shieldPos0 + e.shieldT.parent.InverseTransformVector(CylMath.Tangent(e.theta) * e.shieldSide * g.ReflectPush * f);
     }
 
     void UpdateChargeShield(Enemy e, PlayerController player, World world, float dt)
@@ -53,7 +42,7 @@ public partial class StageController
         if (e.state == 0)
         {
             if (Mathf.Abs(toPlayer) > 0.01f) e.shieldSide = toPlayer > 0f ? 1 : -1; // faces the player
-            if (sameTier && e.cooldown <= 0f && Mathf.Abs(toPlayer) <= CylMath.Rad(g.ChargeRange)) { e.state = 1; e.stateTimer = g.ChargeTellTime; }
+            if (sameTier && e.cooldown <= 0f && Mathf.Abs(toPlayer) <= CylMath.Rad(g.ChargeRange)) { e.state = 1; e.stateTimer = g.ChargeTellTime; e.thrustT = 0f; } // the wind-up cuts a block thrust short
         }
         else if (e.state == 1 && (e.stateTimer -= dt) <= 0f) { e.state = 2; e.chargeLeft = CylMath.Rad(g.ChargeDistance); }
         else if (e.state == 2)
@@ -74,6 +63,7 @@ public partial class StageController
         }
 
         PlaceShieldSoldier(e);
+        ShieldThrust(e, dt);
         e.shieldMat.color = e.state >= 1 ? GameConstants.Hex(0xfbbf24) : e.shieldColor; // amber while winding up and charging
     }
 }

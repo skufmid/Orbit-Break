@@ -152,6 +152,8 @@ public class GameTuning : ScriptableObject
     public int AbsorbHp = 6;
     [Tooltip("반사할 때 방패를 뻗었다 돌아오는 시간 (초)")] public float ReflectPoseTime = 0.25f;
     [Tooltip("반사할 때 방패가 앞으로 뻗는 거리")] public float ReflectPush = 0.35f;
+    [Tooltip("기본·똑똑한·돌진 방패병이 탄을 막을 때 방패를 뻗었다 돌아오는 시간 (초)")] public float BlockPoseTime = 0.2f;
+    [Tooltip("기본·똑똑한·돌진 방패병이 탄을 막을 때 방패가 앞으로 뻗는 거리")] public float BlockPush = 0.25f;
     public int ScoreAbsorb = 250;
 
     [Header("돌진 방패병")]

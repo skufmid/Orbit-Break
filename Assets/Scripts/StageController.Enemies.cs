@@ -74,7 +74,7 @@ public partial class StageController
         s.time = tell > 0f ? 0f : release;
     }
 
-    // World 2+ walker: chase the player, hop one tier up/down toward them, jump gaps on its own tier.
+    // World 2+ walker: chase the player, hop a tier up/down toward them (one tier per hop), jump gaps on its own tier.
     void MoveChaser(Enemy e, PlayerController player, World world, float dt)
     {
         const float H = GameConstants.TierSpacing;
@@ -91,9 +91,9 @@ public partial class StageController
             int tierDiff = Mathf.RoundToInt((player.Y - e.y) / H);
             bool ready = e.jumpCooldown <= 0f && player.OnGround;
             if (Mathf.Abs(dx) > 0.3f) e.dir = dx > 0f ? 1 : -1;
-            if (ready && tierDiff == 1 && PlatformAt(world, e.theta, e.y + H) != null)
+            if (ready && tierDiff >= 1 && PlatformAt(world, e.theta, e.y + H) != null)
                 Jump(e, 0f); // straight up; platforms are one-way so it lands on the tier above
-            else if (ready && tierDiff == -1 && !e.plat.isFullRing && PlatformAt(world, e.theta, e.y - H) != null)
+            else if (ready && tierDiff <= -1 && !e.plat.isFullRing && (tierDiff < -1 || PlatformAt(world, e.theta, e.y - H) != null)) // 2+ tiers down: anything below will do
             {
                 e.y -= 0.1f; e.vy = 0f; e.airSpeed = 0f; e.airborne = true; // drop through to the tier below
                 prevY = e.y;
@@ -111,7 +111,8 @@ public partial class StageController
                         // Land one cell inside the near edge of the next platform.
                         float land = e.dir > 0 ? target.thetaStart + CylMath.Rad(1f) : target.thetaEnd - CylMath.Rad(1f);
                         float ahead = CylMath.WrapAngle(e.dir * (land - e.theta));
-                        Jump(e, ahead / JumpAirTime);
+                        // only a gap the player could jump: the next platform may be most of a lap away (2-2: one other platform on the tier)
+                        if (ahead * CylMath.PlayRadius <= GameTuning.I.PlayerSpeed * JumpAirTime) Jump(e, ahead / JumpAirTime);
                     }
                 }
                 // else: wait at the edge

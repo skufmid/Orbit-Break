@@ -23,7 +23,7 @@ public partial class StageController
 {
     Enemy king;
     int kingMaxHp;
-    GameObject kingWarn; Material kingWarnMat; float kingWarnT; // red ring while a lap charge is coming / running
+    GameObject kingWarn; Material kingWarnMat; float kingWarnT; bool kingWarnSlant; // red ring while a lap charge is coming / running (slanted on the ceiling)
     GameObject kingFx; string kingFxName; // looping OrbitFX on the king: purple tell (lap tell, big-shot wind-ups) / red lap charge
 
     void SpawnKingSpider(Platform p, float theta, int dir)
@@ -44,6 +44,70 @@ public partial class StageController
         enemies.Add(e);
         king = e;
         kingMaxHp = e.hp;
+        BuildKingSlantCeiling(World.Instance);
+        e.ceil = KingCeiling(World.Instance);
+    }
+
+    // King stage ceiling: one slab all the way round at tier KingCeilTier, sloping 45 degrees up and outward from the tower
+    // (a '/' seen from the side). The level's own pieces at that tier are replaced by it. Gameplay keeps the flat model: a
+    // full-ring entry in World.Ceilings whose underside at the walk radius is where the old pieces' was (the player jumps
+    // through ceilings; spiders and the king cling to it anywhere), and only the look slopes.
+    void BuildKingSlantCeiling(World world)
+    {
+        var g = GameTuning.I;
+        float cy = g.KingCeilTier * GameConstants.TierSpacing;
+        for (int i = world.Ceilings.Count - 1; i >= 0; i--)
+        {
+            if (Mathf.Abs(world.Ceilings[i].y - cy) > 0.1f) continue;
+            if (world.Ceilings[i].mesh != null) Destroy(world.Ceilings[i].mesh);
+            world.Ceilings.RemoveAt(i);
+        }
+        var ring = World.MakePlatform(g.KingCeilTier, 0, CylMath.Cells);
+        ring.thickness = g.CeilingThickness;
+        world.Ceilings.Add(ring);
+        var slab = Build.Lit(GameConstants.Hex(0x0b1020), 0.6f);
+        ring.mesh = Build.MeshObject("KingSlantCeiling", stageRoot, SlantSlab(ring.y - ring.thickness, ring.thickness), slab);
+        ring.mesh.GetComponent<MeshRenderer>().sharedMaterials = new[] { slab, Build.Unlit(GameConstants.Hex(0xf97316)) };
+    }
+
+    // Underside height of the slanted ceiling at horizontal radius r (45 degrees: up 1 per 1 outward), through `under` at the walk radius.
+    static float SlantUnder(float under, float r) => under + (r - CylMath.PlayRadius);
+
+    // The slab: same footprint as a platform (CylRadius-0.05 .. +1.35), `thick` deep measured square to the slope (top =
+    // underside + thick * sqrt 2 straight up). Submesh 0: the slab; 1: an orange strip along the underside's outer edge.
+    static Mesh SlantSlab(float under, float thick)
+    {
+        float rI = CylMath.CylRadius - 0.05f, rO = CylMath.CylRadius + 1.35f, up = thick * 1.41421f;
+        int segs = CylMath.Cells * 4;
+        var v = new System.Collections.Generic.List<Vector3>(); var n = new System.Collections.Generic.List<Vector3>();
+        var t0 = new System.Collections.Generic.List<int>(); var t1 = new System.Collections.Generic.List<int>();
+        Vector3 P(float a, float r, float y) => CylMath.Outward(a) * r + Vector3.up * y;
+        // a0 side (a, d) and a1 side (b, c); nk(angle) gives the face normal there; winding picked to face the normal.
+        void Quad(System.Collections.Generic.List<int> tri, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n0, Vector3 n1)
+        {
+            int i = v.Count;
+            v.Add(a); v.Add(b); v.Add(c); v.Add(d); n.Add(n0); n.Add(n1); n.Add(n1); n.Add(n0);
+            if (Vector3.Dot(Vector3.Cross(b - a, c - a), n0 + n1) < 0f) tri.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
+            else tri.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+        }
+        for (int s = 0; s < segs; s++)
+        {
+            float a0 = Mathf.PI * 2f * s / segs, a1 = Mathf.PI * 2f * (s + 1) / segs;
+            Vector3 o0 = CylMath.Outward(a0), o1 = CylMath.Outward(a1);
+            float uI = SlantUnder(under, rI), uO = SlantUnder(under, rO);
+            Vector3 dn0 = (o0 - Vector3.up).normalized, dn1 = (o1 - Vector3.up).normalized; // underside faces down and out
+            Quad(t0, P(a0, rI, uI), P(a1, rI, uI), P(a1, rO, uO), P(a0, rO, uO), dn0, dn1);
+            Quad(t0, P(a0, rI, uI + up), P(a1, rI, uI + up), P(a1, rO, uO + up), P(a0, rO, uO + up), -dn0, -dn1);
+            Quad(t0, P(a0, rI, uI), P(a1, rI, uI), P(a1, rI, uI + up), P(a0, rI, uI + up), -o0, -o1);
+            Quad(t0, P(a0, rO, uO), P(a1, rO, uO), P(a1, rO, uO + up), P(a0, rO, uO + up), o0, o1);
+            float rS = rO - 0.12f, lift = -0.02f; // orange strip just under the underside near the outer edge
+            Quad(t1, P(a0, rS, SlantUnder(under, rS) + lift), P(a1, rS, SlantUnder(under, rS) + lift), P(a1, rO, uO + lift), P(a0, rO, uO + lift), dn0, dn1);
+        }
+        var m = new Mesh { name = "KingSlantCeiling" };
+        m.SetVertices(v); m.SetNormals(n);
+        m.subMeshCount = 2; m.SetTriangles(t0, 0); m.SetTriangles(t1, 1);
+        m.RecalculateBounds();
+        return m;
     }
 
     // A piece at tier KingCeilTier (platform or ceiling, anywhere on the ring): its height and thickness set the hang height.
@@ -232,11 +296,13 @@ public partial class StageController
             if (e.kingAttack == 3 && e.lift > 0f && e.ceil != null) e.kingHop = Mathf.Min(e.kingHop, KingGapArc(world, e)); // lap: leap across gaps
         }
 
-        if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp && e.ceil != null ? e.ceil.y + g.KingLapWarnHeight : -1f);
+        if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp && e.ceil != null ? e.ceil.y - e.ceil.thickness + e.ceil.thickness * 1.41421f + g.KingLapWarnHeight : -1f); // ceiling: on the slab's top at the walk radius
         e.y = e.kingHop + e.lift; // hit box (and contact) follows the body, lowered too while it hangs under a tier-3 platform
         float k = hang > 0f ? e.lift / hang : 0f, ceilingFeet = e.ceil != null ? e.ceil.y - e.ceil.thickness : 0f;
         float feet = Mathf.Lerp(Mathf.Max(e.kingHop, 0f), ceilingFeet + Mathf.Min(e.kingHop, 0f), k); // floor hop up / ceiling hop down
-        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, feet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
+        // Turning over onto the slanted ceiling: its up axis swings from straight up to the underside's normal (down and out, 45 degrees).
+        Vector3 upAxis = Vector3.Slerp(Vector3.up, (CylMath.Outward(e.theta) - Vector3.up).normalized, k);
+        e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, feet), Quaternion.LookRotation(CylMath.Tangent(e.theta) * e.dir, upAxis));
         bool touching = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < halfArc && Mathf.Abs(player.Y - e.y) < g.EnemyContactY * e.hitScale;
         if (touching) player.Damage("Collided with the King Spider.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
     }
@@ -261,11 +327,20 @@ public partial class StageController
     void KingLapWarn(float dt, float height = -1f)
     {
         var g = GameTuning.I;
+        bool slant = height >= 0f; // ceiling lap: the ring follows the slanted ceiling's top (45 degrees, up outward)
+        if (kingWarn != null && slant != kingWarnSlant) { Destroy(kingWarn); kingWarn = null; }
         if (kingWarn == null)
         {
-            kingWarnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0f));
-            kingWarn = Build.MeshObject("KingLapWarn", entityRoot, Build.Annulus(CylMath.CylRadius, CylMath.CylRadius + 1.3f, 96), kingWarnMat);
-            kingWarnT = 0f;
+            if (kingWarnMat == null) { kingWarnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0f)); kingWarnT = 0f; } // a new warning (not a ceiling/floor swap) fades in again
+            var mesh = Build.Annulus(CylMath.CylRadius, CylMath.CylRadius + 1.3f, 96);
+            if (slant)
+            {
+                var vs = mesh.vertices;
+                for (int i = 0; i < vs.Length; i++) vs[i].y = new Vector2(vs[i].x, vs[i].z).magnitude - CylMath.PlayRadius;
+                mesh.vertices = vs; mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            }
+            kingWarn = Build.MeshObject("KingLapWarn", entityRoot, mesh, kingWarnMat);
+            kingWarnSlant = slant;
         }
         kingWarn.transform.position = new Vector3(0f, height >= 0f ? height : g.KingLapWarnHeight, 0f); // floor lap: just above the floor; ceiling lap: just above that tier's tops
         kingWarnT += dt;

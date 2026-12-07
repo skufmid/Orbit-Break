@@ -517,7 +517,7 @@ public partial class GameUI
     void OpenSettings()
     {
         settingsOpen = true;
-        startO.SetActive(false); pauseO.SetActive(false); // the settings window replaces the menu it was opened from
+        if (!optionsOnly) { startO.SetActive(false); pauseO.SetActive(false); } // the settings window replaces the menu it was opened from
         settingsO.SetActive(true);
         optLang = Loc.Current; LoadGraphicsPending(); LoadSoundPending(); optKeys = KeyBindings.GetAll(); // pending changes start from the live settings
         SelectTab(0);
@@ -529,6 +529,7 @@ public partial class GameUI
         EndCapture();
         settingsOpen = false;
         settingsO.SetActive(false);
+        if (optionsOnly) { onOptionsClosed?.Invoke(); return; }
         startO.SetActive(shown == GameState.Start); pauseO.SetActive(shown == GameState.Paused);
         SelectFirst();
         if (player != null) player.HoldFire = true; // a click that closed the window must not fire the first shot
@@ -552,10 +553,13 @@ public partial class GameUI
     void RefreshLoc()
     {
         foreach (var (t, ko) in tr) if (t != null && Loc.Has(ko)) t.text = Loc.T(ko);
+        if (!optionsOnly) // the Title's options window has no HUD or game texts
+        {
         muteT.text = Loc.T(SoundFX.Muted ? "♪ Muted" : "♪ Sound");
         lastExit = null; // Update rebuilds the exit text
         if (gm != null && gm.State == GameState.GameOver && lastReason != null) finalReason.text = Loc.T(lastReason);
         if (debugStageT != null) ShiftDebugStage(0);
+        }
         RefreshSettingsVisual();
     }
 }

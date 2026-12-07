@@ -39,9 +39,27 @@ public partial class GameUI : MonoBehaviour
     readonly System.Collections.Generic.List<(Text t, string ko)> tr = new System.Collections.Generic.List<(Text, string)>(); // every Label with its Korean source text
     string lastReason;
 
+    // Options-only mode: the Title scene borrows this window (OptionsMenu). Only the canvas and the Options window are
+    // built; there is no game, HUD or menu, and closing the window calls onOptionsClosed.
+    bool optionsOnly;
+    Action onOptionsClosed;
+    static bool optionsOnlyNext; // read by Awake, which runs inside AddComponent
+
+    public static GameUI CreateOptionsWindow(Action onClosed)
+    {
+        optionsOnlyNext = true;
+        var go = new GameObject("OptionsWindow");
+        var ui = go.AddComponent<GameUI>();
+        ui.onOptionsClosed = onClosed;
+        return ui;
+    }
+    public bool OptionsOpen => settingsOpen;
+    public void OpenOptions() => OpenSettings();
+
     void Awake()
     {
-        if (KeyLocked == null || KeyAppeared == null || KeyCollected == null)
+        optionsOnly = optionsOnlyNext; optionsOnlyNext = false;
+        if (!optionsOnly && (KeyLocked == null || KeyAppeared == null || KeyCollected == null))
             throw new MissingReferenceException("[OrbitBreaker] GameUI에 열쇠 아이콘(Assets/Art/UI/Key)이 지정되지 않았습니다.");
         font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Black") ?? Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
         MakeSprites();
@@ -51,12 +69,25 @@ public partial class GameUI : MonoBehaviour
             es.AddComponent<EventSystem>();
             es.AddComponent<InputSystemUIInputModule>();
         }
-        BuildUI();
+        if (optionsOnly) BuildOptionsOnly(); else BuildUI();
         Loc.Changed += RefreshLoc;
+    }
+
+    void BuildOptionsOnly()
+    {
+        var cgo = new GameObject("Options Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        cgo.transform.SetParent(transform, false);
+        var canvas = cgo.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 100; // over the title's own UI
+        var scaler = cgo.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = 0.5f;
+        canvasRt = (RectTransform)cgo.transform;
+        BuildSettings(cgo.transform);
     }
 
     void Start()
     {
+        if (optionsOnly) return;
         gm = GameManager.Instance; player = PlayerController.Instance; sc = StageController.Instance; // Start: all Awakes have run
         if (player != null) player.Damaged += _ => flashT = 0.16f;
         gm.GameOver += OnGameOver;
@@ -69,8 +100,13 @@ public partial class GameUI : MonoBehaviour
 
     void Update()
     {
-        if (gm == null) return;
         var kb = Keyboard.current;
+        if (optionsOnly)
+        {
+            if (settingsOpen && !OptionsUpdate(kb) && ((kb != null && kb.escapeKey.wasPressedThisFrame) || KeyBindings.Pressed(GameAction.Menu, false))) CloseSettings();
+            return;
+        }
+        if (gm == null) return;
         if (settingsOpen && OptionsUpdate(kb)) { } // capturing a new key: it gets every key this frame (Esc cancels it)
         else if (settingsOpen && ((kb != null && kb.escapeKey.wasPressedThisFrame) || KeyBindings.Pressed(GameAction.Menu, false))) CloseSettings();
         else if (!settingsOpen && KeyBindings.Pressed(GameAction.Menu, false)) TogglePause(); // CANCEL / MENU (Esc, P by default)

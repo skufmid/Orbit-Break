@@ -67,5 +67,9 @@ public static class Loc
         ["Reset general settings"] = "일반 설정 초기화", ["Reset"] = "초기화",
         ["Reset general settings? The language goes back to English."] = "일반 설정을 초기화할까요? 언어가 영어로 돌아갑니다.",
         ["Yes"] = "예", ["No"] = "아니오",
+        ["Resolution"] = "해상도", ["Frame limit (VSync off)"] = "프레임 제한 (수직동기화 꺼짐)", ["Unlimited"] = "무제한",
+        ["VSync"] = "수직동기화", ["On"] = "켜짐", ["Off"] = "꺼짐",
+        ["Reset graphics settings"] = "그래픽 설정 초기화",
+        ["Reset graphics settings? Resolution goes back to the display's, no frame limit, VSync on."] = "그래픽 설정을 초기화할까요? 해상도는 디스플레이 기본값, 프레임 제한 없음, 수직동기화 켜짐으로 돌아갑니다.",
     };
 }

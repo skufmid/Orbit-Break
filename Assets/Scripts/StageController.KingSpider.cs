@@ -62,7 +62,7 @@ public partial class StageController
     {
         float y = (GameTuning.I.KingCeilTier - 1) * GameConstants.TierSpacing, dip = 0f;
         foreach (var p in world.Platforms)
-            if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingLapStays(e, p, player, halfArc))
+            if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingStays(e, p, player, halfArc))
                 dip = Mathf.Max(dip, (e.ceil.y - e.ceil.thickness) - (p.y - p.thickness));
         return dip;
     }
@@ -71,15 +71,16 @@ public partial class StageController
     float KingObstacleTop(World world, Enemy e, PlayerController player, float halfArc)
     {
         foreach (var p in world.Platforms)
-            if (!p.broken && !p.breakable && Mathf.Abs(p.y - GameConstants.TierSpacing) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingLapStays(e, p, player, halfArc)) return p.y;
+            if (!p.broken && !p.breakable && Mathf.Abs(p.y - GameConstants.TierSpacing) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingStays(e, p, player, halfArc)) return p.y;
         return 0f;
     }
 
-    // During the lap: no hop for obstacle p when running on at its own level (floor 0 / ceiling hang) would hit the player,
-    // i.e. the player is within p's span and at the height its body has without the hop. It then runs straight under / over
-    // p (platforms never block it; only the hop moves its body).
-    bool KingLapStays(Enemy e, Platform p, PlayerController player, float halfArc) =>
-        e.kingAttack == 3 && Overlaps(p, player.Theta, halfArc) && Mathf.Abs(player.Y - e.lift) < GameTuning.I.EnemyContactY * e.hitScale;
+    // No hop for obstacle p when staying at its own level (floor 0 / ceiling hang) hits the player: the player is within p's
+    // span at the height its body has without the hop (e.g. on the floor under a tier-1 platform, or standing ON the tier-3
+    // platform it would otherwise dip under, out of reach). It then goes straight under / over p (platforms never block it;
+    // only the hop moves its body). Any state: following, lap, big shots.
+    bool KingStays(Enemy e, Platform p, PlayerController player, float halfArc) =>
+        Overlaps(p, player.Theta, halfArc) && Mathf.Abs(player.Y - e.lift) < GameTuning.I.EnemyContactY * e.hitScale;
 
     // Boss death: explode, score, and end the stage like the ground boss.
     void KingSpiderDied(Enemy e)

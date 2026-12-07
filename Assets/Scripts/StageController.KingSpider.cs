@@ -199,14 +199,13 @@ public partial class StageController
     bool KingStays(Enemy e, Platform p, PlayerController player, float halfArc) =>
         Overlaps(p, player.Theta, halfArc) && Mathf.Abs(player.Y - e.lift) < GameTuning.I.EnemyContactY * e.hitScale;
 
-    // Boss death: explode, score; the key appears where it died (like the ground boss).
+    // Boss death: explode, score; an open exit appears on the ground under where it died (like the ground boss).
     void KingSpiderDied(Enemy e)
     {
         AddScore(GameTuning.I.ScoreBoss);
         KingLapWarnOff();
         SoundFX.WaveClear();
-        lastKillTheta = e.theta; lastKillY = e.y; lastKillSet = true;
-        if (exitDoor == null) bossClearTimer = GameTuning.I.BossClearDelay; // no door: straight on as before
+        BossExit(e.theta);
         king = null;
     }
 

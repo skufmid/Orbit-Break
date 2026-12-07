@@ -229,7 +229,6 @@ public class GameTuning : ScriptableObject
     [Tooltip("칸/초")] public float BossMissileSpeed = 8f;
     [Tooltip("초")] public float BossMissileLife = 4.2f;
     [Tooltip("공중 보스 공격 길이 (초)")] public float BossAttackEnd = 1.85f;
-    [Tooltip("처치 후 다음 스테이지까지 (초)")] public float BossClearDelay = 1.3f;
     [Tooltip("내 탄 판정 가로 폭 (HTML 라디안)")] public float BossHitArc = 0.28f;
     public float BossHitBottom = 0.4f;
     public float BossHitTop = 5.2f;

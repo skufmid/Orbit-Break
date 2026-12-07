@@ -87,6 +87,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("탄 수명 (초)")] public float EnemyBoltLife = 3.4f;
     [Tooltip("쏘기 전 멈춰 서는 시간 (초). 사격형·뒤로 쏘는 적 (양방향은 BothTell). '이동 안 함'이면 예전처럼 바로 쏨")] public float ShooterFireTell = 0.3f;
     [Tooltip("쏜 뒤 멈춰 있는 시간 (초). 그다음 다시 걷는다")] public float ShooterFireHold = 0.3f;
+    [Tooltip("앞·뒤로 쏘는 적 발사 클립(Attack2_PanelBarrage)에서 판을 던지는 순간 (클립 길이의 비율). 이 순간이 탄이 나갈 때에 맞게 클립 속도를 맞춘다")] [Range(0f, 1f)] public float ShooterClipRelease = 0.5f;
+    [Tooltip("양쪽으로 쏘는 적 발사 클립(Attack3_Shriek)에서 웅크렸다 터지는 순간 (클립 길이의 비율)")] [Range(0f, 1f)] public float BothClipRelease = 0.45f;
     public int ScoreShooter = 150;
 
     [Header("뒤로 쏘는 원거리 적 (체력·이동·사격 간격·사거리는 사격형과 같음)")]

@@ -28,6 +28,13 @@ public partial class StageController
         anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
         anim.Play("Walk");
         anim["Walk"].time = e.walkPhase; // desync walkers
+        e.anim = anim;
+        if (e.shooter)
+            foreach (var c in new[] { "Attack2_PanelBarrage", "Attack3_Shriek" })
+            {
+                if (anim[c] == null) throw new MissingReferenceException($"[OrbitBreaker] 프리팹 '{e.t.name}'에 {c} 클립이 없습니다.");
+                anim[c].wrapMode = WrapMode.Once;
+            }
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
     }
 
@@ -49,6 +56,21 @@ public partial class StageController
         float speed = e.back ? g.BackBoltSpeed : e.world2 ? g.Shooter2BoltSpeed : g.Shooter1BoltSpeed;
         var t = Build.Spawn("EnemyBolt", entityRoot);
         AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(speed), life = e.back ? g.BackBoltRangeCells / speed : g.EnemyBoltLife, t = t });
+    }
+
+    // Fire clip (Wraith model): one-way shooters throw their panels forward (Attack2_PanelBarrage), the two-way one crouches
+    // and bursts up (Attack3_Shriek). Sped up so its release point (ShooterClipRelease / BothClipRelease of the clip) lands
+    // when the bolt leaves, `tell` seconds from now; tell 0 (stationary one-way shooter firing at once) starts at the release.
+    // Back to Walk when it ends (UpdateWalker).
+    static void PlayFireClip(Enemy e, float tell)
+    {
+        var g = GameTuning.I;
+        string c = e.both ? "Attack3_Shriek" : "Attack2_PanelBarrage";
+        var s = e.anim[c];
+        float release = (e.both ? g.BothClipRelease : g.ShooterClipRelease) * s.length;
+        s.speed = release / Mathf.Max(tell > 0f ? tell : g.ShooterFireTell, 0.05f);
+        e.anim.CrossFade(c, 0.05f);
+        s.time = tell > 0f ? 0f : release;
     }
 
     // World 2+ walker: chase the player, hop one tier up/down toward them, jump gaps on its own tier.
@@ -149,6 +171,7 @@ public partial class StageController
             if (world.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, null, out var landedOn) && landedOn != null) e.plat = landedOn; // falls with a smashed platform
         }
         if (!e.stationary) e.walkPhase += dt * 10f;
+        if (e.shooter && !e.anim.isPlaying) e.anim.CrossFade("Walk", 0.15f); // fire clip over
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, e.y), CylMath.Facing(e.theta, e.dir));
 
         // Shooters fire from a stop: wind-up (ShooterFireTell, two-way: BothTell) -> shot -> hold (ShooterFireHold) -> walk on.
@@ -167,11 +190,12 @@ public partial class StageController
                 e.shootTimer = (e.world2 ? GameTuning.I.Shooter2FireInterval : GameTuning.I.Shooter1FireInterval) + Random.value * GameTuning.I.ShooterFireRand;
                 if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameTuning.I.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameTuning.I.ShooterFireRangeY)
                 {
-                    if (e.stationary && !e.both) FireEnemyBolt(e);
+                    if (e.stationary && !e.both) { FireEnemyBolt(e); PlayFireClip(e, 0f); }
                     else
                     {
                         if (!e.stationary) { int toward = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; e.dir = e.back ? -toward : toward; } // aims once, then holds that facing
                         e.stateTimer = e.both ? GameTuning.I.BothTell : GameTuning.I.ShooterFireTell;
+                        PlayFireClip(e, e.stateTimer);
                         if (e.both) SpawnExplosion(e.theta, e.y + 0.85f, 0xa3e635, 6); // two-way tell: lime sparks
                     }
                 }

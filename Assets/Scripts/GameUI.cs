@@ -24,10 +24,12 @@ public partial class GameUI : MonoBehaviour
     Image[] hpCells;
     int hpPer;
     Button startBtn, resumeBtn;
-    Text scoreT, stageT, enemiesT, exitT, muteT, bossLabel, bossHpT, bannerT, finalReason, finalStage, finalBest;
+    Text scoreT, stageT, enemiesT, exitT, muteT, bossTitle, bannerT, finalReason, finalStage, finalBest;
     GameObject banner, bossHud, startO, pauseO, overO, successO, stagePlate;
     Text successStage, successBest;
-    RectTransform bossFill;
+    RectTransform bossFill, bossTrail, bossShine, bossHighlight, bossEdge, bossHead;
+    float bossShown = 1f, bossTrailF = 1f, bossTrailHold; // HP fraction drawn, the damage trail's fraction, its hold before it drains
+    int bossWorld = -1;
     RawImage flash;
     RectTransform keyArrow, canvasRt;
     GameObject keyStat;
@@ -142,14 +144,10 @@ public partial class GameUI : MonoBehaviour
                 exitT.text = Loc.T(exit);
                 exitT.color = sc.ExitOpen ? C(0x10b981) : C(0x94a3b8);
             }
-            bool boss = sc.BossActive;
-            if (bossHud.activeSelf != boss) bossHud.SetActive(boss);
-            if (boss)
-            {
-                bossLabel.text = $"STAGE {sc.StageLabel}";
-                bossHpT.text = $"{sc.BossHp} / {sc.BossMaxHp}";
-                bossFill.anchorMax = new Vector2(Mathf.Clamp01(sc.BossHp / (float)sc.BossMaxHp), 1f);
-            }
+            // boss stages: the boss bar sits where the stage plate is, the whole stage long (empty once the boss is down)
+            bool boss = sc.IsBossStage;
+            if (bossHud.activeSelf != boss) { bossHud.SetActive(boss); bossShown = bossTrailF = 1f; bossTrailHold = 0f; }
+            if (boss) UpdateBossHud(sc.BossActive && sc.BossMaxHp > 0 ? Mathf.Clamp01(sc.BossHp / (float)sc.BossMaxHp) : sc.BossActive ? 1f : 0f);
             if (!keyStat.activeSelf) keyStat.SetActive(true);
             var tex = sc.KeyState == StageController.KeyStage.Collected ? KeyCollected : sc.KeyState == StageController.KeyStage.Appeared ? KeyAppeared : KeyLocked;
             if (keyIcon.texture != tex) keyIcon.texture = tex;
@@ -507,23 +505,96 @@ public partial class GameUI : MonoBehaviour
         glow.effectColor = C(0x38bdf8, 0.35f); glow.effectDistance = new Vector2(1.2f, -1.2f);
     }
 
+    // ---------- boss bar (UI_png_v2/boss, mockup "Boss HP Bar") ----------
+    // Laid out in mockup pixels: the bar frame's visible box is x 53..1060, y 117..180 there, at K = 0.6155 mockup px per
+    // sprite px. BU = UI units per mockup px: the frame is 520 units wide; the label marks' top (mockup y 80) sits 10
+    // units below the screen edge, where the stage plate is on normal stages.
+    const float BK = 0.6155f, BU = 0.5165f, BossCx = 556.5f, BossTop = 80f;
+    const float FillL = 74f, FillMax = 971f; // the HP fill's visible left edge and full width (mockup px)
+
+    RectTransform BossPart(string name, string sprite, float mx, float my, float wPx, float hPx)
+    {
+        var rt = Rt(name, bossHud.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f),
+            new Vector2((mx - BossCx) * BU, -(my - BossTop) * BU), new Vector2(wPx * BK * BU, hPx * BK * BU));
+        if (sprite != null) KitImage(rt, sprite);
+        return rt;
+    }
+
+    // place a part by its mockup left edge, width, centre y and height (mockup px)
+    static void BossSpan(RectTransform rt, float left, float w, float my, float h)
+    {
+        rt.anchoredPosition = new Vector2((left + w / 2 - BossCx) * BU, -(my - BossTop) * BU);
+        rt.sizeDelta = new Vector2(Mathf.Max(0f, w) * BU, h * BU);
+    }
+
     void BuildBossHud(Transform root)
     {
-        var rt = Rt("BossHud", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -108), new Vector2(340, 0));
-        Panel(rt, C(0x0f172a, 0.88f), 12, true, C(0xf43f5e, 0.5f));
-        Layout<VerticalLayoutGroup>(rt.gameObject, 5, 12, 8, TextAnchor.UpperLeft, true);
-        Fit(rt.gameObject, false, true);
-        bossHud = rt.gameObject;
-        var top = Node("Row", rt);
-        Layout<HorizontalLayoutGroup>(top.gameObject, 0, 0, 0, TextAnchor.UpperLeft, true);
-        bossLabel = Label(top, "BOSS", 12, C(0xfda4af), FontStyle.Bold);
-        bossHpT = Label(top, "10 / 10", 12, C(0xfda4af), FontStyle.Bold, TextAnchor.MiddleRight);
-        var barBg = Node("Bar", rt);
-        Panel(barBg, C(0x1e293b, 0.9f), 5);
-        Size(barBg.gameObject, -1, 10);
-        var fill = Rt("Fill", barBg, Vector2.zero, Vector2.one, new Vector2(0, 0.5f), Vector2.zero, Vector2.zero);
-        Panel(fill, C(0xf43f5e), 5);
-        bossFill = fill;
+        bossHud = Rt("BossHud", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10), new Vector2(1060 * BU, 115 * BU)).gameObject;
+
+        BossPart("Frame", "BOSS_Frame", 40.7f + 1677 * BK / 2, 104.7f + 143 * BK / 2, 1677, 143);
+        BossPart("Track", "BOSS_Track", 560.5f, 147.5f, 1587, 60);
+        // trail and fill: 9-sliced so only their slanted ends keep their shape while the length follows the HP
+        bossTrail = BossPart("Trail", "BOSS_Trail", FillL, 148, 162, 52);
+        bossFill = BossPart("Fill", "BOSS_Fill", FillL, 148, 894, 116);
+        foreach (var rt in new[] { bossTrail, bossFill })
+        {
+            var img = rt.GetComponent<Image>();
+            img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 1f / (BK * BU);
+        }
+        bossEdge = BossPart("BottomEdge", "BOSS_Edge", FillL, 162, 813, 8);
+        bossShine = BossPart("Shine", "BOSS_Shine", FillL, 148, 830, 52);
+        bossHighlight = BossPart("Highlight", "BOSS_Highlight", FillL, 135, 776, 4);
+        bossHead = BossPart("Head", "BOSS_Head", FillL, 147, 65, 105);
+        BossPart("AccentTL", "BOSS_AccentTL", 104.1f, 135.7f, 167, 92);
+        BossPart("AccentBR", "BOSS_AccentBR", 1010.2f, 163.7f, 165, 82);
+        // phase line under the bar, ticks at 25 / 50 / 75 %
+        BossPart("Baseline", "BOSS_Baseline", 557, 190, 1592, 2);
+        for (int i = 1; i <= 3; i++) BossPart("Tick" + i * 25, "BOSS_Tick", 67 + 980 * i / 4f, 190, 15, 26);
+        // label: ‖ STAGE n BOSS ———————▪   and three stripes on the right
+        BossPart("Mark", "BOSS_Mark", 55, 89, 34, 56);
+        BossPart("MarkDim", "BOSS_MarkDim", 63, 89, 6, 32);
+        BossPart("Line", "BOSS_Line", 540, 89, 520, 2);
+        BossPart("LineEnd", "BOSS_LineEnd", 703, 89, 10, 10);
+        string[] stripes = { "BOSS_Stripe", "BOSS_Stripe1", "BOSS_Stripe2" };
+        for (int i = 0; i < 3; i++) BossPart("Stripe" + i, stripes[i], 985 + 12 * i, 100, 26, 14);
+        var title = BossPart("Title", null, 82 + 200, 89, 400 / (BK), 20 / BK); // a 400 x 20 mockup px box from x 82
+        bossTitle = Label(title, "STAGE 1 BOSS", 13, C(0xffe4e6), FontStyle.Bold, TextAnchor.MiddleLeft);
+        bossTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
+        bossTitle.gameObject.AddComponent<KitLetterSpacing>().Em = 0.2f;
+        bossTitle.gameObject.AddComponent<KitTextCenter>();
+        var glow = bossTitle.gameObject.AddComponent<Outline>(); // the mockup's red glow
+        glow.effectColor = C(0xf43f5e, 0.45f); glow.effectDistance = new Vector2(1.2f, -1.2f);
+        UpdateBossHud(1f);
+    }
+
+    // f: boss HP fraction. The fill (with its shine, highlight, bottom edge and the white head) follows it at once;
+    // the lighter damage trail behind it holds for a moment after a hit, then drains down to it.
+    void UpdateBossHud(float f)
+    {
+        int world = sc != null ? GameManager.GetStageInfo(GameManager.Instance.Stage).world : 1;
+        if (world != bossWorld) { bossWorld = world; bossTitle.text = $"{Loc.T("STAGE")} {world} {Loc.T("BOSS")}"; }
+
+        if (f < bossShown) bossTrailHold = 0.35f;
+        bossShown = f;
+        if (bossTrailF < f) bossTrailF = f;
+        else if ((bossTrailHold -= Time.deltaTime) <= 0f) bossTrailF = Mathf.MoveTowards(bossTrailF, f, 0.6f * Time.deltaTime);
+
+        float w = FillMax * f; // visible fill width, mockup px
+        bool any = w > 1f;
+        foreach (var rt in new[] { bossFill, bossShine, bossHighlight, bossEdge, bossHead }) if (rt.gameObject.activeSelf != any) rt.gameObject.SetActive(any);
+        if (any)
+        {
+            float m = 32 * BK; // the fill sprite's transparent margin
+            BossSpan(bossFill, FillL - m, w + 65 * BK, 148, 116 * BK);
+            BossSpan(bossShine, FillL, w, 148, 52 * BK);
+            BossSpan(bossHighlight, FillL + 18, w - 30, 135, 4 * BK);
+            BossSpan(bossEdge, FillL, w - 16, 162, 8 * BK);
+            BossSpan(bossHead, FillL + w - 6 - 65 * BK / 2, 65 * BK, 147, 105 * BK);
+        }
+        float trailW = FillMax * (bossTrailF - f);
+        bool trail = trailW > 1f;
+        if (bossTrail.gameObject.activeSelf != trail) bossTrail.gameObject.SetActive(trail);
+        if (trail) BossSpan(bossTrail, FillL + w - 20, trailW + 30, 148, 52 * BK);
     }
 
     void BuildOverlays(Transform root)

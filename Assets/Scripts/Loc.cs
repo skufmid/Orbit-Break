@@ -74,6 +74,7 @@ public static class Loc
         ["UNLIMITED"] = "무제한", ["OFF"] = "끔", ["ON"] = "켬",
         ["BGM"] = "배경음", ["SFX"] = "효과음", ["UI SOUND"] = "UI 소리", ["FOOTSTEPS"] = "발소리", ["MUTE IN BACKGROUND"] = "백그라운드 음소거", ["RESET SOUND"] = "소리 초기화",
         ["MOVE LEFT"] = "왼쪽 이동", ["MOVE RIGHT"] = "오른쪽 이동", ["JUMP"] = "점프", ["DROP DOWN"] = "아래로 내려가기", ["FIRE"] = "사격",
+        ["PRESS A KEY"] = "키를 누르세요",
         ["CANCEL / MENU"] = "취소 / 메뉴", ["RESET KEY BINDINGS"] = "키 설정 초기화",
         ["Reset sound settings? Volumes go back to BGM 70, SFX 85, UI 60, footsteps 50, mute in background on."] = "소리 설정을 초기화할까요? 배경음 70, 효과음 85, UI 60, 발소리 50, 백그라운드 음소거 켬으로 돌아갑니다.",
         ["Reset key bindings to the defaults?"] = "키 설정을 기본값으로 되돌릴까요?",

@@ -28,6 +28,14 @@ public partial class GameUI
     Lang optLang;
     int optRes, optFps; bool optVsync;
     int optBgm, optSfx, optUi, optSteps; bool optMuteBg;
+    int[][] optKeys;                    // KeyBindings lists per GameAction
+
+    // rebinding: the action waiting for a key, the frame it started (that frame's Enter/click is not the new key)
+    GameAction? capturing;
+    int captureFrame;
+    GameObject captureBlock;            // swallows clicks on the window while a key is being captured
+    readonly List<KeySlot> keySlots = new List<KeySlot>();
+    class KeySlot { public GameAction action; public OptRow row; public RectTransform rt; public Image img, icon; public Text text, tag; }
 
     float optScale, optTitleBottom;     // mockup px -> UI units, and the title plate's visible bottom (from the panel top)
 
@@ -86,6 +94,11 @@ public partial class GameUI
         var dot = Rt("ActiveDot", plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 4f / 144f * plate.sizeDelta.y), Vector2.one * (18f / 380f * plate.sizeDelta.x));
         Panel(dot, C(0xe0f2fe), dot.sizeDelta.x * 0.5f);
 
+        captureBlock = Node("CaptureBlock", settingsO.transform).gameObject;
+        var blk = captureBlock.AddComponent<Image>(); blk.color = new Color(0, 0, 0, 0); blk.raycastTarget = true;
+        captureBlock.SetActive(false);
+        optKeys = KeyBindings.GetAll();
+
         settingsO.SetActive(false);
     }
 
@@ -125,19 +138,20 @@ public partial class GameUI
             () => { SoundSettings.ResetAll(); LoadSoundPending(); });
     }
 
-    // Keys are fixed in PlayerController for now: the rows show them (arrow keys, mouse, Esc); RESET has nothing to undo yet.
+    // Controls: one key slot per GameAction. Click a row (or Enter on it) and press the new key or mouse button; Esc
+    // cancels. A key already used by another action swaps with it. RESET puts back the original keys.
     void BuildControlsTab(Transform page)
     {
         var rows = new OptRows(this, page, 7);
-        Keycap(rows.Row("MOVE LEFT", null), "ICON_key_left", null, 32);
-        Keycap(rows.Row("MOVE RIGHT", null), "ICON_key_right", null, 32);
-        Keycap(rows.Row("JUMP", null), "ICON_key_up", null, 32);
-        Keycap(rows.Row("DROP DOWN", null), "ICON_key_down", null, 32);
-        var fire = rows.Row("FIRE", null);
-        Keycap(fire, "ICON_mouse_left", null, 53);
-        OptText(In(fire, "Lmb", 863.5f, fire.cy, 40, 12), "LMB", 9, C(0x7f97ad), TextAnchor.MiddleRight, 0.15f);
-        Keycap(rows.Row("CANCEL / MENU", null), null, "ESC", 54);
-        rows.Reset("RESET KEY BINDINGS", "Reset key bindings to the defaults?", () => { });
+        string[] labels = { "MOVE LEFT", "MOVE RIGHT", "JUMP", "DROP DOWN", "FIRE", "CANCEL / MENU" };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            var a = (GameAction)i;
+            var row = rows.Row(labels[i], null);
+            row.rt.GetComponent<Button>().onClick.AddListener(() => BeginCapture(a));
+            KeySlotFor(row, a);
+        }
+        rows.Reset("RESET KEY BINDINGS", "Reset key bindings to the defaults?", () => { KeyBindings.ResetAll(); optKeys = KeyBindings.GetAll(); });
     }
 
     // ---------- rows ----------
@@ -316,19 +330,67 @@ public partial class GameUI
         });
     }
 
-    // Key slot: KEYCAP art 9-sliced to wPx x 30 px (box 64 px of 144, 40 px margins), right edge at x 926; an icon or text.
-    void Keycap(OptRow row, string icon, string text, float wPx)
+    // Key slot: KEYCAP art 9-sliced (box 64 px of 144, 40 px margins), right edge at x 926, 30 px high; it shows the
+    // action's first input: an arrow / mouse icon (mouse buttons add LMB/RMB/MMB to its left) or the key's name.
+    void KeySlotFor(OptRow row, GameAction a)
     {
-        float visH = Mathf.Min(30f, row.frameH - 4f) * optScale, visW = wPx * optScale, m = 64f / visH;
-        var rt = In(row, "Key", 926 - wPx / 2, row.cy, visW + 80f / m, visH + 80f / m);
-        var img = KitImage(rt, "KEYCAP_Default");
-        img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = m;
-        if (icon != null)
-        {
-            var ic = Rt("Icon", rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 1.5f * optScale), Vector2.one * 26 * optScale);
-            KitImage(ic, icon);
-        }
-        else OptText(rt, text, 9, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f);
+        var slot = new KeySlot { action = a, row = row };
+        slot.rt = In(row, "Key", 926 - 16, row.cy, 10, 10);
+        slot.img = KitImage(slot.rt, "KEYCAP_Default");
+        slot.img.type = Image.Type.Sliced;
+        var ic = Rt("Icon", slot.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 1.5f * optScale), Vector2.one * 26 * optScale);
+        slot.icon = KitImage(ic, "ICON_key_left");
+        slot.text = OptText(slot.rt, "", 9, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f);
+        slot.tag = OptText(In(row, "Tag", 860, row.cy, 40, 12), "", 9, C(0x7f97ad), TextAnchor.MiddleRight, 0.15f);
+        keySlots.Add(slot);
+        optRefresh.Add(() => DrawKeySlot(slot));
+    }
+
+    void DrawKeySlot(KeySlot s)
+    {
+        float wPx;
+        bool wait = capturing == s.action;
+        string icon = null, text = null, tag = null;
+        if (wait) text = Loc.T("PRESS A KEY");
+        else KeyBindings.Describe(optKeys[(int)s.action][0], out icon, out text, out tag);
+        wPx = icon != null ? (tag != null ? 53 : 32) : text.Length <= 1 ? 32 : Mathf.Max(54, 14 + text.Length * 8.5f);
+        float visH = Mathf.Min(30f, s.row.frameH - 4f) * optScale, visW = wPx * optScale, m = 64f / visH;
+        s.img.pixelsPerUnitMultiplier = m;
+        s.rt.sizeDelta = new Vector2(visW + 80f / m, visH + 80f / m);
+        var p = s.rt.anchoredPosition; p.x = MX(926 - wPx / 2) - MX(623); s.rt.anchoredPosition = p;
+        s.icon.gameObject.SetActive(icon != null);
+        if (icon != null) s.icon.sprite = K(icon);
+        s.text.gameObject.SetActive(icon == null);
+        s.text.text = text ?? "";
+        s.tag.text = tag ?? "";
+        var tp = s.tag.rectTransform.parent as RectTransform; // the tag ends 6 px left of the keycap
+        var q = tp.anchoredPosition; q.x = MX(926 - wPx - 6 - 20) - MX(623); tp.anchoredPosition = q;
+    }
+
+    void BeginCapture(GameAction a)
+    {
+        capturing = a; captureFrame = Time.frameCount;
+        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = false; // arrow keys are candidates now
+        captureBlock.SetActive(true);
+        RefreshSettingsVisual();
+    }
+
+    void EndCapture()
+    {
+        if (capturing == null) return;
+        capturing = null;
+        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = true;
+        captureBlock.SetActive(false);
+        RefreshSettingsVisual();
+    }
+
+    // The new input for action a (pending): it replaces a's list; an action that had it gets a's old list (swap).
+    void AssignKey(GameAction a, int code)
+    {
+        var old = optKeys[(int)a];
+        for (int b = 0; b < optKeys.Length; b++)
+            if (b != (int)a && Array.IndexOf(optKeys[b], code) >= 0) optKeys[b] = old;
+        optKeys[(int)a] = new[] { code };
     }
 
     // RESET: SMALLBTN visible 116 x 28 px centred on x 874; opens a Yes/No box over the page.
@@ -412,23 +474,40 @@ public partial class GameUI
         if (GraphicsSettings.Resolutions.Count > 0)
             GraphicsSettings.Apply(GraphicsSettings.Resolutions[optRes], GraphicsSettings.FpsOptions[optFps], optVsync);
         SoundSettings.Set(optBgm, optSfx, optUi, optSteps, optMuteBg);
+        KeyBindings.Set(optKeys);
         if (optLang != Loc.Current) Loc.Set(optLang); // Loc.Changed -> RefreshLoc re-translates everything
         RefreshSettingsVisual();
     }
 
-    // Left/Right on a selected row step it.
-    void OptionsKeys(Keyboard kb)
+    // Every frame while the window is open. Returns true while a key is being captured (that input is used up here).
+    bool OptionsUpdate(Keyboard kb)
     {
-        if (kb == null || EventSystem.current == null) return;
-        var sel = EventSystem.current.currentSelectedGameObject;
+        var sel = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        foreach (var s in keySlots)
+            s.img.sprite = K(capturing == s.action || (sel != null && sel == s.row.rt.gameObject) ? "KEYCAP_Hover" : "KEYCAP_Default");
+        if (capturing != null)
+        {
+            if (Time.frameCount > captureFrame)
+            {
+                var code = KeyBindings.PressedNow(out bool cancel);
+                if (cancel) EndCapture();
+                else if (code != null) { AssignKey(capturing.Value, code.Value); EndCapture(); }
+            }
+            return true;
+        }
+        // Left/Right on a selected row step it
         var keys = sel != null ? sel.GetComponent<OptRowKeys>() : null;
-        if (keys == null || keys.step == null) return;
-        if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) keys.step(-1);
-        else if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) keys.step(1);
+        if (kb != null && keys != null && keys.step != null)
+        {
+            if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) keys.step(-1);
+            else if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) keys.step(1);
+        }
+        return false;
     }
 
     void SelectTab(int i)
     {
+        EndCapture();
         settingsTab = i;
         foreach (var c in confirms) c.SetActive(false);
         RefreshSettingsVisual();
@@ -440,13 +519,14 @@ public partial class GameUI
         settingsOpen = true;
         startO.SetActive(false); pauseO.SetActive(false); // the settings window replaces the menu it was opened from
         settingsO.SetActive(true);
-        optLang = Loc.Current; LoadGraphicsPending(); LoadSoundPending(); // pending changes start from the live settings
+        optLang = Loc.Current; LoadGraphicsPending(); LoadSoundPending(); optKeys = KeyBindings.GetAll(); // pending changes start from the live settings
         SelectTab(0);
     }
 
     void CloseSettings()
     {
         if (!settingsOpen) return;
+        EndCapture();
         settingsOpen = false;
         settingsO.SetActive(false);
         startO.SetActive(shown == GameState.Start); pauseO.SetActive(shown == GameState.Paused);

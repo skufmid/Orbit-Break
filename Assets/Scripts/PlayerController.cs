@@ -66,14 +66,13 @@ public class PlayerController : MonoBehaviour
     {
         if (!GameManager.IsPlaying || Frozen) return;
         float dt = GameManager.Dt;
-        var kb = Keyboard.current;
-        var mouse = Mouse.current;
-
-        bool left = kb != null && (kb.aKey.isPressed || kb.leftArrowKey.isPressed);
-        bool right = kb != null && (kb.dKey.isPressed || kb.rightArrowKey.isPressed);
-        bool down = kb != null && (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame); // press edge: holding the key never chains drops
-        bool jumpPressed = kb != null && (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame);
-        bool shoot = (kb != null && (kb.jKey.isPressed || kb.zKey.isPressed || kb.enterKey.isPressed)) || (mouse != null && mouse.leftButton.isPressed && !(EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()));
+        // controls come from KeyBindings (Options > Controls); a mouse button never fires through a UI element
+        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        bool left = KeyBindings.Held(GameAction.MoveLeft, !overUi);
+        bool right = KeyBindings.Held(GameAction.MoveRight, !overUi);
+        bool down = KeyBindings.Pressed(GameAction.DropDown, !overUi); // press edge: holding the key never chains drops
+        bool jumpPressed = KeyBindings.Pressed(GameAction.Jump, !overUi);
+        bool shoot = KeyBindings.Held(GameAction.Fire, !overUi);
         if (HoldFire) { if (shoot) shoot = false; else HoldFire = false; }
         if (jumpPressed) jumpBuffer = GameTuning.I.JumpBufferTime;
 

@@ -69,9 +69,9 @@ public partial class GameUI : MonoBehaviour
     {
         if (gm == null) return;
         var kb = Keyboard.current;
-        if (kb != null && kb.escapeKey.wasPressedThisFrame) { if (settingsOpen) CloseSettings(); else TogglePause(); }
-        else if (kb != null && kb.pKey.wasPressedThisFrame && !settingsOpen) TogglePause();
-        if (settingsOpen) OptionsKeys(kb);
+        if (settingsOpen && OptionsUpdate(kb)) { } // capturing a new key: it gets every key this frame (Esc cancels it)
+        else if (settingsOpen && ((kb != null && kb.escapeKey.wasPressedThisFrame) || KeyBindings.Pressed(GameAction.Menu, false))) CloseSettings();
+        else if (!settingsOpen && KeyBindings.Pressed(GameAction.Menu, false)) TogglePause(); // CANCEL / MENU (Esc, P by default)
 
         if (gm.State != shown)
         {

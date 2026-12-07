@@ -46,8 +46,7 @@ public class CameraFollow : MonoBehaviour
         if (GameManager.Instance.State != GameState.Playing) return; // paused: hold
         var g = GameTuning.I;
         introT += Time.unscaledDeltaTime;
-        var kb = Keyboard.current; var mouse = Mouse.current;
-        bool skip = introT > 0.1f && ((mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && (kb.jKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)));
+        bool skip = introT > 0.1f && KeyBindings.Pressed(GameAction.Fire); // the fire input skips the intro
         float arrive = g.IntroHoldTime + g.IntroPanTime;
         if (skip) OrbitFXKit.OrbitFXDissolve.On(p.gameObject).Restore();
         else if (!introAppeared && introT >= arrive) { introAppeared = true; Appear(p); }

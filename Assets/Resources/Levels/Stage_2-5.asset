@@ -15,15 +15,14 @@ MonoBehaviour:
   cells: 52
   playerCell: 0
   playerTier: 0
-  exitCell: -1
-  exitTier: 0
+  exitCell: 19
+  exitTier: 3
   platforms:
   - tier: 1
     start: 4
     length: 4
     breakable: 1
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -33,8 +32,7 @@ MonoBehaviour:
     start: 20
     length: 4
     breakable: 1
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -44,8 +42,7 @@ MonoBehaviour:
     start: 29
     length: 5
     breakable: 1
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -55,8 +52,7 @@ MonoBehaviour:
     start: 38
     length: 5
     breakable: 1
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -66,8 +62,7 @@ MonoBehaviour:
     start: 9
     length: 5
     breakable: 1
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -77,8 +72,7 @@ MonoBehaviour:
     start: 47
     length: 5
     breakable: 1
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -88,8 +82,7 @@ MonoBehaviour:
     start: 17
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -99,8 +92,7 @@ MonoBehaviour:
     start: 39
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -114,6 +106,7 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 0
     tierHop: 0
+    breakTargets: []
   mirrors: []
   walls: []
   hearts: []

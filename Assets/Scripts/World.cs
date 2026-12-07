@@ -625,7 +625,8 @@ public class World : MonoBehaviour
     // Port of resolveVerticalPlatform: applies gravity, lands on platforms when falling. Returns landed.
     // ramps: also stand on Ramps (the player only); standing on one (vy was 0) follows it up and down while walking.
     // fallGravity: gravity while falling (the player's ramped value); 0 = FallGravity.
-    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, Platform skip, out Platform landedPlat, bool ramps = false, float fallGravity = 0f)
+    // passCeilings: jumps through Ceilings from below (the player); enemies still bump their heads on them.
+    public bool ResolveVertical(float theta, ref float y, ref float vy, float prevY, float dt, Platform skip, out Platform landedPlat, bool ramps = false, float fallGravity = 0f, bool passCeilings = false)
     {
         bool wasStanding = vy == 0f;
         vy += (vy < 0f ? (fallGravity != 0f ? fallGravity : GameTuning.I.FallGravity) : GameTuning.I.Gravity) * dt;
@@ -667,7 +668,8 @@ public class World : MonoBehaviour
             else if (vy > 0f && prevY + GameConstants.BodyHeight <= w.y0 + 0.05f && nextY + GameConstants.BodyHeight > w.y0) { nextY = w.y0 - GameConstants.BodyHeight; vy = 0f; }
         }
 
-        // Ceilings: solid from below only (a head bump); from above nothing lands on them.
+        // Ceilings: solid from below only (a head bump, not for passCeilings); from above nothing lands on them.
+        if (!passCeilings)
         foreach (var c in Ceilings)
             if (vy > 0f && CylMath.IsAngleInArc(theta, c.thetaStart, c.thetaEnd, c.isFullRing)
                 && prevY + GameConstants.BodyHeight <= c.y - c.thickness + 0.05f && nextY + GameConstants.BodyHeight > c.y - c.thickness)

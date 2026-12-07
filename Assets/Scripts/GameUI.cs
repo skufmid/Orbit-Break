@@ -132,7 +132,7 @@ public partial class GameUI : MonoBehaviour
         if (gm.Score != lastScore) scoreT.text = (lastScore = gm.Score).ToString();
         if (sc != null)
         {
-            if (sc.StageLabel != lastStage) stageT.text = lastStage = sc.StageLabel;
+            if (sc.StageLabel != lastStage) stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); // "1 - 1", as on the plate art
             if (sc.EnemiesRemaining != lastEnemies) enemiesT.text = (lastEnemies = sc.EnemiesRemaining).ToString();
             string exit = sc.ExitOpen ? "OPEN" : "LOCKED"; // boss stages have a door and key too
             if (exit != lastExit)
@@ -462,13 +462,7 @@ public partial class GameUI : MonoBehaviour
         Size(keyIcon.gameObject, 26, 26);
         keyStat = key.gameObject;
 
-        // stage plate, top centre
-        var plate = Rt("StagePlate", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -6), new Vector2(210, 60));
-        KitImage(plate, "TITLE_Plate");
-        Layout<HorizontalLayoutGroup>(plate.gameObject, 8, 0, 0, TextAnchor.MiddleCenter);
-        stageT = Label(plate, "1-1", 22, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleCenter);
-        stageT.horizontalOverflow = HorizontalWrapMode.Overflow;
-        Label(plate, "STAGE", 11, C(0x7dd3fc), FontStyle.Bold, TextAnchor.MiddleCenter).horizontalOverflow = HorizontalWrapMode.Overflow;
+        BuildStagePlate(root);
 
         var actions = Rt("HudActions", root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12), Vector2.zero);
         Layout<HorizontalLayoutGroup>(actions.gameObject, 8);
@@ -476,6 +470,39 @@ public partial class GameUI : MonoBehaviour
         SmallBtn(actions, "PauseBtn", "II Pause", TogglePause, 124, 40, 12, false);
         var mute = SmallBtn(actions, "MuteBtn", "♪ Sound", ToggleMute, 112, 40, 12, false);
         muteT = mute.GetComponentInChildren<Text>();
+    }
+
+    // Stage plate, top centre (UI_png_v2/stage): the plate with its inner frame, "STAGE | 1 - 1", and a line ending in a
+    // diamond on each side. Laid out in the plate sprite's pixels (556 x 196, visible box 36..520 x 36..160); S = UI units
+    // per sprite px, so the visible plate is 484 x 124 px = 194 x 50 units, its top 10 units below the screen edge.
+    void BuildStagePlate(Transform root)
+    {
+        const float S = 0.4f, W = 556, H = 196;
+        var plate = Rt("StagePlate", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -10 + 36 * S), new Vector2(W * S, H * S));
+        KitImage(plate, "STAGE_Plate");
+        // a child centred on plate sprite px (x, y from the top-left), w x h sprite px
+        Func<string, float, float, float, float, RectTransform> part = (name, x, y, w, h) =>
+            Rt(name, plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((x - W / 2) * S, (H / 2 - y) * S), new Vector2(w * S, h * S));
+        KitImage(part("Inner", W / 2, H / 2, 458, 98), "STAGE_Inner");
+        KitImage(part("Divider", 233, H / 2, 3, 56), "STAGE_Divider");
+        // sides: the line's visible end 12 px from the plate, the diamond centred on the line's outer end
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float lineX = W / 2 + side * (W / 2 - 36 + 12 + 56), diaX = W / 2 + side * (W / 2 - 36 + 12 + 112 + 2);
+            KitImage(part(side < 0 ? "LineL" : "LineR", lineX, H / 2, 136, 27), "STAGE_SideLine");
+            KitImage(part(side < 0 ? "DiamondL" : "DiamondR", diaX, H / 2, 47, 47), "STAGE_Diamond");
+        }
+        // "STAGE": wide-spaced sky caps from x 80; the value: big, centred between the divider and the inner frame's right side
+        var cap = Label(part("StageCap", 80 + 70, H / 2, 140, 20), "STAGE", 11, C(0x7dd3fc), FontStyle.Bold, TextAnchor.MiddleLeft);
+        cap.horizontalOverflow = HorizontalWrapMode.Overflow;
+        cap.gameObject.AddComponent<KitLetterSpacing>().Em = 0.3f;
+        cap.gameObject.AddComponent<KitTextCenter>();
+        stageT = Label(part("StageValue", 374, H / 2, 250, 50), "1 - 1", 25, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleCenter);
+        stageT.horizontalOverflow = HorizontalWrapMode.Overflow;
+        stageT.gameObject.AddComponent<KitLetterSpacing>().Em = 0.06f;
+        stageT.gameObject.AddComponent<KitTextCenter>().fitWidth = true; // "2 - 5 BOSS" shrinks to fit
+        var glow = stageT.gameObject.AddComponent<Outline>(); // the mockup's soft sky glow around the numbers
+        glow.effectColor = C(0x38bdf8, 0.35f); glow.effectDistance = new Vector2(1.2f, -1.2f);
     }
 
     void BuildBossHud(Transform root)

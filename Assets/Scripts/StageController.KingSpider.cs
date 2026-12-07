@@ -124,15 +124,6 @@ public partial class StageController
         }
         else if (e.kingAttack == 3) // lap: one full lap on its level, ends where it started (a wall stops it early)
         {
-            // Player ahead at the other level's contact height (floor <-> ceiling hang): switch levels (the climb / drop above
-            // pauses the lap meanwhile), at most once per KingLevelSwitchCooldown.
-            if (e.ceil != null && (e.kingSwitchT -= dt) <= 0f)
-            {
-                float band = g.EnemyContactY * e.hitScale, other = e.kingUp ? 0f : hang;
-                float ahead = Mathf.Repeat(CylMath.AngleDiff(player.Theta, e.theta) * e.dir, Mathf.PI * 2f);
-                if (Mathf.Abs(player.Y - other) < band && Mathf.Abs(player.Y - e.lift) >= band && ahead <= CylMath.Rad(g.KingLevelSwitchCells))
-                { e.kingUp = !e.kingUp; e.kingSwitchT = g.KingLevelSwitchCooldown; }
-            }
             float step = Mathf.Min(CylMath.Rad(g.KingLapSpeed) * dt, e.chargeLeft);
             float next = CylMath.WrapAngle(e.theta + e.dir * step);
             if (world.WallBlocks(next, e.y, 2f)) KingEndAttack(e);
@@ -168,7 +159,17 @@ public partial class StageController
             if (!e.kingUp && e.ceil != null)
             {
                 ShotArrivals(e, e.y, out float minus, out float plus);
-                if ((e.dir > 0 ? plus : minus) <= g.SpiderSenseTime) e.kingUp = true; // dodge: stays up afterwards
+                if ((e.dir > 0 ? plus : minus) <= g.SpiderSenseTime) { e.kingUp = true; e.kingSwitchT = g.KingLevelSwitchCooldown; } // dodge: stays up afterwards (no switching straight back down)
+            }
+            // Level switch (only while following): the player is right below / above it (within KingLevelSwitchArc) at the other
+            // level's contact height and out of reach at its own: drop to the floor / climb to the ceiling onto it, with the usual
+            // climb. At most once per KingLevelSwitchCooldown.
+            if (e.ceil != null && (e.kingSwitchT -= dt) <= 0f) // (right after a dodge the cooldown is set, so it stays up)
+            {
+                float band = g.EnemyContactY * e.hitScale, other = e.kingUp ? 0f : hang;
+                if (Mathf.Abs(player.Y - other) < band && Mathf.Abs(player.Y - e.lift) >= band
+                    && Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.KingLevelSwitchArc * e.hitScale))
+                { e.kingUp = !e.kingUp; e.kingSwitchT = g.KingLevelSwitchCooldown; }
             }
             bool move = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) > CylMath.Rad(0.3f);
             if (move)

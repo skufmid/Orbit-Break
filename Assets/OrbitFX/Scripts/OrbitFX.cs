@@ -19,8 +19,11 @@ namespace OrbitFXKit
         static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
         static Material dissolveTemplate;
 
+        // Parent of every spawned effect (the game clears it when a stage is rebuilt); null = scene root (preview scene).
+        public static Transform Root;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { cache.Clear(); dissolveTemplate = null; }
+        static void ResetStatics() { cache.Clear(); dissolveTemplate = null; Root = null; }
 
         public static GameObject Prefab(string name)
         {
@@ -40,7 +43,7 @@ namespace OrbitFXKit
         public static GameObject Spawn(GameObject prefab, Vector3 pos, Quaternion rot, float scale = 1f)
         {
             if (prefab == null) return null;
-            var go = Object.Instantiate(prefab, pos, rot);
+            var go = Object.Instantiate(prefab, pos, rot, Root); // world pos/rot kept
             go.name = prefab.name;
             if (!Mathf.Approximately(scale, 1f)) go.transform.localScale = prefab.transform.localScale * scale;
             return go;

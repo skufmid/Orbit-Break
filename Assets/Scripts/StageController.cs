@@ -51,6 +51,7 @@ public partial class StageController : MonoBehaviour
         Instance = this;
         entityRoot = new GameObject("Entities").transform;
         fxRoot = new GameObject("Particles").transform;
+        OrbitFXKit.OrbitFX.Root = new GameObject("OrbitFXRoot").transform; // every OrbitFX effect; cleared by RebuildStage
         stageRoot = new GameObject("Exit").transform;
         warnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0.6f));
         beamMat = Build.Unlit(GameConstants.Hex(0xff3b3b));
@@ -438,6 +439,7 @@ public partial class StageController : MonoBehaviour
         shots.Clear();
         foreach (var pt in particles) { Destroy(pt.t.gameObject); Destroy(pt.mat); }
         particles.Clear();
+        if (OrbitFXKit.OrbitFX.Root != null) foreach (Transform fx in OrbitFXKit.OrbitFX.Root) Destroy(fx.gameObject); // hit sparks, deaths, door / key / teleport / king fx...
         World.Instance.BuildPlatforms(stage);
         PlacePlayerAtStart();
         BuildExit();

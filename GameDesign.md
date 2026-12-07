@@ -120,7 +120,7 @@ Figma에 `Key` 조각이 남아 있으면 **출구(Exit)** 로 읽는다.
 - **소리**: 대부분의 효과음은 HTML처럼 코드로 합성(`SoundFX`). 녹음 파일은 `Resources/Audio`(사운드 폴더 `OB - SOUND 12_4`에서 가져옴) 두 가지만 쓴다.
   - 배경음악: 게임을 켜면(시작 화면부터) `OB - Intro`를 한 번 틀고, 끝나는 순간 이어서 `OB - Main theme`를 계속 반복한다(두 번째 소스에 `PlayScheduled`로 끊김 없이 이어 붙임). 스테이지가 바뀌거나 게임오버 뒤 다시 하기(씬 다시 불러오기)를 해도 처음부터 다시 틀지 않고, 인트로도 다시 나오지 않는다(Main theme가 계속 흐름). 일시정지·게임오버 때는 0.35배(`BgmDuck`)로 작아짐, 음소거면 0. 볼륨 `BgmVolume` 0.5. 두 곡은 메모리에 압축해 미리 불러둠(이어 붙이는 시점이 정확하도록 스트리밍 안 함).
   - 내 총소리: 쏠 때마다 `OB - GUN1~5` 중 하나를 무작위로, 바로 전에 쓴 것은 빼고 고른다. 음높이 변화 없음. 겹쳐 쏴도 앞 소리가 끊기지 않음(PlayOneShot). 볼륨 `GunVolume` 0.6. 보스 미사일·레이저 드론 발사는 예전 합성음 그대로.
-- **파티클 (OrbitFX, `Assets/OrbitFX`)**: 대부분의 `SpawnExplosion` 큐브 대신 프리팹 이펙트(`Resources/OrbitFX`)를 쓴다.
+- **파티클 (OrbitFX, `Assets/OrbitFX`)**: 모든 이펙트는 `OrbitFXRoot` 아래에 생기고(`OrbitFX.Root`), 스테이지를 다시 만들 때(다음 스테이지·하트 재시작·디버그 스테이지 이동, `RebuildStage`) 한꺼번에 지워져 이전 스테이지 이펙트가 남지 않는다. 대부분의 `SpawnExplosion` 큐브 대신 프리팹 이펙트(`Resources/OrbitFX`)를 쓴다.
   - 적 사망: 거미·걷는 적·드론·파괴병 = 불꽃 폭발(`Death_Spider`, 근접 거미는 0.8배), 원거리 적 = `Death_Ranged`, 왕거미 = `Death_KingSpider`, 방패병 3종 = 큐브 부서짐(`Death_ShieldGolem`). 지상 보스 = 초록 데이터 큐브가 떠오르고 몸이 숫자 디졸브로 1.1초 동안 사라짐(`Death_Boss2_DataCubes`). 공중 보스 = 큰 불꽃 폭발.
   - 지상 보스 발먼지(`Boss2_FootDust`): 땅에서 약 1.1칸 움직일 때마다(걷기·돌진·미끄러짐) 한 발씩, 착지·방향 전환·미끄러짐 시작 때 두 발 모두. 예전 회색 큐브 먼지는 없앰.
   - 내 총: 쏠 때 총구 섬광(`Gun_Muzzle`). 적·보스·바닥에 맞으면 탄 색(PlayerBullet 네온 색) 불꽃(`Gun_Hit`), 벽은 보라, 방패에 막히거나 반사 방패에 되받아쳐지면 파랑.

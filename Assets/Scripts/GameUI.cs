@@ -42,7 +42,7 @@ public partial class GameUI : MonoBehaviour
     {
         if (KeyLocked == null || KeyAppeared == null || KeyCollected == null)
             throw new MissingReferenceException("[OrbitBreaker] GameUI에 열쇠 아이콘(Assets/Art/UI/Key)이 지정되지 않았습니다.");
-        font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Bold") ?? Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
+        font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Black") ?? Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
         MakeSprites();
         if (FindFirstObjectByType<EventSystem>() == null)
         {
@@ -288,7 +288,7 @@ public partial class GameUI : MonoBehaviour
     Text Label(Transform parent, string text, int size, Color col, FontStyle style = FontStyle.Normal, TextAnchor align = TextAnchor.MiddleLeft)
     {
         var t = Node("Text", parent).gameObject.AddComponent<Text>();
-        t.font = font; t.text = Loc.T(text); tr.Add((t, text)); t.fontSize = size; t.color = col; t.fontStyle = style; t.alignment = align;
+        t.font = font; t.text = Loc.T(text); tr.Add((t, text)); t.fontSize = size; t.color = col; t.fontStyle = style == FontStyle.Bold ? FontStyle.Normal : style == FontStyle.BoldAndItalic ? FontStyle.Italic : style; t.alignment = align; // the font is Orbitron Black: Bold would add faux bold on top
         t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
         t.supportRichText = true; t.raycastTarget = false; t.lineSpacing = 1.15f;
         return t;

@@ -9,9 +9,9 @@ public static class UIFonts
 
     public static void Apply(Text t, string text, bool title)
     {
-        if (font == null) font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Bold");
+        if (font == null) font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Black");
         if (font != null) t.font = font;
         t.text = Loc.T(text);
-        t.fontStyle = title ? FontStyle.Bold : FontStyle.Normal;
+        t.fontStyle = FontStyle.Normal; // Orbitron Black is already the heaviest weight: no faux bold (title kept for callers)
     }
 }

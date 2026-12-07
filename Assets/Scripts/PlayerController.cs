@@ -104,12 +104,7 @@ public class PlayerController : MonoBehaviour
         }
 
         // 2. Drop-through & jump (buffer + coyote)
-        if (down && OnGround && standPlat != null && !standPlat.isFullRing)
-        {
-            dropPlat = standPlat;
-            OnGround = false;
-            Y -= 0.1f;
-        }
+        if (down) DropThrough();
         if (jumpBuffer > 0f) jumpBuffer -= dt;
         if (coyoteTime > 0f) coyoteTime -= dt;
 
@@ -200,6 +195,15 @@ public class PlayerController : MonoBehaviour
     }
 
     public bool BeingPushed => pushTime > 0f;
+
+    // Falls through the platform it stands on (down key, or knocked down by the king spider); not through the ground ring.
+    public void DropThrough()
+    {
+        if (!OnGround || standPlat == null || standPlat.isFullRing) return;
+        dropPlat = standPlat;
+        OnGround = false;
+        Y -= 0.1f;
+    }
 
     // For stage transitions: advanceToNextStage puts the player at theta 0, y 0.5.
     public void ResetPosition(float y, float theta = 0f)

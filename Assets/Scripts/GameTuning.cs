@@ -188,6 +188,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("평소 따라갈 때 플레이어가 반대 높이(바닥↔천장)의 접촉 범위에 있고 둘레 위치 차이가 이 폭 안(HTML 라디안 × 왕거미 크기, 몸 접촉 폭 0.13과 같음)이면 그 높이로 옮겨 붙는다")] public float KingLevelSwitchArc = 0.13f;
     [Tooltip("높이를 바꾼(또는 회피로 올라간) 뒤 다시 바꿀 수 있기까지 (초)")] public float KingLevelSwitchCooldown = 1f;
     [Tooltip("한 바퀴 돌진에 부딪혔을 때 피해")] public int KingLapDamage = 2;
+    [Tooltip("왕거미 몸·돌진에 맞았을 때 왕거미 반대쪽으로 밀리는 거리 (칸). 서 있던 플랫폼은 뚫고 한 층 떨어진다 (바닥이면 밀리기만)")] public float KingKnockCells = 1.5f;
+    [Tooltip("그 밀림에 걸리는 시간 (초)")] public float KingKnockTime = 0.2f;
     [Tooltip("큰 투사체 개수")] public int KingBigShotCount = 3;
     [Tooltip("큰 투사체 사이 간격 (초)")] public float KingBigShotGap = 0.8f;
     [Tooltip("첫 큰 투사체 전 예고 (초)")] public float KingBigShotTell = 0.5f;

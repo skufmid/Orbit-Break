@@ -329,7 +329,17 @@ public partial class StageController
         Vector3 upAxis = Vector3.Slerp(Vector3.up, (CylMath.Outward(e.theta) - Vector3.up).normalized, k);
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, feet), Quaternion.LookRotation(CylMath.Tangent(e.theta) * e.dir, upAxis));
         bool touching = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < halfArc && Mathf.Abs(player.Y - e.y) < g.EnemyContactY * e.hitScale;
-        if (touching) player.Damage("Collided with the King Spider.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
+        if (touching)
+        {
+            bool open = player.Invuln <= 0f;
+            player.Damage("Collided with the King Spider.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
+            if (open && player.Invuln > 0f) // the hit landed: knocked away from the king and down through its platform
+            {
+                float away = CylMath.AngleDiff(player.Theta, e.theta);
+                player.Push(Mathf.Abs(away) > 0.001f ? (away > 0f ? 1 : -1) : e.dir, g.KingKnockCells, g.KingKnockTime);
+                player.DropThrough();
+            }
+        }
     }
 
 

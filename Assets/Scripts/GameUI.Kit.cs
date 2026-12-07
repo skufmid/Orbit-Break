@@ -41,6 +41,37 @@ public class KitHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     }
 }
 
+// Letter spacing for the legacy single-line Text labels of the kit (Text has no tracking setting of its own): every glyph
+// quad is pushed right by Em * fontSize per glyph before it, then the line is re-centred for the label's alignment.
+[RequireComponent(typeof(Text))]
+public class KitLetterSpacing : BaseMeshEffect
+{
+    [Tooltip("자간 (글자 크기 대비 비율). 0 = 기본, 0.15 = 글자 크기의 15%만큼 벌어짐")] public float Em = 0.15f;
+
+    public override void ModifyMesh(VertexHelper vh)
+    {
+        if (!IsActive() || Em == 0f) return;
+        var t = (Text)graphic;
+        int quads = vh.currentVertCount / 4;
+        if (quads < 2) return;
+        float step = Em * t.fontSize;
+        int col = (int)t.alignment % 3; // 0 left, 1 centre, 2 right
+        float start = col == 0 ? 0f : col == 1 ? -0.5f * step * (quads - 1) : -step * (quads - 1);
+        var v = new UIVertex();
+        for (int q = 0; q < quads; q++)
+        {
+            float dx = start + step * q;
+            for (int k = 0; k < 4; k++)
+            {
+                int i = q * 4 + k;
+                vh.PopulateUIVertex(ref v, i);
+                v.position.x += dx;
+                vh.SetUIVertex(v, i);
+            }
+        }
+    }
+}
+
 public partial class GameUI
 {
     static readonly Dictionary<string, Sprite> kitCache = new Dictionary<string, Sprite>();
@@ -73,6 +104,7 @@ public partial class GameUI
         KitImage(plate, "TITLE_Plate");
         var t = Label(plate, title, 28, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleCenter);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.gameObject.AddComponent<KitLetterSpacing>();
         var bottom = Rt("BottomPlate", p, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0.5f, 0.5f), new Vector2(0, 64 * k), new Vector2(0.2f * w, 0.2f * w * 144f / 380f));
         KitImage(bottom, "BOTTOM_Plate");
         var content = Rt("Content", p, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -93,12 +125,13 @@ public partial class GameUI
         Size(rt.gameObject, w, h);
         var t = Label(rt, text, fontSize, KitText, FontStyle.Bold, TextAnchor.MiddleCenter);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.gameObject.AddComponent<KitLetterSpacing>();
         var arrows = new GameObject[2];
         for (int i = 0; i < 2; i++)
         {
             bool left = i == 0;
             var a = Rt(left ? "ArrowL" : "ArrowR", rt, new Vector2(left ? 0 : 1, 0.5f), new Vector2(left ? 0 : 1, 0.5f), new Vector2(left ? 1 : 0, 0.5f), new Vector2(left ? -2 : 2, 0), new Vector2(22, 25));
-            var ai = KitImage(a, left ? "ARROW_Left" : "ARROW_Right"); ai.color = KitSky;
+            var ai = KitImage(a, left ? "ARROW_Right" : "ARROW_Left"); ai.color = KitSky; // both point in at the label: > TEXT <
             arrows[i] = a.gameObject; a.gameObject.SetActive(false);
         }
         var kh = rt.gameObject.AddComponent<KitHover>();

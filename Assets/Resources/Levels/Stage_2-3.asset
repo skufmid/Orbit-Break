@@ -134,14 +134,6 @@ MonoBehaviour:
     tierHop: 0
     breakTargets:
     - {x: 15, y: 2}
-  - type: 8
-    cell: 14
-    tier: 2
-    dir: 1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-    breakTargets: []
   - type: 4
     cell: 4
     tier: 1

@@ -22,6 +22,7 @@ MonoBehaviour:
     start: 9
     length: 2
     breakable: 0
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -31,6 +32,7 @@ MonoBehaviour:
     start: 16
     length: 4
     breakable: 1
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -40,6 +42,7 @@ MonoBehaviour:
     start: 23
     length: 2
     breakable: 1
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -49,6 +52,7 @@ MonoBehaviour:
     start: 27
     length: 4
     breakable: 0
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -58,6 +62,7 @@ MonoBehaviour:
     start: 14
     length: 4
     breakable: 0
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -67,6 +72,7 @@ MonoBehaviour:
     start: 19
     length: 2
     breakable: 0
+    ceiling: 0
     moving: 1
     moveAxis: 0
     moveCells: 5
@@ -76,6 +82,7 @@ MonoBehaviour:
     start: 27
     length: 4
     breakable: 0
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -85,6 +92,7 @@ MonoBehaviour:
     start: 0
     length: 2
     breakable: 0
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -94,6 +102,7 @@ MonoBehaviour:
     start: 6
     length: 4
     breakable: 0
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -103,6 +112,7 @@ MonoBehaviour:
     start: 9
     length: 5
     breakable: 0
+    ceiling: 0
     moving: 0
     moveAxis: 0
     moveCells: 4
@@ -157,6 +167,14 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 0
     tierHop: 0
+    breakTargets: []
+  - type: 0
+    cell: 7
+    tier: 4
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 1
     breakTargets: []
   mirrors: []
   walls: []

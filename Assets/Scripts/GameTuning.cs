@@ -174,12 +174,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("한 바퀴 돌진 전 웅크리는 예고 (초)")] public float KingLapTell = 0.6f;
     [Tooltip("한 바퀴 돌진 속도 (칸/초). 36칸 둘레면 2초에 한 바퀴")] public float KingLapSpeed = 18f;
     [Tooltip("공격(한 바퀴 돌진·큰 투사체)을 시작할 때 플레이어가 이 층 이상이면 천장에서, 아니면 바닥에서 한다")] public int KingHangLapMinTier = 2;
-    [Tooltip("왕거미가 거꾸로 매달리는 천장 층 (그 층의 플랫폼·천장 밑면 높이로 링을 돈다, 끊긴 곳은 거미줄로). 그 층에 아무것도 없으면 늘 바닥")] public int KingCeilTier = 4;
+    [Tooltip("왕거미가 거꾸로 매달리는 천장 층 (그 층의 플랫폼·천장 밑면 높이로 링을 돈다, 끊긴 곳도 같은 높이로). 그 층에 아무것도 없으면 늘 바닥")] public int KingCeilTier = 4;
     [Tooltip("천장에서 쏘는 큰 투사체가 날아가는 층 (그 층에 선 플레이어 높이)")] public int KingCeilShotTier = 3;
     [Tooltip("바닥에서 안 부서지는 1층 플랫폼에 올라타거나 내려오는 시간 (초, 2 높이)")] public float KingObstacleHopTime = 0.2f;
     [Tooltip("평소 따라갈 때 플레이어가 반대 높이(바닥↔천장)의 접촉 범위에 있고 둘레 위치 차이가 이 폭 안(HTML 라디안 × 왕거미 크기, 몸 접촉 폭 0.13과 같음)이면 그 높이로 옮겨 붙는다")] public float KingLevelSwitchArc = 0.13f;
     [Tooltip("높이를 바꾼(또는 회피로 올라간) 뒤 다시 바꿀 수 있기까지 (초)")] public float KingLevelSwitchCooldown = 1f;
-    [Tooltip("매달린 돌진 중 발 위로 그리는 거미줄 길이")] public float KingWebLength = 3f;
     [Tooltip("한 바퀴 돌진에 부딪혔을 때 피해")] public int KingLapDamage = 2;
     [Tooltip("큰 투사체 개수")] public int KingBigShotCount = 3;
     [Tooltip("큰 투사체 사이 간격 (초)")] public float KingBigShotGap = 0.8f;

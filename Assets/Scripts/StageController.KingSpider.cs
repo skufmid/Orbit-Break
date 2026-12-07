@@ -3,7 +3,7 @@ using UnityEngine;
 // King spider: the 1-5 boss (LevelEnemyType.KingSpider, Prefabs/KingSpider = AI Spider model, 1.365x like KingHitScale). Uses the boss HP bar
 // and ends the boss stage when it dies.
 // It lives on one of two levels: the FLOOR (tier 0, upright) or the CEILING (upside down under tier KingCeilTier, at the hang
-// height KingHang gives for that tier; it travels there on a web line, so gaps in that tier don't matter). No ceiling piece
+// height KingHang gives for that tier; it keeps that height across gaps in that tier, so gaps don't matter). No ceiling piece
 // at that tier in the stage: floor only. Changing level = climb / drop at the spiders' shared speed (SpiderClimbTime per tier).
 // On its level it always walks toward the player (KingSpeed), never backs off. On the floor, unbreakable tier-1 platforms in
 // its way are hopped onto and run over (KingObstacleHopTime up / down); yellow ones it simply passes through (boss-pass rule
@@ -25,7 +25,6 @@ public partial class StageController
     int kingMaxHp;
     GameObject kingWarn; Material kingWarnMat; float kingWarnT; // red ring while a lap charge is coming / running
     GameObject kingFx; string kingFxName; // looping OrbitFX on the king: purple tell (lap tell, big-shot wind-ups) / red lap charge
-    LineRenderer kingWeb; // web line above the king while it hangs
 
     void SpawnKingSpider(Platform p, float theta, int dir)
     {
@@ -168,7 +167,7 @@ public partial class StageController
             if (e.ceil != null && (e.kingSwitchT -= dt) <= 0f) // (right after a dodge the cooldown is set, so it stays up)
             {
                 // Down: the player is on the floor. Up: the player is above tier-1 reach (tier 2+): the ceiling gets it, hanging
-                // or lowered on its web (below). Tier 1 stays with the floor (hop onto the platform).
+                // or lowered toward the player (below). Tier 1 stays with the floor (hop onto the platform).
                 float band = g.EnemyContactY * e.hitScale;
                 bool want = e.kingUp ? player.Y < band : player.Y >= GameConstants.TierSpacing + band;
                 if (want && Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.KingLevelSwitchArc * e.hitScale))
@@ -195,7 +194,7 @@ public partial class StageController
         {
             float hopTo = e.lift <= 0f ? KingObstacleTop(world, e, player, halfArc) : e.ceil != null ? -KingCeilObstacleDip(world, e, player, halfArc) : 0f;
             // Following, on the ceiling, the player right below it between tier-1 reach and its hang reach (tier 2): it lowers
-            // itself on its web line to the player's height (same speed as the obstacle hop), and goes back up when they part.
+            // itself (still upside down) to the player's height (same speed as the obstacle hop), and goes back up when they part.
             float cband = g.EnemyContactY * e.hitScale;
             if (e.lift > 0f && e.kingAttack == 0 && player.Y >= GameConstants.TierSpacing + cband && player.Y < e.lift - cband
                 && Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(g.KingLevelSwitchArc * e.hitScale))
@@ -208,28 +207,10 @@ public partial class StageController
         float k = hang > 0f ? e.lift / hang : 0f, ceilingFeet = e.ceil != null ? e.ceil.y - e.ceil.thickness : 0f;
         float feet = Mathf.Lerp(Mathf.Max(e.kingHop, 0f), ceilingFeet + Mathf.Min(e.kingHop, 0f), k); // floor hop up / ceiling hop down
         e.t.SetPositionAndRotation(CylMath.CylToWorld(e.theta, feet), CylMath.Facing(e.theta, e.dir) * Quaternion.Euler(0f, 0f, 180f * k));
-        KingWebLine(e, e.lift > 0.01f ? feet : -1f);
         bool touching = Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < halfArc && Mathf.Abs(player.Y - e.y) < g.EnemyContactY * e.hitScale;
         if (touching) player.Damage("Collided with the King Spider.", e.kingAttack == 3 ? g.KingLapDamage : g.EnemyDamage);
     }
 
-    // Web line straight up from its (upside-down) feet while it hangs; top < 0 hides it.
-    void KingWebLine(Enemy e, float top)
-    {
-        if (top < 0f) { if (kingWeb != null) kingWeb.enabled = false; return; }
-        if (kingWeb == null)
-        {
-            var go = new GameObject("KingWeb");
-            go.transform.SetParent(entityRoot, false);
-            kingWeb = go.AddComponent<LineRenderer>();
-            kingWeb.material = Build.UnlitTransparent(GameConstants.Hex(0xe5e7eb, 0.7f));
-            kingWeb.startWidth = kingWeb.endWidth = 0.05f;
-            kingWeb.positionCount = 2;
-        }
-        kingWeb.enabled = true;
-        kingWeb.SetPosition(0, CylMath.CylToWorld(e.theta, top));
-        kingWeb.SetPosition(1, CylMath.CylToWorld(e.theta, top + GameTuning.I.KingWebLength));
-    }
 
     // Hanging lift for the king (feet on the floor = 0): its (big) hit box ends just under the ceiling's underside, but never
     // low enough for a shot along the floor (ShotHeight) to reach it.
@@ -266,7 +247,6 @@ public partial class StageController
     void KingLapWarnOff()
     {
         if (kingWarn != null) { Destroy(kingWarn); Destroy(kingWarnMat); kingWarn = null; }
-        if (kingWeb != null) { Destroy(kingWeb.material); Destroy(kingWeb.gameObject); kingWeb = null; }
         KingFx(null, null);
     }
 
@@ -296,7 +276,7 @@ public partial class StageController
 
     void KingEndAttack(Enemy e)
     {
-        if (kingWarn != null) { Destroy(kingWarn); Destroy(kingWarnMat); kingWarn = null; } // (the web stays while it hangs)
+        if (kingWarn != null) { Destroy(kingWarn); Destroy(kingWarnMat); kingWarn = null; }
         e.kingAttack = 0; e.chargeLeft = 0f; e.cooldown = GameTuning.I.KingAttackInterval;
         e.anim["Walk"].speed = GameTuning.I.WalkerAnimSpeed;
         e.anim.CrossFade("Walk", 0.1f);

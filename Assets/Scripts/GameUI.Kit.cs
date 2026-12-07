@@ -14,7 +14,6 @@ public class KitHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     public Text text;
     public Color textNormal = Color.white, textHover = Color.white;
     public bool selectOnHover; // menu buttons: hovering also selects, so only one button shows the highlight
-    public bool pointerOnly;   // the hover look only while the mouse is over it (keyboard selection does not light it)
     bool over, sel;
 
     public void OnPointerEnter(PointerEventData e)
@@ -35,7 +34,7 @@ public class KitHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 
     public void Refresh()
     {
-        bool on = over || (sel && !pointerOnly);
+        bool on = over || sel;
         if (img != null && normal != null) img.sprite = on && hover != null ? hover : normal;
         if (arrows != null) foreach (var a in arrows) if (a != null) a.SetActive(on);
         if (text != null) text.color = on ? textHover : textNormal;

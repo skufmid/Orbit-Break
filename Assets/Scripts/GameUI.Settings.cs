@@ -86,7 +86,7 @@ public partial class GameUI
 
         // BACK / APPLY: 194 x 42 px, centres x 511 / 735, y 623
         OptButton(panel, "BackBtn", "BACK", CloseSettings, MX(511), MY(623), false);
-        var apply = OptButton(panel, "ApplyBtn", "APPLY", ApplyOptions, MX(735), MY(623), true);
+        var apply = OptButton(panel, "ApplyBtn", "APPLY", ApplyOptions, MX(735), MY(623), false); // like BACK: lit only on hover / selection
         foreach (var last in tabLast) { var n = last.navigation; n.selectOnDown = apply; last.navigation = n; } // Down from a tab's RESET
 
         // bottom plate: middle dot lit (this is the second of the menu screens' three dots)
@@ -444,7 +444,6 @@ public partial class GameUI
         var kh = rt.gameObject.AddComponent<KitHover>();
         kh.img = img; kh.normal = K(normal); kh.hover = K("BTN_Hover"); kh.text = t;
         kh.textNormal = primary ? Color.white : KitText; kh.textHover = Color.white; kh.selectOnHover = true;
-        kh.pointerOnly = primary; // APPLY lights up only under the mouse
         return b;
     }
 

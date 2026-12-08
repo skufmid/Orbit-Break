@@ -142,7 +142,7 @@ public partial class GameUI : MonoBehaviour
             lastHp = player.Hp;
             int lit = 0;
             for (int i = 0; i < hpOn.Length; i++) if (lastHp > i * hpPer) lit++;
-            var cell = K(lit <= 1 ? "BAT_Cell_Low" : "BAT_Cell_On"); // the last cell left glows red
+            var cell = K(lit <= 2 ? "BAT_Cell_Low" : "BAT_Cell_On"); // two cells or fewer left: red
             for (int i = 0; i < hpOn.Length; i++) { hpOn[i].enabled = i < lit; hpOn[i].sprite = cell; }
         }
         if (sc != null)

@@ -242,10 +242,10 @@ public partial class GameUI : MonoBehaviour
     const float TU = 0.3556f;
     Image muteIcon;
 
-    // slot 0 is the top one; each next slot sits 20 units under it. iconX: the icon's centre from the button's left, in px.
+    // slot 0 is the top one; each next slot sits 10 units under it. iconX: the icon's centre from the button's left, in px.
     void TopButton(Transform root, string name, string label, string icon, float iconX, UnityEngine.Events.UnityAction onClick, int slot, out Image iconImg)
     {
-        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12 - HudDrop - slot * (90 * TU + 20)), new Vector2(362 * TU, 90 * TU));
+        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12 - HudDrop - slot * (90 * TU + 10)), new Vector2(362 * TU, 90 * TU));
         var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // the clickable area = the visible button
         var b = rt.gameObject.AddComponent<Button>();
         b.targetGraphic = hit; b.transition = Selectable.Transition.None;
@@ -577,7 +577,7 @@ public partial class GameUI : MonoBehaviour
         for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i < enemyTotal);
         HudSlots(enemyTotal, (i, cx, sw) =>
         {
-            float k = Mathf.Min(0.85f, sw / 110f); // 112 px heads at 0.85 fit between the title and the bottom edge
+            float k = Mathf.Min(0.75f, sw / 125f); // 112 px heads at 0.75, between the title and the bottom edge
             var rt = enemyIcons[i].rectTransform;
             rt.anchoredPosition = new Vector2((cx - 56 * k) * HU, -(RowY - 56 * k) * HU);
             rt.sizeDelta = new Vector2(112 * k * HU, 112 * k * HU);

@@ -168,7 +168,7 @@ public partial class GameUI : MonoBehaviour
     }
 
 
-    // Key marker: a down arrow above the key when it is on screen, else an arrow on the screen edge pointing at it.
+    // Key marker: the chevrons pointing down above the key when it is on screen, else on the screen edge pointing at it.
     void UpdateKeyArrow()
     {
         var cam = Camera.main;
@@ -189,7 +189,7 @@ public partial class GameUI : MonoBehaviour
         if (pos == target) { pos.y = Mathf.Min(pos.y + 40f, size.y - m); dir = Vector2.down; } // on screen: hover above the item
         else dir = (target - pos).normalized;
         keyArrow.anchoredPosition = pos;
-        keyArrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg + 90f); // the glyph points down
+        keyArrow.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg); // the art points right
     }
 
     // ---------- actions ----------
@@ -434,8 +434,10 @@ public partial class GameUI : MonoBehaviour
         BuildHud(root);
         canvasRt = (RectTransform)root;
         KeyHint.Create(canvasRt); // 1-1 control hint over the player (under the menus built after it)
-        keyArrow = Rt("KeyArrow", root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
-        Label(keyArrow, "▼", 30, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
+        // key marker (UI_png_v2/key KEYMARK_Chevron_Right): the gold double chevron, art pointing right; it turns toward
+        // the key. Pivot on the chevrons' middle (x 88.5 of 192 px), so it turns in place.
+        keyArrow = Rt("KeyArrow", root, Vector2.zero, Vector2.zero, new Vector2(88.5f / 192f, 0.5f), Vector2.zero, new Vector2(56, 56));
+        KitImage(keyArrow, "KEYMARK_Chevron");
         keyArrow.gameObject.SetActive(false);
         banner = Pill(root, "StageBanner", -132, C(0x10b981, 0.92f), "", C(0x06281e), 13, out bannerT);
         BuildBossHud(root);

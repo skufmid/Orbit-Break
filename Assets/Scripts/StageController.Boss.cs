@@ -83,7 +83,7 @@ public partial class StageController
                 {
                     b.attackFired = 1;
                     b.chargeLeft = Mathf.Min((Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) * CylMath.PlayRadius + g.BossChargeOvershoot) * g.BossChargeDistanceScale, CylMath.Cells / 2f);
-                    SoundFX.Jump();
+                    SoundFX.Jump(b.theta, b.y);
                 }
                 float stepC = Mathf.Min(g.BossChargeSpeed * dt, b.chargeLeft);
                 float next = CylMath.WrapAngle(b.theta + b.dir * CylMath.Rad(stepC));
@@ -108,7 +108,7 @@ public partial class StageController
                 // the player more than BossMissileBackRange cells away: the middle missile goes round the other way (from behind)
                 bool back = b.attackFired == (n + 1) / 2 && Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) * CylMath.PlayRadius > g.BossMissileBackRange;
                 FireBossMissile(fth, fy, back ? -b.dir : b.dir, player);
-                SoundFX.Shoot();
+                SoundFX.Shoot(fth, fy);
             }
             if (b.attackElapsed >= g.BossMissileTell + (n - 1) * g.BossMissileGap + g.BossMissileRecover) EndBossAttack(b);
         }
@@ -192,13 +192,13 @@ public partial class StageController
             {
                 b.attackFired = 1;
                 foreach (float c in new[] { -spread, 0f, spread }) DropBomb(b.theta + CylMath.Rad(c), b.y);
-                SoundFX.Shoot();
+                SoundFX.Shoot(b.theta, b.y);
             }
             else if (b.attackFired == 1 && b.attackElapsed >= GameTuning.I.BombVolley2Time)
             {
                 b.attackFired = 2;
                 foreach (float c in new[] { -spread / 2f, spread / 2f }) DropBomb(b.theta + CylMath.Rad(c), b.y);
-                SoundFX.Shoot();
+                SoundFX.Shoot(b.theta, b.y);
             }
             if (b.attackElapsed >= GameTuning.I.BossAttackEnd)
             {

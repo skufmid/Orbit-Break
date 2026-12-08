@@ -210,7 +210,12 @@ public partial class StageController
             float th = CylMath.CellToTheta(p.startCell + k);
             OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.PlatformBreak, CylMath.CylToWorld(th, p.y - 0.15f), FacingOut(th), col);
         }
-        SoundFX.PlatformBreak(hammer);
+        // from the platform's point nearest the player (its whole length breaks at once)
+        var pl = PlayerController.Instance;
+        float st = pl == null ? p.thetaStart
+            : p.isFullRing || CylMath.IsAngleInArc(pl.Theta, p.thetaStart, p.thetaEnd, false) ? pl.Theta
+            : Mathf.Abs(CylMath.AngleDiff(pl.Theta, p.thetaStart)) < Mathf.Abs(CylMath.AngleDiff(pl.Theta, p.thetaEnd)) ? p.thetaStart : p.thetaEnd;
+        SoundFX.PlatformBreak(hammer, st, p.y);
     }
 
     void UpdateSmashedPlatforms(float dt)

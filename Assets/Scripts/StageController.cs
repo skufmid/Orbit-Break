@@ -316,7 +316,7 @@ public partial class StageController : MonoBehaviour
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 EnemyHitFeel(e); // white flash + jelly squash (Options > General)
-                SoundFX.EnemyDamage();
+                SoundFX.EnemyDamage(e.theta, e.y);
                 ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
                 if (e.hp <= 0)
                 {
@@ -337,7 +337,7 @@ public partial class StageController : MonoBehaviour
             if (BossDashing(boss)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // charging: can't be hurt, the shot shatters
             pr.HitTargets.Add(boss);
             boss.hp -= dmg;
-            SoundFX.EnemyDamage();
+            SoundFX.EnemyDamage(boss.theta, boss.y);
             ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
             if (boss.hp <= 0)
             {

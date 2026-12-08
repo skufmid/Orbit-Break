@@ -133,7 +133,7 @@ public partial class StageController
                 if (burst || hit)
                 {
                     SpawnExplosion(s.theta, s.y + 0.2f, 0xf97316, 12);
-                    SoundFX.Bomb();
+                    SoundFX.Bomb(s.theta, s.y);
                     Destroy(s.t.gameObject);
                     shots.RemoveAt(i);
                     if (hit) player.Damage("Hit by the boss's bomb.");

@@ -265,6 +265,7 @@ public partial class StageController : MonoBehaviour
                 case LevelEnemyType.KingSpider: if (king == null) SpawnKingSpider(p, theta, dir); break;
                 case LevelEnemyType.ShieldAbsorb: SpawnShieldVariant(p, theta, dir, false); break;
                 case LevelEnemyType.ShieldCharge: SpawnShieldVariant(p, theta, dir, true); break;
+                case LevelEnemyType.ShieldPush: SpawnPushShield(p, theta, dir); break;
                 default: // Walker 0, Shooter 1, LaserDrone 2, ShooterBack, ShooterBoth
                     SpawnBasic(le.type == LevelEnemyType.ShooterBack ? 3 : le.type == LevelEnemyType.ShooterBoth ? 4 : (int)le.type, theta, p, dir, info.world >= 2);
                     var b = enemies[enemies.Count - 1];
@@ -299,6 +300,8 @@ public partial class StageController : MonoBehaviour
             if (e.spider && e.state == 1) continue; // climbing to the ceiling = already dodging (it can still be hit dropping)
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
             {
+                if (e.kingSpider && e.kingAttack == 3) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // lap charge: can't be hurt, the shot shatters
+                if (e.charger && e.state == 2) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // charging: can't be hurt, the shot shatters
                 if (ShieldBlocks(e, pr))
                 {
                     if (!e.charger || e.state == 0) StartShieldThrust(e, GameTuning.I.BlockPoseTime, GameTuning.I.BlockPush); // not over a charger's wind-up / charge
@@ -317,7 +320,7 @@ public partial class StageController : MonoBehaviour
                     enemies.RemoveAt(j);
                     lastKillTheta = e.theta; lastKillY = e.y; lastKillSet = true; // the key appears here when this was the last one
                     if (e == king) { KingSpiderDied(e); continue; }
-                    AddScore(e.spider ? GameTuning.I.ScoreSpider : e.absorb ? GameTuning.I.ScoreAbsorb : e.charger ? GameTuning.I.ScoreCharge : e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.both ? GameTuning.I.ScoreShooterBoth : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
+                    AddScore(e.spider ? GameTuning.I.ScoreSpider : e.absorb ? GameTuning.I.ScoreAbsorb : e.charger ? GameTuning.I.ScoreCharge : e.pusher ? GameTuning.I.ScorePush : e.breaker ? GameTuning.I.ScoreBreaker : e.shield ? GameTuning.I.ScoreShield : e.drone ? GameTuning.I.ScoreLaserDrone : e.both ? GameTuning.I.ScoreShooterBoth : e.shooter ? GameTuning.I.ScoreShooter : GameTuning.I.ScoreWalker); // a laser beam is parented to the drone and dies with it
                 }
             }
         }
@@ -325,6 +328,7 @@ public partial class StageController : MonoBehaviour
         if (boss != null && !pr.HitTargets.Contains(boss) && (!boss.flying || pr.VDir != 0) // a flying boss is hurt only by mirror-reflected vertical shots
             && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameTuning.I.BossHitArc) && pr.Y >= boss.y - GameTuning.I.BossHitBottom && pr.Y <= boss.y + GameTuning.I.BossHitTop)
         {
+            if (BossDashing(boss)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // charging: can't be hurt, the shot shatters
             pr.HitTargets.Add(boss);
             boss.hp -= dmg;
             SoundFX.EnemyHit();
@@ -334,6 +338,7 @@ public partial class StageController : MonoBehaviour
                 BossExit(boss.theta);
                 BossDeathFx(boss); // destroys (or dissolves, then destroys) the body
                 boss = null;
+                ClearAllShots();
                 AddScore(GameTuning.I.ScoreBoss);
                 SoundFX.WaveClear();
             }
@@ -370,6 +375,7 @@ public partial class StageController : MonoBehaviour
             if (e.spider) { UpdateSpider(e, player, world, dt); continue; }
             if (e.absorb) { UpdateShieldSoldier(e, player, dt); continue; } // smart turning; the reflect thrust is in ShieldThrust
             if (e.charger) { UpdateChargeShield(e, player, world, dt); continue; }
+            if (e.pusher) { UpdatePushShield(e, player, world, dt); continue; }
             if (e.shield) { UpdateShieldSoldier(e, player, dt); continue; }
             if (e.breaker) { UpdateBreaker(e, player, world, dt); continue; }
             UpdateWalker(e, player, world, dt);
@@ -445,6 +451,7 @@ public partial class StageController : MonoBehaviour
     {
         int stage = GameManager.Instance.Stage;
         smashed.Clear(); // new Platform objects; old ones die with the rebuild
+        stubs.Clear();
         // Previous stage's leftovers must not show during the intro (particles only update while playing).
         foreach (var pr in PlayerProjectile.All) { pr.enabled = false; Destroy(pr.gameObject); }
         foreach (var s in shots) Destroy(s.t.gameObject);

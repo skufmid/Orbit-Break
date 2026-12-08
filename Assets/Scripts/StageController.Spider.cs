@@ -4,7 +4,7 @@ using UnityEngine;
 // (arriving within SpiderSenseTime) makes it leap under the nearest platform SpiderClingTiers above (1..2 tiers; climb and
 // drop times grow with the gap); the shot it dodged flies on under it. It hangs for SpiderHangTime and drops back. Hanging,
 // its hit box is where its upside-down body is (just under that platform), so a shot along its old tier can hit it. It never notices a shot from behind, and
-// it can't climb again until it has landed, so a shot timed to the drop hits. No platform above: it can't dodge.
+// it can't climb again until it has landed (and, the plain spider, SpiderClingCooldown after that), so a shot timed to the drop hits. No platform above: it can't dodge.
 // King spider (1-5 boss, Prefabs/KingSpider): the same dodge, plus chasing, web spit and a pounce (StageController.KingSpider).
 public partial class StageController
 {
@@ -56,6 +56,7 @@ public partial class StageController
         var g = GameTuning.I;
         if (e.state == 0)
         {
+            if (e.clingCooldown > 0f) { e.clingCooldown -= dt; return false; } // just back on its feet: no new cling yet
             if (e.airborne) return false;
             ShotArrivals(e, e.y, out float minus, out float plus);
             bool shotAtFace = (e.dir > 0 ? plus : minus) <= g.SpiderSenseTime;
@@ -79,6 +80,7 @@ public partial class StageController
         else if (e.state == 3 && (e.lift -= hang / (g.SpiderClimbTime * gap) * dt) <= 0f)
         {
             e.lift = 0f; e.state = 0;
+            if (!e.kingSpider) e.clingCooldown = g.SpiderClingCooldown; // the plain spider walks on a while before it can cling again
             e.anim.CrossFade("Walk", 0.1f);
         }
         if (e.ceil.broken && e.state != 3) e.state = 3; // ceiling smashed: let go

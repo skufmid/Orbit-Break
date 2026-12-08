@@ -18,6 +18,8 @@ using UnityEngine.Rendering;
 //   the ceiling tier (KingLapWarn*), fading in over KingLapWarnFadeIn and pulsing, until the lap ends.
 // - big shots: KingBigShotCount large slow bolts at the player (Stab clip each), KingBigShotGap apart, at tier KingBigShotTier's
 //   shot height from the floor or tier KingCeilShotTier's from the ceiling.
+// - shot swarm: KingShotsChargeCount or more player shots at its body's height (its level) start the lap at once (no tell) and
+//   smash those shots. During any lap it can't be hurt: a shot that meets it shatters.
 // It never dodges during an attack. Touching it hurts. Clips: Walk while moving (faster on the lap), Idle standing / climbing,
 // Pounce for the lap crouch, Stab per big shot.
 public partial class StageController
@@ -203,6 +205,7 @@ public partial class StageController
     void KingSpiderDied(Enemy e)
     {
         AddScore(GameTuning.I.ScoreBoss);
+        ClearAllShots(); // nothing of anyone's left flying
         KingLapWarnOff();
         SoundFX.WaveClear();
         BossExit(e.theta);
@@ -217,6 +220,15 @@ public partial class StageController
         int toward = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1;
         float halfArc = CylMath.Arc(g.EnemyContactArc * e.hitScale);
         e.state = 0;
+
+        // Too many shots on its level: charges straight away (no crouch) and smashes them; the next attack is the big shots.
+        if (e.kingAttack != 3 && Mathf.Abs(e.lift - target) <= 0.001f && KingShotsOnLevel(e, false) >= g.KingShotsChargeCount)
+        {
+            KingShotsOnLevel(e, true);
+            e.kingAttack = 3; e.chargeLeft = Mathf.PI * 2f; e.dir = toward; e.stored = 1;
+            e.anim["Walk"].speed = g.WalkerAnimSpeed * g.KingLapAnimSpeed;
+            e.anim.CrossFade("Walk", 0.05f);
+        }
 
         if (Mathf.Abs(e.lift - target) > 0.001f) // changing level: climb (can't be hit, like a spider's dodge) or drop
         {
@@ -260,7 +272,8 @@ public partial class StageController
                 e.anim.Stop("Stab"); e.anim.CrossFade("Stab", 0.05f);
                 var t = Build.Spawn("EnemyBolt", entityRoot);
                 t.localScale *= g.KingBigShotScale;
-                int tier = e.lift > 0f ? g.KingCeilShotTier : g.KingBigShotTier;
+                // from the level it is on: riding a tier-1 platform (kingHop > 0) or hanging under a tier-3 one (< 0) shifts it a tier
+                int tier = (e.lift > 0f ? g.KingCeilShotTier : g.KingBigShotTier) + Mathf.RoundToInt(e.kingHop / GameConstants.TierSpacing);
                 AddShot(new Shot
                 {
                     theta = CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(1f)), y = tier * GameConstants.TierSpacing + GameConstants.ShotHeight,
@@ -417,6 +430,24 @@ public partial class StageController
         }
         kingFx = name != null && e != null ? OrbitFXKit.OrbitFX.Spawn(name, e.t.position) : null;
         kingFxName = name;
+    }
+
+    // Live player shots at the height of its body (where they could hit it); smash = they shatter (sparks) and go.
+    int KingShotsOnLevel(Enemy e, bool smash)
+    {
+        var g = GameTuning.I;
+        float centre = e.y + g.EnemyHitCenterY * e.hitScale, reach = g.ProjRadius + g.EnemyHitHalfY * e.hitScale;
+        int n = 0;
+        foreach (var pr in PlayerProjectile.All.ToArray())
+        {
+            if (pr == null || !pr.enabled || Mathf.Abs(pr.Y - centre) >= reach) continue;
+            n++;
+            if (!smash) continue;
+            ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd));
+            pr.enabled = false;
+            Destroy(pr.gameObject);
+        }
+        return n;
     }
 
     void KingEndAttack(Enemy e)

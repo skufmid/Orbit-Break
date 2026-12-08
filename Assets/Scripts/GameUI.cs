@@ -2,22 +2,17 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-// Port of the HTML overlay UI (#hud, boss hud, banner, modals). Built in code at startup.
-// No radar (dropped by decision). Text uses legacy UI.Text with an OS font because the default font has no Korean.
-public partial class GameUI : MonoBehaviour
+// Port of the HTML overlay UI (#hud, boss hud, banner, modals). Built in code at startup on the KitUI base (kit font, widgets,
+// settings window). No radar (dropped by decision).
+public partial class GameUI : KitUI
 {
     const string BestKey = "orbit_breaker_best_stage";
 
     // HUD key icons (Assets/Art/UI/Key), set on the Game object in Main.unity: not appeared / appeared / taken.
     public Texture2D KeyLocked, KeyAppeared, KeyCollected;
-    static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
-
-    Font font;
-    Sprite round, ring, square;
     Texture2D radial;
     GameManager gm; PlayerController player; StageController sc;
 
@@ -35,21 +30,14 @@ public partial class GameUI : MonoBehaviour
     float flashT;
     int lastHp = -1, lastScore = -1, lastEnemies = -1; string lastStage, lastExit;
     GameState shown = (GameState)(-1);
-    readonly System.Collections.Generic.List<(Text t, string ko)> tr = new System.Collections.Generic.List<(Text, string)>(); // every Label with its Korean source text
     string lastReason;
 
     void Awake()
     {
         if (KeyLocked == null || KeyAppeared == null || KeyCollected == null)
             throw new MissingReferenceException("[OrbitBreaker] GameUI에 열쇠 아이콘(Assets/Art/UI/Key)이 지정되지 않았습니다.");
-        font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Bold") ?? Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
-        MakeSprites();
-        if (FindFirstObjectByType<EventSystem>() == null)
-        {
-            var es = new GameObject("EventSystem");
-            es.AddComponent<EventSystem>();
-            es.AddComponent<InputSystemUIInputModule>();
-        }
+        InitKit();
+        MakeRadial();
         BuildUI();
         Loc.Changed += RefreshLoc;
     }
@@ -201,6 +189,31 @@ public partial class GameUI : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    // Pause > TITLE SCREEN: back to the Title scene (the run is dropped; the BGM keeps playing, back at full volume there).
+    void GoToTitle() => SceneManager.LoadScene(TitleFlow.TitleScene);
+
+    // ---------- settings window (KitUI.Settings) ----------
+
+    protected override void OnSettingsOpened() { startO.SetActive(false); pauseO.SetActive(false); }
+
+    protected override void OnSettingsClosed()
+    {
+        startO.SetActive(shown == GameState.Start); pauseO.SetActive(shown == GameState.Paused);
+        SelectFirst();
+        if (player != null) player.HoldFire = true; // a click that closed the window must not fire the first shot
+    }
+
+    // Language changed (or reset): re-apply every translated text.
+    void RefreshLoc()
+    {
+        RelabelAll();
+        muteT.text = Loc.T(SoundFX.Muted ? "♪ Muted" : "♪ Sound");
+        lastExit = null; // Update rebuilds the exit text
+        if (gm != null && gm.State == GameState.GameOver && lastReason != null) finalReason.text = Loc.T(lastReason);
+        if (debugStageT != null) ShiftDebugStage(0);
+        RefreshSettingsVisual();
+    }
+
     void ToggleMute()
     {
         SoundFX.Muted = !SoundFX.Muted;
@@ -221,16 +234,9 @@ public partial class GameUI : MonoBehaviour
 
     // ---------- sprites ----------
 
-    void MakeSprites()
+    // red edge vignette for the damage flash
+    void MakeRadial()
     {
-        // circle with 9-slice border: panels of any radius scale the corner via pixelsPerUnitMultiplier
-        round = MakeSprite(64, (x, y) => Mathf.Clamp01(32f - Mathf.Sqrt((x + 0.5f - 32f) * (x + 0.5f - 32f) + (y + 0.5f - 32f) * (y + 0.5f - 32f)) + 0.5f), true);
-        ring = MakeSprite(64, (x, y) =>
-        {
-            float d = Mathf.Sqrt((x + 0.5f - 32f) * (x + 0.5f - 32f) + (y + 0.5f - 32f) * (y + 0.5f - 32f));
-            return Mathf.Clamp01(32f - d + 0.5f) * Mathf.Clamp01(d - 29f + 0.5f);
-        }, true);
-        square = MakeSprite(4, (x, y) => 1f, false);
         radial = new Texture2D(128, 128, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
         for (int y = 0; y < 128; y++)
             for (int x = 0; x < 128; x++)
@@ -240,83 +246,6 @@ public partial class GameUI : MonoBehaviour
             }
         radial.Apply();
     }
-
-    static Sprite MakeSprite(int size, Func<int, int, float> alpha, bool sliced)
-    {
-        var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-        for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++) tex.SetPixel(x, y, new Color(1, 1, 1, alpha(x, y)));
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, sliced ? new Vector4(31, 31, 31, 31) : Vector4.zero);
-    }
-
-    // ---------- widget helpers ----------
-
-    static RectTransform Rt(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size)
-    {
-        var go = new GameObject(name, typeof(RectTransform));
-        var rt = (RectTransform)go.transform;
-        rt.SetParent(parent, false);
-        rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = pivot;
-        rt.anchoredPosition = pos; rt.sizeDelta = size;
-        return rt;
-    }
-
-    // child of a layout group / full-stretch child
-    static RectTransform Node(string name, Transform parent) => Rt(name, parent, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-
-    Image Panel(RectTransform rt, Color col, float radius = 12f, bool border = false, Color? borderCol = null)
-    {
-        var img = rt.gameObject.AddComponent<Image>();
-        img.sprite = radius > 0f ? round : square;
-        img.type = radius > 0f ? Image.Type.Sliced : Image.Type.Simple;
-        img.pixelsPerUnitMultiplier = radius > 0f ? 31f / radius : 1f;
-        img.color = col;
-        img.raycastTarget = false;
-        if (border && radius > 0f)
-        {
-            // 1px ring child (an Outline component would stack translucent copies and brighten the fill)
-            var b = Node("Border", rt);
-            b.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            var bi = b.gameObject.AddComponent<Image>();
-            bi.sprite = ring; bi.type = Image.Type.Sliced; bi.pixelsPerUnitMultiplier = img.pixelsPerUnitMultiplier;
-            bi.color = borderCol ?? C(0x38bdf8, 0.3f); bi.raycastTarget = false;
-        }
-        return img;
-    }
-
-    Text Label(Transform parent, string text, int size, Color col, FontStyle style = FontStyle.Normal, TextAnchor align = TextAnchor.MiddleLeft)
-    {
-        var t = Node("Text", parent).gameObject.AddComponent<Text>();
-        t.font = font; t.text = Loc.T(text); tr.Add((t, text)); t.fontSize = size; t.color = col; t.fontStyle = style; t.alignment = align;
-        t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.supportRichText = true; t.raycastTarget = false; t.lineSpacing = 1.15f;
-        return t;
-    }
-
-    static T Layout<T>(GameObject go, int spacing, int pad = 0, int padV = 0, TextAnchor anchor = TextAnchor.UpperLeft, bool expandW = false) where T : HorizontalOrVerticalLayoutGroup
-    {
-        var l = go.AddComponent<T>();
-        l.spacing = spacing; l.padding = new RectOffset(pad, pad, padV, padV); l.childAlignment = anchor;
-        l.childControlWidth = l.childControlHeight = true; l.childForceExpandWidth = expandW; l.childForceExpandHeight = false;
-        return l;
-    }
-
-    static void Fit(GameObject go, bool h = true, bool v = true)
-    {
-        var f = go.AddComponent<ContentSizeFitter>();
-        f.horizontalFit = h ? ContentSizeFitter.FitMode.PreferredSize : ContentSizeFitter.FitMode.Unconstrained;
-        f.verticalFit = v ? ContentSizeFitter.FitMode.PreferredSize : ContentSizeFitter.FitMode.Unconstrained;
-    }
-
-    static void Size(GameObject go, float w, float h)
-    {
-        var le = go.GetComponent<LayoutElement>() ?? go.AddComponent<LayoutElement>();
-        if (w >= 0) le.preferredWidth = w;
-        if (h >= 0) le.preferredHeight = h;
-    }
-
-    static void Pad(Transform parent, float h) => Size(Node("Pad", parent).gameObject, -1, h);
 
     Text Stat(Transform parent, string label, string value, int valueSize = 18)
     {
@@ -330,18 +259,14 @@ public partial class GameUI : MonoBehaviour
 
     void BuildUI()
     {
-        var cgo = new GameObject("UI Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-        cgo.transform.SetParent(transform, false);
-        cgo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-        var scaler = cgo.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = 0.5f;
-        Transform root = cgo.transform;
+        Transform root = MakeCanvas("UI Canvas");
 
         flash = Node("DamageFlash", root).gameObject.AddComponent<RawImage>();
         flash.texture = radial; flash.raycastTarget = false; flash.color = new Color(1, 1, 1, 0);
 
         BuildHud(root);
         canvasRt = (RectTransform)root;
+        KeyHint.Create(canvasRt); // 1-1: W A S D + fire keycaps over the player until each has been pressed
         keyArrow = Rt("KeyArrow", root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
         Label(keyArrow, "▼", 30, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
         keyArrow.gameObject.SetActive(false);
@@ -468,10 +393,11 @@ public partial class GameUI : MonoBehaviour
 
         // pause
         card = KitPanel(root, "PauseOverlay", out pauseO, "PAUSE", 660, out cw);
-        resumeBtn = KitBtn(card, "ResumeBtn", "RESUME", TogglePause, 360, 77);
-        KitBtn(card, "RestartBtn", "RESTART", Restart, 360, 77);
-        KitBtn(card, "OptionsBtn", "OPTIONS", OpenSettings, 360, 77);
-        KitBtn(card, "ExitBtn", "EXIT|menu", ExitGame, 360, 77);
+        resumeBtn = KitBtn(card, "ResumeBtn", "RESUME", TogglePause, 310, 66);
+        KitBtn(card, "RestartBtn", "RESTART", Restart, 310, 66);
+        KitBtn(card, "OptionsBtn", "OPTIONS", OpenSettings, 310, 66);
+        KitBtn(card, "TitleBtn", "TITLE SCREEN", GoToTitle, 310, 66);
+        KitBtn(card, "ExitBtn", "EXIT|menu", ExitGame, 310, 66);
         card.GetComponent<VerticalLayoutGroup>().spacing = -8;
 
         // game over

@@ -34,6 +34,13 @@ public partial class StageController
         var g = GameTuning.I;
         int toward = CylMath.AngleDiff(player.Theta, b.theta) >= 0f ? 1 : -1;
         string clip = "Walk";
+        // BossShotsChargeCount or more player shots out: it charges at once (no stomp) and the charge smashes every one of them
+        if (!BossDashing(b) && LivePlayerShots() >= g.BossShotsChargeCount)
+        {
+            b.attacking = true; b.charging = true; b.nextCharge = false; // the next attack is the missiles
+            b.attackElapsed = g.BossChargeTell; b.attackFired = 0; b.dir = toward;
+            ClearPlayerShots(true);
+        }
         if (!b.attacking)
         {
             b.dir = toward;
@@ -96,8 +103,11 @@ public partial class StageController
             if (b.attackFired < n && b.attackElapsed >= g.BossMissileTell + b.attackFired * g.BossMissileGap)
             {
                 b.attackFired++;
-                if (b.head != null) { var hp = b.head.position; FireBossMissile(Mathf.Atan2(hp.x, -hp.z), hp.y, b.dir); } // from the face (animated head bone)
-                else FireBossMissile(b.theta, b.y + g.BossMissileY, b.dir);
+                float fth = b.theta, fy = b.y + g.BossMissileY;
+                if (b.head != null) { var hp = b.head.position; fth = Mathf.Atan2(hp.x, -hp.z); fy = hp.y; } // from the face (animated head bone)
+                // the player more than BossMissileBackRange cells away: the middle missile goes round the other way (from behind)
+                bool back = b.attackFired == (n + 1) / 2 && Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) * CylMath.PlayRadius > g.BossMissileBackRange;
+                FireBossMissile(fth, fy, back ? -b.dir : b.dir, player);
                 SoundFX.Shoot();
             }
             if (b.attackElapsed >= g.BossMissileTell + (n - 1) * g.BossMissileGap + g.BossMissileRecover) EndBossAttack(b);
@@ -125,6 +135,36 @@ public partial class StageController
             player.Damage("You ran out of health colliding with the boss.");
             if (open && player.Invuln > 0f) BossKnock(player, b.theta, b.dir); // walking or charging; missiles don't knock
         }
+    }
+
+    // Dashing or sliding after the dash: player shots can't hurt it (they shatter on it).
+    static bool BossDashing(Boss b) => b.attacking && b.charging && (b.attackFired == 1 || b.attackFired == 2);
+
+    static int LivePlayerShots()
+    {
+        int n = 0;
+        foreach (var pr in PlayerProjectile.All) if (pr != null && pr.enabled) n++;
+        return n;
+    }
+
+    // Every player shot on the map goes (sparks where it was if `fx`).
+    void ClearPlayerShots(bool fx)
+    {
+        foreach (var pr in PlayerProjectile.All.ToArray())
+        {
+            if (pr == null || !pr.enabled) continue;
+            if (fx) ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd));
+            pr.enabled = false;
+            Destroy(pr.gameObject);
+        }
+    }
+
+    // A boss died: no shot of anyone's is left flying (player shots, enemy bolts, missiles, bombs).
+    void ClearAllShots()
+    {
+        ClearPlayerShots(false);
+        foreach (var s in shots) Destroy(s.t.gameObject);
+        shots.Clear();
     }
 
     static void EndBossAttack(Boss b)
@@ -181,9 +221,16 @@ public partial class StageController
         AddShot(new Shot { theta = CylMath.WrapAngle(theta), y = y - 0.3f, dir = 1, speed = GameTuning.I.BombSpeed, life = 10f, bomb = true, t = t });
     }
 
-    void FireBossMissile(float theta, float y, int dir)
+    // Flies in a straight line at the player's chest as they are at launch, going round the ring in `dir` (the player above the
+    // boss: nearly straight up; the back missile: the long way round). BossMissileSpeed along that line, for BossMissileLife s.
+    void FireBossMissile(float theta, float y, int dir, PlayerController player)
     {
+        var g = GameTuning.I;
         var t = Build.Spawn("BossMissile", entityRoot);
-        AddShot(new Shot { theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f)), y = y, dir = dir, speed = CylMath.Rad(GameTuning.I.BossMissileSpeed), life = GameTuning.I.BossMissileLife, missile = true, homing = GameTuning.I.BossMissileHoming, strongHome = GameTuning.I.BossMissileStrongTime, t = t });
+        theta = CylMath.WrapAngle(theta + dir * CylMath.Arc(0.22f));
+        float across = Mathf.Repeat(CylMath.AngleDiff(player.Theta, theta) * dir, Mathf.PI * 2f) * CylMath.PlayRadius; // cells to go in `dir`
+        float up = player.Y + 0.65f - y, len = Mathf.Sqrt(across * across + up * up);
+        float h = len > 0.01f ? across / len : 1f, v = len > 0.01f ? up / len : 0f;
+        AddShot(new Shot { theta = theta, y = y, dir = dir, speed = CylMath.Rad(g.BossMissileSpeed * h), vy = g.BossMissileSpeed * v, life = g.BossMissileLife, missile = true, t = t });
     }
 }

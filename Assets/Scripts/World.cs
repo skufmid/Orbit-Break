@@ -431,6 +431,20 @@ public class World : MonoBehaviour
         }
     }
 
+    // A plain (blue-rimmed) platform added during play, e.g. the piece a breaker keeps under its feet; RemovePlatform takes it away.
+    public Platform AddPlainPlatform(Platform p)
+    {
+        Platforms.Add(p);
+        CreateCurvedPlatformMesh(p, 0x1e293b, 0x38bdf8, KitLook.Arc);
+        return p;
+    }
+
+    public void RemovePlatform(Platform p)
+    {
+        Platforms.Remove(p);
+        if (p.mesh != null) Destroy(p.mesh);
+    }
+
     // Platform data (no mesh) covering cells start..start+len-1 on `tier` (0 = ground ring). Needs CylMath.Cells set.
     public static Platform MakePlatform(int tier, int start, int len)
     {

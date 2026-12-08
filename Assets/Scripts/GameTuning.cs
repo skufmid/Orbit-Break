@@ -78,13 +78,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("칸/초")] public float Shooter2Speed = 3f;
     [Tooltip("탄 속도 (칸/초)")] public float Shooter1BoltSpeed = 5f;
     [Tooltip("탄 속도 (칸/초)")] public float Shooter2BoltSpeed = 5.5f;
-    [Tooltip("사격 간격 (초) + 랜덤(아래)")] public float Shooter1FireInterval = 2.3f;
-    [Tooltip("사격 간격 (초) + 랜덤(아래)")] public float Shooter2FireInterval = 3.3f;
-    [Tooltip("사격 간격에 더하는 랜덤 최대 (초)")] public float ShooterFireRand = 1.4f;
+    [Tooltip("사격 간격 (초) + 랜덤(아래). 플레이어 거리와 상관없이 이 간격마다 쏜다")] public float Shooter1FireInterval = 1.8f;
+    [Tooltip("사격 간격 (초) + 랜덤(아래). 플레이어 거리와 상관없이 이 간격마다 쏜다")] public float Shooter2FireInterval = 2.8f;
+    [Tooltip("사격 간격에 더하는 랜덤 최대 (초). 0 = 일정 간격")] public float ShooterFireRand = 0f;
     [Tooltip("첫 발 최소 (초)")] public float ShooterFirstShotMin = 1.5f;
     [Tooltip("첫 발에 더하는 랜덤 최대 (초)")] public float ShooterFirstShotRand = 2.0f;
-    [Tooltip("플레이어가 이 가로 거리 안이어야 쏜다 (HTML 라디안)")] public float ShooterFireRangeArc = 1.3f;
-    [Tooltip("플레이어가 이 높이 차 안이어야 쏜다")] public float ShooterFireRangeY = 3.0f;
     [Tooltip("탄 수명 (초)")] public float EnemyBoltLife = 3.4f;
     [Tooltip("쏘기 전 멈춰 서는 시간 (초). 사격형·뒤로 쏘는 적 (양방향은 BothTell). '이동 안 함'이면 예전처럼 바로 쏨")] public float ShooterFireTell = 0.3f;
     [Tooltip("쏜 뒤 멈춰 있는 시간 (초). 그다음 다시 걷는다")] public float ShooterFireHold = 0.3f;
@@ -92,11 +90,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("양쪽으로 쏘는 적 발사 클립(Attack3_Shriek)에서 웅크렸다 터지는 순간 (클립 길이의 비율)")] [Range(0f, 1f)] public float BothClipRelease = 0.45f;
     public int ScoreShooter = 150;
 
-    [Header("뒤로 쏘는 원거리 적 (체력·이동·사격 간격·사거리는 사격형과 같음)")]
+    [Header("뒤로 쏘는 원거리 적 (체력·이동·사격 간격은 사격형과 같음)")]
     [Tooltip("탄 속도 (칸/초). 플레이어 반대쪽으로 쏴서 원통을 돌아 뒤에서 맞힌다")] public float BackBoltSpeed = 7f;
     [Tooltip("탄이 날아가는 거리 (칸). 둘레 36칸보다 길어야 한 바퀴 돌아온다")] public float BackBoltRangeCells = 40f;
 
-    [Header("양방향 원거리 적 (체력·이동·사격 간격·사거리는 사격형과 같음)")]
+    [Header("양방향 원거리 적 (체력·이동·사격 간격은 사격형과 같음)")]
     [Tooltip("쏘기 전 예고 (초): 멈춰 서고 연두 불꽃이 튐")] public float BothTell = 0.4f;
     [Tooltip("탄 속도 (칸/초). 양쪽으로 한 발씩 동시에")] public float BothBoltSpeed = 7f;
     [Tooltip("탄이 날아가는 거리 = 스테이지 둘레 + 이 칸 수 (반대쪽 탄이 원통을 돌아 플레이어 뒤에서 오도록)")] public float BothBoltRangeExtra = 4f;
@@ -129,6 +127,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("망치 들기 = 예고 (초)")] public float BreakerTellTime = 0.8f;
     [Tooltip("내려치기 (초)")] public float BreakerSwingTime = 0.15f;
     [Tooltip("파괴 후 다음 파괴까지 (초)")] public float BreakerCooldown = 3f;
+    [Tooltip("플레이어가 망치병과 같은 플랫폼에 서 있으면: 망치병이 제자리에서 내려쳐 자기가 서 있는 곳(망치병 가운데로 이 폭, 칸)만 남기고 그 플랫폼을 부순다. 1.75 = 몸 접촉 폭")] public float BreakerOwnKeepCells = 1.75f;
+    [Tooltip("그렇게 부서진 자기 플랫폼이 다시 생기기까지 (초)")] public float BreakerOwnRespawnTime = 1f;
     [Tooltip("보스 스테이지(X-5)에서 가운데 원기둥(보이는 것만)의 반지름 배수. 판정·플랫폼·카메라는 그대로")] public float BossTowerScale = 0.5f;
     [Tooltip("가운데 원기둥 회로선을 타고 올라가는 불빛의 속도 (1 = 킷과 같음). 스테이지를 다시 만들 때 적용")] public float TowerFlowSpeed = 1f;
     [Tooltip("그 불빛의 밝기 (0 = 끔). 스테이지를 다시 만들 때 적용")] public float TowerFlowIntensity = 0.06f;
@@ -145,6 +145,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("정면에서 오는 내 탄이 이 시간(초) 안에 닿으면 바로 위 플랫폼 밑으로 피한다 (뒤에서 오는 탄은 모른다)")] public float SpiderSenseTime = 0.5f;
     [Tooltip("천장으로 오르는 시간 = 내려오는 시간 (초, 층 차이 1층마다; 거미·왕거미 공통). 예전 오르기 0.15·내리기 0.5")] public float SpiderClimbTime = 0.1154f;
     [Tooltip("매달려 있는 시간 (초). 그동안 온 탄은 아래로 지나가고, 시간이 끝나면 무조건 내려온다")] public float SpiderHangTime = 0.7f;
+    [Tooltip("매달렸다가 바닥에 돌아온 뒤 다시 매달리지 못하는 시간 (초, 거미만, 왕거미는 해당 없음)")] public float SpiderClingCooldown = 1.5f;
     [Tooltip("매달렸을 때 몸 판정이 올라가는 높이 (1.1 넘으면 같은 층 탄을 피함)")] public float SpiderHangHeight = 1.5f;
     [Tooltip("크기 배수 (보이는 크기와 맞는 판정 함께, 프리팹 Spider 루트 크기와 같게)")] public float SpiderScale = 0.7f;
     [Tooltip("거꾸로 붙을 수 있는 위 플랫폼: 최소 층 차이 (가장 가까운 것)")] public int SpiderClingMinTiers = 1;
@@ -172,6 +173,14 @@ public class GameTuning : ScriptableObject
     [Tooltip("돌진 뒤 다시 돌진하기까지 (초)")] public float ChargeCooldown = 1.5f;
     public int ScoreCharge = 250;
 
+    [Header("미는 방패병 (레벨 타입 ShieldPush, 파란 방패병)")]
+    public int PushHp = 5;
+    [Tooltip("걷는 속도 (칸/초). 같은 층에 플레이어가 있으면 그쪽으로, 없으면 자기 플랫폼을 오가며 순찰")] public float PushWalkSpeed = 1.5f;
+    [Tooltip("걷기 클립(ShieldBot Walk) 재생 배속. 발이 미끄러져 보이면 조절")] public float PushWalkAnimSpeed = 1f;
+    [Tooltip("닿은 플레이어를 밀어내는 거리 (칸). 피해는 없음")] public float PushCells = 6f;
+    [Tooltip("밀어내는 시간 (초). 짧을수록 빠르게 밀림")] public float PushTime = 0.6f;
+    public int ScorePush = 200;
+
     [Header("왕거미 (1-5 보스). 천장 피하기 시간·높이는 근접 거미 값")]
     public int KingHp = 24;
     [Tooltip("플레이어를 따라 걷는 속도 (칸/초)")] public float KingSpeed = 3f;
@@ -180,6 +189,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("공격이 끝나고 다음 공격까지 (초). 한 바퀴 돌진 → 큰 투사체 번갈아. 이 사이에만 천장으로 피한다")] public float KingAttackInterval = 2.5f;
     [Tooltip("한 바퀴 돌진 전 웅크리는 예고 (초)")] public float KingLapTell = 0.6f;
     [Tooltip("한 바퀴 돌진 속도 (칸/초). 36칸 둘레면 2초에 한 바퀴")] public float KingLapSpeed = 18f;
+    [Tooltip("왕거미 몸 높이(지금 있는 층)에 내 탄이 이 개수 이상이면 예고 없이 바로 한 바퀴 돌진하고 그 탄들을 부순다. 돌진 중엔 무적(맞는 탄은 부서짐)")] public int KingShotsChargeCount = 5;
     [Tooltip("공격(한 바퀴 돌진·큰 투사체)을 시작할 때 플레이어가 이 층 이상이면 천장에서, 아니면 바닥에서 한다")] public int KingHangLapMinTier = 2;
     [Tooltip("왕거미가 거꾸로 매달리는 천장 층 (그 층의 플랫폼·천장 밑면 높이로 링을 돈다, 끊긴 곳도 같은 높이로). 그 층에 아무것도 없으면 늘 바닥")] public int KingCeilTier = 4;
     [Tooltip("천장에서 쏘는 큰 투사체가 날아가는 층 (그 층에 선 플레이어 높이)")] public int KingCeilShotTier = 3;
@@ -219,16 +229,18 @@ public class GameTuning : ScriptableObject
     [Tooltip("돌진 끝에 관성으로 더 미끄러지는 거리 (칸). 0 = 바로 멈춤. 벽에 닿으면 바로 멈춤")] public float BossChargeSlide = 7f;
     [Tooltip("미끄러지는 시간 (초). 돌진 속도로 시작해 앞쪽에서 대부분 줄고 끝으로 갈수록 기어가듯 느려져 0이 됨")] public float BossChargeSlideTime = 2f;
     [Tooltip("돌진이 멈춘 뒤 제자리에 가만히 서 있는 시간 (초). 이동·방향 전환·공격 없음")] public float BossChargeRecover = 1f;
+    [Tooltip("맵에 내 탄이 이 개수 이상이면 보스가 예고 없이 바로 돌진하고, 그 돌진이 내 탄을 모두 부순다 (돌진·미끄러지는 동안은 원래 무적)")] public int BossShotsChargeCount = 6;
     [Tooltip("미사일 공격: 첫 발까지 (초)")] public float BossMissileTell = 0.4f;
     [Tooltip("미사일 수 (플레이어 쪽으로)")] public int BossMissileCount = 3;
     [Tooltip("미사일 사이 간격 (초)")] public float BossMissileGap = 0.35f;
     [Tooltip("마지막 미사일 뒤 다시 걷기까지 (초)")] public float BossMissileRecover = 0.5f;
     [Tooltip("미사일 높이 (보스 발 위). 머리 뼈(head)를 못 찾을 때만 씀, 보통은 얼굴에서 나감")] public float BossMissileY = 1.15f;
-    [Tooltip("미사일 약한 유도: 플레이어 높이로 위아래 따라가는 속도 (유닛/초, 0 = 직진)")] public float BossMissileHoming = 1.2f;
-    [Tooltip("발사 직후 강한 유도 시간 (초): 이 동안 플레이어 높이를 빠르게 따라가고, 그 뒤엔 위의 약한 유도")] public float BossMissileStrongTime = 1.5f;
-    [Tooltip("강한 유도 세기 (1/초): 매초 높이 차이를 1 − e^(−값)만큼 줄임. 3이면 0.5초에 78%, 1.5초에 99%")] public float BossMissileStrongRate = 3f;
+    [Tooltip("(지금 안 씀: 미사일은 쏠 때 플레이어를 향해 직선으로 날아감) 미사일 약한 유도: 플레이어 높이로 위아래 따라가는 속도 (유닛/초, 0 = 직진)")] public float BossMissileHoming = 1.2f;
+    [Tooltip("(지금 안 씀) 발사 직후 강한 유도 시간 (초): 이 동안 플레이어 높이를 빠르게 따라가고, 그 뒤엔 위의 약한 유도")] public float BossMissileStrongTime = 1.5f;
+    [Tooltip("(지금 안 씀) 강한 유도 세기 (1/초): 매초 높이 차이를 1 − e^(−값)만큼 줄임. 3이면 0.5초에 78%, 1.5초에 99%")] public float BossMissileStrongRate = 3f;
     [Tooltip("칸/초")] public float BossMissileSpeed = 8f;
-    [Tooltip("초")] public float BossMissileLife = 4.2f;
+    [Tooltip("날아가는 시간 (초). 거리 = 속도 × 이 시간 (예전 4.2초에서 20% 늘림)")] public float BossMissileLife = 5.04f;
+    [Tooltip("플레이어가 보스에서 이 거리(칸)보다 멀면 가운데 미사일 한 발은 반대쪽으로 쏴서 원통을 돌아 뒤에서 온다")] public float BossMissileBackRange = 10f;
     [Tooltip("공중 보스 공격 길이 (초)")] public float BossAttackEnd = 1.85f;
     [Tooltip("내 탄 판정 가로 폭 (HTML 라디안)")] public float BossHitArc = 0.28f;
     public float BossHitBottom = 0.4f;

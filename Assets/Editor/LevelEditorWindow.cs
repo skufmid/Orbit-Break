@@ -431,6 +431,7 @@ public class LevelEditorWindow : EditorWindow
         LevelEnemyType.ShooterBack => 0x0891b2,
         LevelEnemyType.KingSpider => 0x581c87,
         LevelEnemyType.ShooterBoth => 0x65a30d,
+        LevelEnemyType.ShieldPush => 0x1d4ed8,
         _ => 0x9f1239,
     }, a);
 
@@ -439,7 +440,7 @@ public class LevelEditorWindow : EditorWindow
         LevelEnemyType.Walker => "W", LevelEnemyType.Shooter => "S", LevelEnemyType.LaserDrone => "D",
         LevelEnemyType.ShieldIdle => "Si", LevelEnemyType.ShieldSmart => "Ss", LevelEnemyType.Breaker => "Br",
         LevelEnemyType.Spider => "Sp", LevelEnemyType.ShieldAbsorb => "Sr", LevelEnemyType.ShieldCharge => "Sc",
-        LevelEnemyType.ShooterBack => "Sb", LevelEnemyType.KingSpider => "왕", LevelEnemyType.ShooterBoth => "S2", _ => "BOSS",
+        LevelEnemyType.ShooterBack => "Sb", LevelEnemyType.KingSpider => "왕", LevelEnemyType.ShooterBoth => "S2", LevelEnemyType.ShieldPush => "Sw", _ => "BOSS",
     };
 
     // ---------- Mouse ----------
@@ -798,6 +799,8 @@ public class LevelEditorWindow : EditorWindow
                 EditorGUILayout.LabelField("방패 쪽", "자동 (플레이어 쪽, 공격 2초 전 돌림)");
             else if (type == LevelEnemyType.ShieldAbsorb)
                 EditorGUILayout.LabelField("반사 방패병", "방패 쪽 자동(오는 탄 쪽으로 돎). 방패에 맞은 탄을 그대로 되받아침, 등은 맞음", EditorStyles.wordWrappedMiniLabel);
+            else if (type == LevelEnemyType.ShieldPush)
+                EditorGUILayout.LabelField("미는 방패병", "자기 플랫폼을 걸으며(같은 층에 플레이어가 있으면 그쪽으로) 방패로 앞 탄을 막음. 닿으면 피해 없이 6칸 밀어냄. '처음 방향' = 처음 걷는 쪽", EditorStyles.wordWrappedMiniLabel);
             if (EditorGUI.EndChangeCheck())
             {
                 Record("Edit enemy");

@@ -3,7 +3,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; public float homing, strongHome; } // strongHome: seconds left of strong height tracking (boss missiles) // homing: vertical units/s toward the player's chest // size scales the hit box; damage 0 = EnemyDamage
+    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; public float homing, strongHome, vy; } // vy: straight-line climb/dive (units/s), aimed boss missiles // strongHome: seconds left of strong height tracking (boss missiles) // homing: vertical units/s toward the player's chest // size scales the hit box; damage 0 = EnemyDamage
     class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
 
     // ---------- OrbitFX particle effects (Assets/OrbitFX, prefabs in Resources/OrbitFX) ----------
@@ -47,7 +47,7 @@ public partial class StageController
     static void EnemyDeathFx(Enemy e)
     {
         string fx = e.kingSpider ? OrbitFX.DeathKingSpider
-            : e.shield || e.absorb || e.charger ? OrbitFX.DeathShieldGolem
+            : e.shield || e.absorb || e.charger || e.pusher ? OrbitFX.DeathShieldGolem
             : e.shooter ? OrbitFX.DeathRanged
             : OrbitFX.DeathSpider;
         OrbitFX.Spawn(fx, CylMath.CylToWorld(e.theta, e.y), FacingOut(e.theta), e.spider && !e.kingSpider ? 0.8f : 1f);
@@ -132,6 +132,7 @@ public partial class StageController
             }
             s.theta = CylMath.WrapAngle(s.theta + s.dir * s.speed * dt);
             float lastY = s.y;
+            s.y += s.vy * dt;
             if (s.strongHome > 0f) { s.strongHome -= dt; s.y += (player.Y + 0.65f - s.y) * (1f - Mathf.Exp(-GameTuning.I.BossMissileStrongRate * dt)); } // closes most of the height gap fast
             else if (s.homing > 0f) s.y = Mathf.MoveTowards(s.y, player.Y + 0.65f, s.homing * dt);
             s.life -= dt;

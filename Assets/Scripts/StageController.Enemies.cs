@@ -10,12 +10,12 @@ public partial class StageController
         // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a flip
         public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor; public Transform shieldBone, spineBone, armBone; public float thrustT, thrustTime, thrustPush;
         // platform breaker: breakTargets = the normal platforms it may smash (level editor), breakTarget = the one being smashed
-        public bool breaker; public System.Collections.Generic.List<Platform> breakTargets; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; // phase 0 rush to edge, 1 wind-up, 2 swing
+        public bool breaker, breakOwn /* smashing its own platform (the player is on it) */; public System.Collections.Generic.List<Platform> breakTargets; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; // phase 0 rush to edge, 1 wind-up, 2 swing
         public GameObject breakWarn; public Material breakWarnMat; public float breakWarnT; // red warning over breakTarget
         // back: shooter that fires away from the player. hitScale: hit/contact box size (king spider)
         // spider (state 0 walk, 1 climb, 2 hang, 3 drop; lift = height above baseY), absorb shield (state 0 idle, 1 spin,
         // 2 release; stored = shots held), charge shield (state 0 watch, 1 wind-up, 2 charge; chargeLeft = rad left)
-        public bool spider, kingSpider, absorb, charger, back, both, kingUp; public float kingHop, kingSwitchT; /* king: wants the ceiling level; obstacle hop: > 0 riding a tier-1 platform, < 0 hanging under a tier-3 one */ public float hitScale = 1f; public int state, stored; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft; public Animation anim;
+        public bool spider, kingSpider, absorb, charger, pusher, back, both, kingUp; public float kingHop, kingSwitchT; /* king: wants the ceiling level; obstacle hop: > 0 riding a tier-1 platform, < 0 hanging under a tier-3 one */ public float hitScale = 1f; public int state, stored; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft, clingCooldown /* spider: > 0 = just landed, can't cling yet */; public Animation anim;
         public Platform ceil; public float hopTell; public int hopDir; public int kingAttack, shotsLeft; // king attack: 0 none, 1 getting down, 2 lap tell, 3 lap charge, 4 big shots // spider: platform it clings under; king spider: crouch before a tier hop (dir +1 up / -1 down)
     }
 
@@ -190,8 +190,8 @@ public partial class StageController
             e.shootTimer -= dt;
             if (e.shootTimer <= 0f)
             {
+                // a fixed interval, wherever the player is (no range check)
                 e.shootTimer = (e.world2 ? GameTuning.I.Shooter2FireInterval : GameTuning.I.Shooter1FireInterval) + Random.value * GameTuning.I.ShooterFireRand;
-                if (Mathf.Abs(CylMath.AngleDiff(player.Theta, e.theta)) < CylMath.Arc(GameTuning.I.ShooterFireRangeArc) && Mathf.Abs(player.Y - e.y) < GameTuning.I.ShooterFireRangeY)
                 {
                     if (e.stationary && !e.both) { FireEnemyBolt(e); PlayFireClip(e, 0f); }
                     else

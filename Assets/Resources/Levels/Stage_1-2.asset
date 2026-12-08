@@ -50,7 +50,17 @@ MonoBehaviour:
     movePhase: 0
   - tier: 3
     start: 14
-    length: 6
+    length: 3
+    breakable: 1
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 3
+    start: 18
+    length: 2
     breakable: 1
     ceiling: 0
     moving: 0

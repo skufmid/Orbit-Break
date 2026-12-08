@@ -8,6 +8,9 @@ using UnityEngine;
 // Charge: stands facing the player with its shield (blocks shots from the front, like the other shield soldiers). When the
 // player is on its tier within ChargeRange it winds up, charges along its platform and shoves the player away on contact
 // (no damage; the danger is being pushed off the platform). Touching it at any time also shoves the player away.
+// Push (LevelEnemyType.ShieldPush, blue prefab ShieldPush): keeps walking with its shield in front (PushWalkSpeed): toward
+// the player when they are on its tier, else back and forth along its platform (turning at its ends and at walls), playing the model's Walk clip (Idle while it waits). Touching
+// it never hurts: the player is slid PushCells away over PushTime (pushed off the platform if that is where it leads).
 public partial class StageController
 {
     void SpawnShieldVariant(Platform p, float theta, int dir, bool charge)
@@ -65,5 +68,44 @@ public partial class StageController
         PlaceShieldSoldier(e);
         ShieldThrust(e, dt);
         e.shieldMat.color = e.state >= 1 ? GameConstants.Hex(0xfbbf24) : e.shieldColor; // amber while winding up and charging
+    }
+
+    void SpawnPushShield(Platform p, float theta, int dir)
+    {
+        var e = new Enemy { pusher = true, theta = theta, y = p.y, plat = p, dir = dir, shieldSide = dir, hp = GameTuning.I.PushHp };
+        BuildShieldSoldierMesh(e, "ShieldPush");
+        e.anim = Build.Child(e.t, "Model").GetComponent<Animation>();
+        if (e.anim["Walk"] == null) throw new MissingReferenceException("[OrbitBreaker] 미는 방패병 프리팹에 Walk 클립이 없습니다.");
+        e.anim["Walk"].wrapMode = WrapMode.Loop;
+        e.anim["Walk"].speed = GameTuning.I.PushWalkAnimSpeed;
+        e.anim.Play("Walk");
+        enemies.Add(e);
+    }
+
+    void UpdatePushShield(Enemy e, PlayerController player, World world, float dt)
+    {
+        var g = GameTuning.I;
+        float toPlayer = CylMath.AngleDiff(player.Theta, e.theta);
+        bool sameTier = Mathf.Abs(player.Y - e.y) < 1f;
+        if (sameTier && Mathf.Abs(toPlayer) > 0.01f) e.shieldSide = toPlayer > 0f ? 1 : -1; // heads for the player on its tier
+
+        float next = CylMath.WrapAngle(e.theta + e.shieldSide * CylMath.Rad(g.PushWalkSpeed) * dt);
+        bool blocked = world.WallBlocks(next, e.y) || (!e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false));
+        if (!blocked) e.theta = next;
+        else if (!sameTier) e.shieldSide = -e.shieldSide; // patrol: turn at the platform end / a wall (chasing: wait there)
+        e.dir = e.shieldSide;
+        string clip = blocked ? "Idle" : "Walk"; // walks while it moves, stands (Idle) waiting at a platform end / wall
+        if (!e.anim.IsPlaying(clip)) e.anim.CrossFade(clip, 0.2f);
+
+        if (TouchesPlayer(e.theta, e.y, player) && !player.BeingPushed)
+        {
+            player.Push(Mathf.Abs(toPlayer) > 0.001f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide, g.PushCells, g.PushTime); // no damage
+            StartShieldThrust(e, g.BlockPoseTime, g.BlockPush);
+            SpawnExplosion(player.Theta, player.Y + 0.8f, 0x38bdf8, 10);
+            SoundFX.EnemyHit();
+        }
+
+        PlaceShieldSoldier(e);
+        ShieldThrust(e, dt);
     }
 }

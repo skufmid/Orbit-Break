@@ -26,7 +26,7 @@ public partial class StageController
         Destroy(best.mesh);
     }
 
-    // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart / ShieldAbsorb / ShieldCharge (ShieldBot model, shield held in
+    // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart / ShieldAbsorb / ShieldCharge / ShieldPush (ShieldBot model, shield held in
     // front in its Idle clip). The code turns the soldier to face its shield side and flashes the shield amber.
     void BuildShieldSoldierMesh(Enemy e, string prefab)
     {
@@ -53,7 +53,7 @@ public partial class StageController
 
     // A shot moving +theta arrives on the soldier's -theta side.
     // A vertical shot (Dir 0, after a mirror) comes from above/below and is never blocked.
-    static bool ShieldBlocks(Enemy e, PlayerProjectile pr) => (e.shield || e.charger) && -pr.Dir == e.shieldSide;
+    static bool ShieldBlocks(Enemy e, PlayerProjectile pr) => (e.shield || e.charger || e.pusher) && -pr.Dir == e.shieldSide;
 
     // Block / reflect pose: the shield thrusts out toward its side by `push` and swells, easing back over `time`.
     static void StartShieldThrust(Enemy e, float time, float push) { e.thrustT = e.thrustTime = time; e.thrustPush = push; }

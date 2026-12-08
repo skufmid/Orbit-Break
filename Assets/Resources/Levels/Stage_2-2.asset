@@ -177,7 +177,15 @@ MonoBehaviour:
     tierHop: 1
     breakTargets: []
   mirrors: []
-  walls: []
+  walls:
+  - cell: 10
+    row: 0
+    tier: 0
+    height: 2
+  - cell: 9
+    row: 0
+    tier: 0
+    height: 2
   hearts: []
   ramps:
   - tier: 0
@@ -195,3 +203,11 @@ MonoBehaviour:
     tier: 0
   - cell: 23
     tier: 0
+  - cell: 11
+    tier: 0
+  - cell: 12
+    tier: 0
+  - cell: 18
+    tier: 1
+  - cell: 10
+    tier: 5

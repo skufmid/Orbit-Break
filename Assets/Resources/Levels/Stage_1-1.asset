@@ -22,44 +22,72 @@ MonoBehaviour:
     start: 6
     length: 6
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 1
     start: 15
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 2
     start: 16
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 2
     start: 23
-    length: 2
+    length: 3
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
     start: 8
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 3
     start: 35
     length: 4
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   - tier: 4
     start: 14
     length: 5
     breakable: 0
-    breakOn: 0
-    breakAfter: 10
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
   enemies:
   - type: 0
     cell: 16
@@ -68,6 +96,7 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 1
     tierHop: 0
+    breakTargets: []
   - type: 0
     cell: 24
     tier: 2
@@ -75,6 +104,7 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 0
     tierHop: 0
+    breakTargets: []
   - type: 0
     cell: 2
     tier: 3
@@ -82,7 +112,17 @@ MonoBehaviour:
     shieldSide: -1
     stationary: 0
     tierHop: 0
+    breakTargets: []
   mirrors: []
-  walls: []
+  walls:
+  - cell: 23
+    row: 4
+    tier: 0
+    height: 2
+  - cell: 23
+    row: 5
+    tier: 0
+    height: 2
   hearts: []
   ramps: []
+  spikes: []

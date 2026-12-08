@@ -4,7 +4,9 @@ using UnityEngine;
 // Platform breaker: patrols its platform; when the player stands on one of its target platforms (normal platforms picked in
 // the level editor; formula stages: the next platform left and right on its tier) it walks to the end of its platform on that
 // side, raises the hammer (BreakerTellTime) and slams it down; the target (glowing red since the decision, BreakWarn) breaks on impact -
-// even if the player already left. It never breaks yellow platforms, the floor or its own platform.
+// even if the player already left. It never breaks yellow platforms or the floor.
+// When the player stands on the breaker's own platform it smashes that one where it stands (no walk): the platform goes except
+// the piece it stands on (BreakerOwnKeepCells wide, centred on it), and comes back BreakerOwnRespawnTime later.
 // Yellow platforms break by fixed rules instead (UpdateBreakConditions): the player stands on one YellowStandTime s, all the
 // enemies that started on it die, or a boss passes over / under / through it.
 // Smashed platforms vanish (not landable, everything on them falls) and come back PlatformRespawnTime later.
@@ -12,6 +14,7 @@ using UnityEngine;
 public partial class StageController
 {
     readonly List<(Platform p, float t)> smashed = new List<(Platform, float)>();
+    readonly List<(Platform stub, Platform whole)> stubs = new List<(Platform, Platform)>(); // the piece a breaker kept of its smashed own platform
     readonly List<(Platform p, Enemy e)> riders = new List<(Platform, Enemy)>(); // enemies that started on a yellow platform
 
     void SpawnBreaker(Platform p, float theta, int dir, List<Platform> targets)
@@ -109,7 +112,8 @@ public partial class StageController
         {
             // Committed: rush to the platform end facing the target, wind up, swing; the target breaks on impact.
             BreakWarn(e, dt);
-            if (e.breakPhase == 0)
+            if (e.breakPhase == 0 && e.breakOwn) { e.breakPhase = 1; e.breakTimer = GameTuning.I.BreakerTellTime; } // its own platform: swings where it stands
+            else if (e.breakPhase == 0)
             {
                 float edge = e.dir > 0 ? e.plat.thetaEnd - CylMath.Rad(0.5f) : e.plat.thetaStart + CylMath.Rad(0.5f);
                 float toEdge = CylMath.AngleDiff(edge, e.theta) * e.dir; // > 0: edge still ahead
@@ -129,8 +133,9 @@ public partial class StageController
                 if (e.breakTimer <= 0f)
                 {
                     e.anim["Smash"].speed = 1f; // play the recovery from the impact frame
-                    SmashPlatform(e.breakTarget);
                     BreakWarnOff(e);
+                    if (e.breakOwn) SmashOwnPlatform(e, world); else SmashPlatform(e.breakTarget);
+                    e.breakOwn = false;
                     e.breakTarget = null;
                     e.breakCooldown = GameTuning.I.BreakerCooldown;
                 }
@@ -145,7 +150,12 @@ public partial class StageController
 
             int side = 0;
             var target = e.breakCooldown <= 0f ? BreakTargetFor(e, player, world, out side) : null;
-            if (target != null)
+            if (target == null && e.breakCooldown <= 0f && OnOwnPlatform(e, player, world))
+            {
+                e.breakTarget = e.plat; e.breakOwn = true; e.breakPhase = 0;
+                e.dir = CylMath.AngleDiff(player.Theta, e.theta) >= 0f ? 1 : -1; // faces the player while it winds up
+            }
+            else if (target != null)
             {
                 e.breakTarget = target;
                 e.breakPhase = 0;
@@ -159,13 +169,41 @@ public partial class StageController
             player.Damage("You ran out of health colliding with an enemy.");
     }
 
-    void SmashPlatform(Platform p)
+    // The player stands on the breaker's own (normal, fixed) platform.
+    static bool OnOwnPlatform(Enemy e, PlayerController player, World world)
+    {
+        if (e.plat == null || e.plat.isFullRing || e.plat.breakable || e.plat is MovingPlatform || e.plat.broken || !player.OnGround) return false;
+        return PlatformAt(world, player.Theta, player.Y) == e.plat;
+    }
+
+    // Own platform: it goes (everything on it falls) except the piece the breaker stands on - BreakerOwnKeepCells wide, centred
+    // on it, never past the platform's ends - a stand-in platform until the whole one comes back BreakerOwnRespawnTime later.
+    void SmashOwnPlatform(Enemy e, World world)
+    {
+        var whole = e.plat;
+        if (whole == null || whole.broken) return;
+        float arc = CylMath.WrapAngle(whole.thetaEnd - whole.thetaStart), at = CylMath.WrapAngle(e.theta - whole.thetaStart);
+        float half = CylMath.Rad(GameTuning.I.BreakerOwnKeepCells * 0.5f);
+        float lo = Mathf.Clamp(at - half, 0f, arc), hi = Mathf.Clamp(at + half, 0f, arc);
+        SmashPlatform(whole, GameTuning.I.BreakerOwnRespawnTime);
+        var stub = world.AddPlainPlatform(new Platform
+        {
+            y = whole.y, thickness = whole.thickness, startCell = whole.startCell, lengthCells = 1,
+            thetaStart = CylMath.WrapAngle(whole.thetaStart + lo), thetaEnd = CylMath.WrapAngle(whole.thetaStart + hi),
+        });
+        stubs.Add((stub, whole));
+        e.plat = stub;
+    }
+
+    void SmashPlatform(Platform p) => SmashPlatform(p, GameTuning.I.PlatformRespawnTime);
+
+    void SmashPlatform(Platform p, float respawn)
     {
         if (p.broken) return; // two rules (or a rule and a hammer) on the same platform
         p.broken = true;
         p.fuse = 0f; // a countdown cut short by another rule: comes back without one
         p.mesh.SetActive(false);
-        smashed.Add((p, GameTuning.I.PlatformRespawnTime));
+        smashed.Add((p, respawn));
         var col = GameConstants.Hex(p.breakable ? 0xfde047 : 0x38bdf8); // yellow platform / normal (breaker target) rim colour
         for (int k = 0; k < p.lengthCells; k += 2)
         {
@@ -184,6 +222,14 @@ public partial class StageController
             p.broken = false;
             p.mesh.SetActive(true);
             smashed.RemoveAt(i);
+            for (int k = stubs.Count - 1; k >= 0; k--) // the whole platform is back: the kept piece goes, whoever stood on it is on the whole one
+            {
+                if (stubs[k].whole != p) continue;
+                var stub = stubs[k].stub;
+                foreach (var en in enemies) if (en.plat == stub) en.plat = p;
+                World.Instance.RemovePlatform(stub);
+                stubs.RemoveAt(k);
+            }
         }
     }
 

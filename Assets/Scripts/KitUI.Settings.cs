@@ -4,13 +4,14 @@ using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// Settings window (opened from the start and pause screens), built from the UI kit. Tabs are rows in BuildSettings:
-// a later tab replaces its null builder with a method that adds rows via SettingsRow.
-public partial class GameUI
+// Settings window, built from the UI kit: GameUI opens it from the start and pause screens, TitleSettings from the title's OPTIONS,
+// so both are the same window. Tabs are rows in BuildSettings: a later tab replaces its null builder with a method that adds rows
+// via SettingsRow. OnSettingsOpened / OnSettingsClosed let the owner hide and bring back the menu it was opened from.
+public abstract partial class KitUI
 {
     GameObject settingsO;
     readonly System.Collections.Generic.List<GameObject> confirms = new System.Collections.Generic.List<GameObject>();
-    bool settingsOpen;
+    protected bool settingsOpen;
     int settingsTab;
     float setW; // content width of the settings panel
     KitHover[] tabKH, langKH;
@@ -20,7 +21,7 @@ public partial class GameUI
     Text vsyncT;
     Button settingsClose;
 
-    void BuildSettings(Transform root)
+    protected void BuildSettings(Transform root)
     {
         var card = KitPanel(root, "SettingsOverlay", out settingsO, "SETTINGS", 780, out setW);
 
@@ -153,27 +154,28 @@ public partial class GameUI
 
     void SelectTab(int i) { settingsTab = i; RefreshSettingsVisual(); }
 
-    void OpenSettings()
+    protected virtual void OnSettingsOpened() { } // hide the menu the window was opened from
+    protected virtual void OnSettingsClosed() { } // bring it back
+
+    protected void OpenSettings()
     {
         settingsOpen = true;
-        startO.SetActive(false); pauseO.SetActive(false); // the settings window replaces the menu it was opened from
+        OnSettingsOpened(); // the settings window replaces the menu it was opened from
         settingsO.SetActive(true);
         foreach (var c in confirms) c.SetActive(false);
         SelectTab(0);
         if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(settingsClose.gameObject);
     }
 
-    void CloseSettings()
+    protected void CloseSettings()
     {
         if (!settingsOpen) return;
         settingsOpen = false;
         settingsO.SetActive(false);
-        startO.SetActive(shown == GameState.Start); pauseO.SetActive(shown == GameState.Paused);
-        SelectFirst();
-        if (player != null) player.HoldFire = true; // a click that closed the window must not fire the first shot
+        OnSettingsClosed();
     }
 
-    void RefreshSettingsVisual()
+    protected void RefreshSettingsVisual()
     {
         for (int i = 0; i < tabPages.Length; i++)
         {
@@ -195,16 +197,5 @@ public partial class GameUI
             langKH[i].textNormal = on ? Color.white : KitText;
             langKH[i].Refresh();
         }
-    }
-
-    // Language changed (or reset): re-apply every translated text.
-    void RefreshLoc()
-    {
-        foreach (var (t, ko) in tr) if (t != null && Loc.Has(ko)) t.text = Loc.T(ko);
-        muteT.text = Loc.T(SoundFX.Muted ? "♪ Muted" : "♪ Sound");
-        lastExit = null; // Update rebuilds the exit text
-        if (gm != null && gm.State == GameState.GameOver && lastReason != null) finalReason.text = Loc.T(lastReason);
-        if (debugStageT != null) ShiftDebugStage(0);
-        RefreshSettingsVisual();
     }
 }

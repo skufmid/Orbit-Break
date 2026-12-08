@@ -13,14 +13,14 @@ MonoBehaviour:
   m_Name: Stage_2-1
   m_EditorClassIdentifier: Assembly-CSharp::LevelData
   cells: 36
-  playerCell: 1
+  playerCell: 0
   playerTier: 0
   exitCell: 21
   exitTier: 3
   platforms:
   - tier: 1
-    start: 4
-    length: 4
+    start: 5
+    length: 3
     breakable: 0
     ceiling: 0
     moving: 0
@@ -29,8 +29,8 @@ MonoBehaviour:
     moveSpeed: 2
     movePhase: 0
   - tier: 1
-    start: 24
-    length: 6
+    start: 23
+    length: 7
     breakable: 0
     ceiling: 0
     moving: 0
@@ -95,14 +95,6 @@ MonoBehaviour:
     stationary: 0
     tierHop: 0
     breakTargets: []
-  - type: 3
-    cell: 24
-    tier: 1
-    dir: -1
-    shieldSide: -1
-    stationary: 0
-    tierHop: 0
-    breakTargets: []
   - type: 4
     cell: 29
     tier: 1
@@ -127,10 +119,30 @@ MonoBehaviour:
     stationary: 0
     tierHop: 1
     breakTargets: []
+  - type: 3
+    cell: 23
+    tier: 1
+    dir: -1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+    breakTargets: []
+  - type: 13
+    cell: 24
+    tier: 1
+    dir: 1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+    breakTargets: []
   mirrors: []
   walls: []
   hearts: []
-  ramps: []
+  ramps:
+  - tier: 0
+    start: 1
+    length: 4
+    dir: 1
   spikes:
   - cell: 11
     tier: 0
@@ -141,4 +153,8 @@ MonoBehaviour:
   - cell: 18
     tier: 0
   - cell: 19
+    tier: 0
+  - cell: 34
+    tier: 0
+  - cell: 33
     tier: 0

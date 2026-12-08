@@ -158,7 +158,15 @@ MonoBehaviour:
     moveCells: 4
     moveSpeed: 2
     movePhase: 0
-  enemies: []
+  enemies:
+  - type: 13
+    cell: 12
+    tier: 0
+    dir: -1
+    shieldSide: -1
+    stationary: 0
+    tierHop: 0
+    breakTargets: []
   mirrors: []
   walls: []
   hearts: []

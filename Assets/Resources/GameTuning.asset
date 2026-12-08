@@ -56,13 +56,11 @@ MonoBehaviour:
   Shooter2Speed: 3
   Shooter1BoltSpeed: 5
   Shooter2BoltSpeed: 5.5
-  Shooter1FireInterval: 2.3
-  Shooter2FireInterval: 3.3
-  ShooterFireRand: 1.4
+  Shooter1FireInterval: 1.8
+  Shooter2FireInterval: 2.8
+  ShooterFireRand: 0
   ShooterFirstShotMin: 1.5
   ShooterFirstShotRand: 2
-  ShooterFireRangeArc: 1.3
-  ShooterFireRangeY: 3
   EnemyBoltLife: 3.4
   ScoreShooter: 150
   LaserDroneHp: 4
@@ -102,7 +100,7 @@ MonoBehaviour:
   BossAttackRand: 1
   BossMissileLowY: 1.15
   BossMissileSpeed: 7
-  BossMissileLife: 4.2
+  BossMissileLife: 5.04
   BossClearDelay: 1.3
   BossHitArc: 0.28
   BossHitBottom: 0.4

@@ -68,7 +68,7 @@ public static class Loc
         ["Reset general settings"] = "일반 설정 초기화", ["Reset"] = "초기화",
         ["Reset general settings? The language goes back to English."] = "일반 설정을 초기화할까요? 언어가 영어로 돌아갑니다.",
         ["Yes"] = "예", ["No"] = "아니오",
-        ["PAUSE"] = "일시정지", ["RESTART"] = "다시 시작", ["OPTIONS"] = "설정", ["EXIT|menu"] = "종료", ["CLOSE"] = "닫기", ["SETTINGS"] = "설정",
+        ["PAUSE"] = "일시정지", ["RESTART"] = "다시 시작", ["TITLE SCREEN"] = "타이틀 화면", ["OPTIONS"] = "설정", ["EXIT|menu"] = "종료", ["CLOSE"] = "닫기", ["SETTINGS"] = "설정",
         ["GAME OVER"] = "게임 오버", ["CAUSE OF DEATH"] = "사망 원인", ["STAGE REACHED"] = "도달 스테이지", ["BEST STAGE"] = "최고 스테이지",
         ["Resolution"] = "해상도", ["Frame limit (VSync off)"] = "프레임 제한 (수직동기화 꺼짐)", ["Unlimited"] = "무제한",
         ["VSync"] = "수직동기화", ["On"] = "켜짐", ["Off"] = "꺼짐",

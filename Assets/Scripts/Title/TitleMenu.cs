@@ -13,7 +13,7 @@ public class TitleMenu : MonoBehaviour
     static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
 
     Sprite square;
-    OptionsMenu options;
+    TitleSettings options; // OPTIONS = the in-game settings window
     GameObject column; // logo + START/OPTIONS/EXIT, hidden while the options screen is open
     Image fade;
     Button startBtn, optionsBtn;
@@ -61,8 +61,10 @@ public class TitleMenu : MonoBehaviour
             if (sp != null && m.plate.sprite != sp) m.plate.sprite = sp;
         }
 
+        SoundFX.UpdateBgm(GameState.Start); // the BGM starts on the title (full volume, also after Pause > TITLE SCREEN)
+
         if (kb == null || starting) return;
-        if (options.IsOpen) return; // the options screen handles its own keys (Cancel closes it)
+        if (options.IsOpen) return; // the settings window handles its own keys (Esc closes it)
         // keep a selection so arrow keys keep working after a mouse click on the background
         if (EventSystem.current.currentSelectedGameObject == null && (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame))
             EventSystem.current.SetSelectedGameObject(startBtn.gameObject);
@@ -154,9 +156,9 @@ public class TitleMenu : MonoBehaviour
 
         startBtn = MenuButton(col, "START GAME", 244, OnStart);
         optionsBtn = MenuButton(col, "OPTIONS", 346, OpenOptions);
-        MenuButton(col, "EXIT", 448, OnExit);
+        MenuButton(col, "EXIT|menu", 448, OnExit); // "|menu": 종료 (quit), not the exit door's 출구
 
-        options = OptionsMenu.Create(root, square, OnOptionsClosed);
+        options = TitleSettings.Create(transform, OnOptionsClosed);
 
         // full-screen fade used when leaving for Main (drawn last = on top)
         fade = Node("Fade", root).gameObject.AddComponent<Image>();
@@ -197,7 +199,7 @@ public class TitleMenu : MonoBehaviour
     // rect = the visible plate (421x59); the plate art (glow, hover corner brackets) is a centred child that reaches past it
     Button MenuButton(RectTransform parent, string text, float y, UnityEngine.Events.UnityAction onClick)
     {
-        var rt = Node(text, parent);
+        var rt = Node(text.Split('|')[0], parent);
         rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f); rt.pivot = new Vector2(0f, 1f);
         rt.anchoredPosition = new Vector2(0f, -y); rt.sizeDelta = new Vector2(421f, 59f);
 

@@ -70,7 +70,17 @@ MonoBehaviour:
     movePhase: 0
   - tier: 4
     start: 16
-    length: 5
+    length: 2
+    breakable: 1
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 4
+    start: 19
+    length: 2
     breakable: 1
     ceiling: 0
     moving: 0
@@ -133,4 +143,10 @@ MonoBehaviour:
   walls: []
   hearts: []
   ramps: []
-  spikes: []
+  spikes:
+  - cell: 16
+    tier: 0
+  - cell: 19
+    tier: 0
+  - cell: 20
+    tier: 0

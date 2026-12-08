@@ -1,13 +1,14 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// The in-game mouse cursor (UI_png_v2/mouse), drawn as a UI image over everything instead of the system cursor, so it
-// scales with the game like the HUD. Lives across scenes (title and game):
-//   arrow (CURSOR_Pointer)       title, menus, end screens, and over any UI element
-//   blue crosshair (CURSOR_Aim)  while playing
-//   red crosshair (CURSOR_AimEnemy) while playing with the mouse over an enemy or boss
+// The mouse cursor (UI_png_v2/mouse), drawn as a UI image over everything instead of the system cursor, so it scales
+// with the game like the HUD. Lives across scenes (title and game):
+//   arrow (CURSOR_Pointer)           the default
+//   blue crosshair (CURSOR_Aim)      over a clickable UI element (button, tab, option row, arrow, ...)
+//   red crosshair (CURSOR_AimEnemy)  over one with the left mouse button held
 public class GameCursor : MonoBehaviour
 {
     const float Scale = 0.42f; // UI units per sprite px: the crosshair (68 px visible) is about 29 units across
@@ -15,7 +16,10 @@ public class GameCursor : MonoBehaviour
 
     RectTransform canvasRt, rt;
     Image img;
-    Sprite pointer, aim, aimEnemy;
+    Sprite pointer, hover, press;
+    PointerEventData probe;
+    EventSystem probeOwner; // each scene has its own EventSystem
+    readonly List<RaycastResult> hits = new List<RaycastResult>();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -41,11 +45,11 @@ public class GameCursor : MonoBehaviour
         rt = (RectTransform)go.transform;
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         img = go.AddComponent<Image>();
-        img.raycastTarget = false; // never blocks a click
+        img.raycastTarget = false; // never blocks a click (and never counts as the hovered element)
 
         pointer = Resources.Load<Sprite>("UIKit/CURSOR_Pointer");
-        aim = Resources.Load<Sprite>("UIKit/CURSOR_Aim");
-        aimEnemy = Resources.Load<Sprite>("UIKit/CURSOR_AimEnemy");
+        hover = Resources.Load<Sprite>("UIKit/CURSOR_Aim");
+        press = Resources.Load<Sprite>("UIKit/CURSOR_AimEnemy");
         Cursor.visible = pointer == null; // keep the system cursor if the art is missing
     }
 
@@ -53,22 +57,28 @@ public class GameCursor : MonoBehaviour
 
     void OnDestroy() { if (instance == this) { instance = null; Cursor.visible = true; } }
 
+    // the topmost UI element under the mouse belongs to an interactable button / toggle / selectable
+    bool OverClickable(Vector2 screen)
+    {
+        var es = EventSystem.current;
+        if (es == null) return false;
+        if (probe == null || probeOwner != es) { probe = new PointerEventData(es); probeOwner = es; }
+        probe.position = screen;
+        hits.Clear();
+        es.RaycastAll(probe, hits);
+        if (hits.Count == 0) return false;
+        var s = hits[0].gameObject.GetComponentInParent<Selectable>();
+        return s != null && s.IsInteractable() && s.isActiveAndEnabled;
+    }
+
     void LateUpdate()
     {
         var mouse = Mouse.current;
         if (mouse == null || pointer == null) { img.enabled = false; return; }
         Vector2 screen = mouse.position.ReadValue();
 
-        // which cursor
-        var gm = GameManager.Instance;
-        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-        bool playing = gm != null && gm.State == GameState.Playing && !overUi;
         Sprite s = pointer;
-        if (playing)
-        {
-            var sc = StageController.Instance; var cam = Camera.main;
-            s = sc != null && cam != null && sc.EnemyAtScreen(cam, screen) ? aimEnemy : aim;
-        }
+        if (OverClickable(screen)) s = mouse.leftButton.isPressed ? press : hover;
         if (img.sprite != s)
         {
             img.sprite = s;

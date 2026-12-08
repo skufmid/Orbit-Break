@@ -143,7 +143,7 @@ public partial class GameUI : MonoBehaviour
         }
         if (sc != null)
         {
-            if (sc.StageLabel != lastStage) { stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); enemyTotal = 0; } // "1 - 1", as on the plate art
+            if (sc.StageLabel != lastStage) { stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); enemyTotal = 0; PlaceStageDivider(); } // "1 - 1", as on the plate art
             if (stagePlate.activeSelf == sc.IsBossStage) stagePlate.SetActive(!sc.IsBossStage); // boss stages: no stage plate
             if (enemiesPanel.gameObject.activeSelf == sc.IsBossStage) enemiesPanel.gameObject.SetActive(!sc.IsBossStage); // boss stages: no ENEMIES panel
             if (!sc.IsBossStage) UpdateEnemyIcons(sc.EnemiesRemaining);
@@ -491,7 +491,8 @@ public partial class GameUI : MonoBehaviour
         Func<string, float, float, float, float, RectTransform> part = (name, x, y, w, h) =>
             Rt(name, plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2((x - W / 2) * S, (H / 2 - y) * S), new Vector2(w * S, h * S));
         KitImage(part("Inner", W / 2, H / 2, 458, 98), "STAGE_Inner");
-        KitImage(part("Divider", 233, H / 2, 3, 56), "STAGE_Divider");
+        stageDivider = part("Divider", 233, H / 2, 3, 56); // moved between the two texts by PlaceStageDivider
+        KitImage(stageDivider, "STAGE_Divider");
         // sides: the line's visible end 12 px from the plate, the diamond centred on the line's outer end
         for (int side = -1; side <= 1; side += 2)
         {
@@ -500,7 +501,7 @@ public partial class GameUI : MonoBehaviour
             KitImage(part(side < 0 ? "DiamondL" : "DiamondR", diaX, H / 2, 47, 47), "STAGE_Diamond");
         }
         // "STAGE": wide-spaced sky caps from x 80; the value: big, centred between the divider and the inner frame's right side
-        var cap = Label(part("StageCap", 80 + 70, H / 2, 140, 20), "STAGE", 11, C(0x7dd3fc), FontStyle.Bold, TextAnchor.MiddleLeft);
+        var cap = stageCap = Label(part("StageCap", 80 + 70, H / 2, 140, 20), "STAGE", 11, C(0x7dd3fc), FontStyle.Bold, TextAnchor.MiddleLeft);
         cap.horizontalOverflow = HorizontalWrapMode.Overflow;
         cap.gameObject.AddComponent<KitLetterSpacing>().Em = 0.3f;
         cap.gameObject.AddComponent<KitTextCenter>();
@@ -646,6 +647,21 @@ public partial class GameUI : MonoBehaviour
         noticeTitle.text = Loc.T(title); noticeTitle.color = col;
         noticeMsg.text = Loc.T(msg);
         notice.SetActive(true);
+    }
+
+    Text stageCap;
+    RectTransform stageDivider;
+
+    // The plate's divider sits halfway between the end of "STAGE" and the start of the number (both texts' widths
+    // with their letter spacing), so it reads centred whatever the number or the language.
+    void PlaceStageDivider()
+    {
+        if (stageCap == null || stageDivider == null) return;
+        float Width(Text t, float em) { int n = t.text.Replace(" ", "").Length; return t.preferredWidth + em * t.fontSize * Mathf.Max(0, n - 1); }
+        var capRt = (RectTransform)stageCap.rectTransform.parent; var valRt = (RectTransform)stageT.rectTransform.parent; // the text fills its part
+        float capRight = capRt.anchoredPosition.x - capRt.sizeDelta.x / 2 + Width(stageCap, 0.3f);
+        float valLeft = valRt.anchoredPosition.x - Width(stageT, 0.06f) / 2;
+        var p = stageDivider.anchoredPosition; p.x = (capRight + valLeft) / 2; stageDivider.anchoredPosition = p;
     }
 
     void BuildBossHud(Transform root)

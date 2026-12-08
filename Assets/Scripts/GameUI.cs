@@ -17,7 +17,15 @@ public partial class GameUI : MonoBehaviour
     public Texture2D KeyLocked, KeyAppeared, KeyCollected;
     static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
 
-    Font font;
+    Font font;      // Orbitron Black: titles, the stage plate, big numbers, menu buttons (the default for Label)
+    Font fontBold;  // Orbitron Bold: captions, messages, Options rows / values / tabs, HUD panel titles, top-right buttons
+
+    // switch a label to Orbitron Bold (the lighter face for captions and explanatory text)
+    Text UseBold(Text t)
+    {
+        if (fontBold != null) t.font = fontBold;
+        return t;
+    }
     Sprite round, ring, square;
     Texture2D radial;
     GameManager gm; PlayerController player; StageController sc;
@@ -65,6 +73,7 @@ public partial class GameUI : MonoBehaviour
         if (!optionsOnly && (KeyLocked == null || KeyAppeared == null || KeyCollected == null))
             throw new MissingReferenceException("[OrbitBreaker] GameUI에 열쇠 아이콘(Assets/Art/UI/Key)이 지정되지 않았습니다.");
         font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Black") ?? Font.CreateDynamicFontFromOSFont(new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" }, 16);
+        fontBold = Resources.Load<Font>("UIKit/Fonts/Orbitron-Bold") ?? font;
         MakeSprites();
         if (FindFirstObjectByType<EventSystem>() == null)
         {
@@ -263,6 +272,7 @@ public partial class GameUI : MonoBehaviour
         var ic = Rt("Icon", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(iconX * TU, 0), Vector2.one * 64 * TU);
         iconImg = KitImage(ic, icon);
         var t = Label(Rt("Label", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(97 * TU, 0), new Vector2(240 * TU, 20)), label, 10, KitText, FontStyle.Bold, TextAnchor.MiddleLeft);
+        UseBold(t);
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.15f;
         t.gameObject.AddComponent<KitTextCenter>();
@@ -428,6 +438,7 @@ public partial class GameUI : MonoBehaviour
         BuildOverlays(root);
         BuildSettings(root); // last: drawn over the start and pause screens
         BuildNotice(root);
+        notice.transform.SetSiblingIndex(banner.transform.GetSiblingIndex() + 1); // with the HUD, under the menus and windows
         banner.SetActive(false); bossHud.SetActive(false); notice.SetActive(false);
     }
 
@@ -542,7 +553,7 @@ public partial class GameUI : MonoBehaviour
         var bi = KitImage(bg, "LTOP_Panel");
         bi.type = Image.Type.Sliced; bi.pixelsPerUnitMultiplier = 1f / HU;
         // title: caps 16 px from x 36, y 25; wide-spaced sky letters
-        var t = Label(HudPart(p, "Title", null, 36, 25, 600, 16), title, 8, C(0x6ccbf0), FontStyle.Bold, TextAnchor.MiddleLeft);
+        var t = UseBold(Label(HudPart(p, "Title", null, 36, 25, 600, 16), title, 8, C(0x6ccbf0), FontStyle.Bold, TextAnchor.MiddleLeft));
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.35f;
         t.gameObject.AddComponent<KitTextCenter>();
@@ -606,11 +617,11 @@ public partial class GameUI : MonoBehaviour
         noticeBadge = KitImage(NoticePart("Badge", 129, 139, 128 * NB, 136 * NB), "NOTICE_Badge_Exit");
         noticeIcon = KitImage(NoticePart("Icon", 129, 139, 72 * NB, 72 * NB), "NOTICE_IconExit");
         Panel(NoticePart("Divider", 184.5f, 139, 1, 62 * NU), C(0x214a64), 0);
-        noticeTitle = Label(NoticePart("Title", 210 + 300, 116.5f, 600 * NU, 12), "", 8, Color.white, FontStyle.Bold, TextAnchor.MiddleLeft);
+        noticeTitle = UseBold(Label(NoticePart("Title", 210 + 300, 116.5f, 600 * NU, 12), "", 8, Color.white, FontStyle.Bold, TextAnchor.MiddleLeft));
         noticeTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
         noticeTitle.gameObject.AddComponent<KitLetterSpacing>().Em = 0.3f;
         noticeTitle.gameObject.AddComponent<KitTextCenter>();
-        noticeMsg = Label(NoticePart("Message", 210 + 385, 152.5f, 770 * NU, 14), "", 11, C(0xf1f5f9), FontStyle.Bold, TextAnchor.MiddleLeft);
+        noticeMsg = UseBold(Label(NoticePart("Message", 210 + 385, 152.5f, 770 * NU, 14), "", 11, C(0xf1f5f9), FontStyle.Bold, TextAnchor.MiddleLeft));
         noticeMsg.horizontalOverflow = HorizontalWrapMode.Overflow;
         noticeMsg.gameObject.AddComponent<KitLetterSpacing>().Em = 0.04f;
         noticeMsg.gameObject.AddComponent<KitTextCenter>().fitWidth = true; // a long (Korean) line shrinks to the card
@@ -770,7 +781,7 @@ public partial class GameUI : MonoBehaviour
         Size(cause.gameObject, cw, CauseH);
         Caption(cause, "CAUSE OF DEATH");
         // always one line: size 16 with a touch of tracking; a longer reason is scaled down to the card width (fitWidth)
-        finalReason = CapLabel(cause, "You ran out of health on the cylinder.", 16, C(0xf8fafc), 0.04f);
+        finalReason = UseBold(CapLabel(cause, "You ran out of health on the cylinder.", 16, C(0xf8fafc), 0.04f));
         finalReason.GetComponent<KitTextCenter>().fitWidth = true;
         Pad(card, gap);
         var res = Node("Results", card);
@@ -850,7 +861,7 @@ public partial class GameUI : MonoBehaviour
         Caption(rt, title);
         var line = Node("Line", rt);
         Layout<HorizontalLayoutGroup>(line.gameObject, 20, 0, 0, TextAnchor.MiddleLeft);
-        CapLabel(line, "STAGE", 12, C(0x94a3b8), 0.2f);
+        UseBold(CapLabel(line, "STAGE", 12, C(0x94a3b8), 0.2f));
         return CapLabel(line, "1 - 1", 26, C(0xf8fafc), 0.06f);
     }
 
@@ -896,6 +907,6 @@ public partial class GameUI : MonoBehaviour
         var tick = Node("Tick", row);
         KitImage(tick, "TICK"); // UI_png_v2 "Title top tick", stood upright as a bar
         Size(tick.gameObject, 3, KitTextCenter.CapHeight * 11); // tick as tall as the caps
-        return CapLabel(row, text, 11, C(0x7dd3fc, 0.9f), 0.22f);
+        return UseBold(CapLabel(row, text, 11, C(0x7dd3fc, 0.9f), 0.22f));
     }
 }

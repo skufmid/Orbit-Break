@@ -68,7 +68,7 @@ public partial class GameUI
             var b = tb.gameObject.AddComponent<Button>();
             b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(() => SelectTab(k));
             b.navigation = new Navigation { mode = Navigation.Mode.Horizontal };
-            var t = OptText(tb, names[i], 12, KitText, TextAnchor.MiddleCenter, 0.12f);
+            var t = UseBold(OptText(tb, names[i], 12, KitText, TextAnchor.MiddleCenter, 0.12f)); // tab names: Bold
             var kh = tb.gameObject.AddComponent<KitHover>();
             kh.img = img; kh.text = t; kh.selectOnHover = true;
             tabKH[i] = kh;
@@ -237,7 +237,7 @@ public partial class GameUI
 
     // A left-aligned option label whose text starts at mockup x px, centred on mockup y py (parent: a row centred on py).
     Text OptLabel(RectTransform row, string text, float px, float py, Color col) =>
-        OptText(In(row, py, "Label", px + 160, py, 320 * optScale, 12), text, 12, col, TextAnchor.MiddleLeft, 0.12f);
+        UseBold(OptText(In(row, py, "Label", px + 160, py, 320 * optScale, 12), text, 12, col, TextAnchor.MiddleLeft, 0.12f));
 
     // ---------- controls ----------
 
@@ -246,7 +246,7 @@ public partial class GameUI
     {
         OptArrow(row, "ARROW_Left", 617, () => { step(-1); RefreshSettingsVisual(); });
         OptArrow(row, "ARROW_Right", 925, () => { step(1); RefreshSettingsVisual(); });
-        var v = OptText(In(row, "Value", 772, row.cy - 2, 220, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f);
+        var v = UseBold(OptText(In(row, "Value", 772, row.cy - 2, 220, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f));
         var ticks = new Image[5];
         float tw = 14 * optScale, gap = 3 * optScale;
         for (int i = 0; i < ticks.Length; i++) ticks[i] = KitImage(In(row, "Tick" + i, 773, row.cy + 9.5f, tw, 3 * optScale), "UL_TICK_OFF");
@@ -290,7 +290,7 @@ public partial class GameUI
             b.targetGraphic = imgs[i]; b.transition = Selectable.Transition.None;
             b.navigation = new Navigation { mode = Navigation.Mode.None };
             b.onClick.AddListener(() => { set(on); RefreshSettingsVisual(); });
-            texts[i] = OptText(rt, on ? "ON" : "OFF", 10, KitText, TextAnchor.MiddleCenter, 0.12f);
+            texts[i] = UseBold(OptText(rt, on ? "ON" : "OFF", 10, KitText, TextAnchor.MiddleCenter, 0.12f));
         }
         optRefresh.Add(() =>
         {
@@ -321,7 +321,7 @@ public partial class GameUI
             b.navigation = new Navigation { mode = Navigation.Mode.None };
             b.onClick.AddListener(() => { set(k == 0 && get() == 5 ? 0 : (k + 1) * 5); RefreshSettingsVisual(); });
         }
-        var v = OptText(In(row, "Value", 901, row.cy, 60 * optScale, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleRight, 0.06f);
+        var v = UseBold(OptText(In(row, "Value", 901, row.cy, 60 * optScale, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleRight, 0.06f));
         optRefresh.Add(() =>
         {
             int val = get();
@@ -340,8 +340,8 @@ public partial class GameUI
         slot.img.type = Image.Type.Sliced;
         var ic = Rt("Icon", slot.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 1.5f * optScale), Vector2.one * 26 * optScale);
         slot.icon = KitImage(ic, "ICON_key_left");
-        slot.text = OptText(slot.rt, "", 9, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f);
-        slot.tag = OptText(In(row, "Tag", 860, row.cy, 40, 12), "", 9, C(0x7f97ad), TextAnchor.MiddleRight, 0.15f);
+        slot.text = UseBold(OptText(slot.rt, "", 9, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f));
+        slot.tag = UseBold(OptText(In(row, "Tag", 860, row.cy, 40, 12), "", 9, C(0x7f97ad), TextAnchor.MiddleRight, 0.15f));
         keySlots.Add(slot);
         optRefresh.Add(() => DrawKeySlot(slot));
     }
@@ -414,7 +414,7 @@ public partial class GameUI
         box.gameObject.AddComponent<GraphicRaycaster>();
         Panel(box, C(0x0a1a2a, 0.97f), 8, true, C(0xf43f5e, 0.4f));
         Layout<VerticalLayoutGroup>(box.gameObject, 8, 14, 10, TextAnchor.MiddleCenter, true);
-        Label(box, question, 12, C(0xcbd5e1), FontStyle.Normal, TextAnchor.MiddleCenter);
+        UseBold(Label(box, question, 12, C(0xcbd5e1), FontStyle.Normal, TextAnchor.MiddleCenter));
         var yn = Node("YesNo", box);
         Layout<HorizontalLayoutGroup>(yn.gameObject, 10, 0, 0, TextAnchor.MiddleCenter);
         Size(yn.gameObject, -1, 34);

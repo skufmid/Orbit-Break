@@ -179,7 +179,7 @@ public partial class GameUI : MonoBehaviour
         Vector2 size = canvasRt.rect.size;
         const float m = 36f; // edge margin (canvas units)
         float diff = CylMath.AngleDiff(sc.KeyItemTheta, player.Theta);
-        Vector3 sp = cam.WorldToScreenPoint(sc.KeyItemWorld);
+        Vector3 sp = cam.WorldToScreenPoint(sc.KeyItemShown); // bobbing with the key
         Vector2 target = new Vector2(sp.x / Screen.width * size.x, sp.y / Screen.height * size.y);
         bool behind = Mathf.Abs(diff) > Mathf.PI * 0.5f || sp.z <= 0f; // past the cylinder's silhouette
         if (behind) target = new Vector2(diff > 0f ? size.x + 100f : -100f, Mathf.Clamp(target.y, m, size.y - m));

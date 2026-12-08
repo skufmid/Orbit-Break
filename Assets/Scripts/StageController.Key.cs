@@ -12,6 +12,7 @@ public partial class StageController
     public bool KeyItemActive => keyItem != null;
     public float KeyItemTheta => keyTheta;
     public Vector3 KeyItemWorld => CylMath.CylToWorld(keyTheta, keyY + 0.7f);
+    public Vector3 KeyItemShown => keyItem != null ? keyItem.position : KeyItemWorld; // where the key is drawn, bob included
 
     Transform keyItem;
     float keyTheta, keyY, keyVy, lastKillTheta, lastKillY;

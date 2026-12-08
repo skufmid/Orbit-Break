@@ -652,20 +652,50 @@ public partial class GameUI : MonoBehaviour
     Text stageCap;
     RectTransform stageDivider;
 
-    // "STAGE | 1 - 3" is laid out as one group centred in the plate: the label, a 10-unit gap, the divider, a 10-unit
-    // gap, the number, so the plate's inner margins left of STAGE and right of the number are equal. Widths come from
-    // both texts with their letter spacing; it reruns when the stage or the language changes.
+    // "STAGE | 1 - 3" spread evenly across the plate's inner frame: four equal gaps, inner frame -> STAGE -> divider ->
+    // number -> inner frame. The inner frame (STAGE_Inner, 458 px at the plate's 0.4) has 3 px edge lines, so its
+    // inside is 452 px. Each text is measured by its drawn glyphs (the generator's glyph boxes plus the letter
+    // spacing KitLetterSpacing adds), not its advance width, so Hangul's wider side bearings do not skew it. Reruns
+    // when the stage or the language changes.
     void PlaceStageDivider()
     {
         if (stageCap == null || stageDivider == null) return;
-        float Width(Text t, float em) { int n = t.text.Replace(" ", "").Length; return t.preferredWidth + em * t.fontSize * Mathf.Max(0, n - 1); }
         var capRt = (RectTransform)stageCap.rectTransform.parent; var valRt = (RectTransform)stageT.rectTransform.parent; // the text fills its part
-        const float Gap = 10;
-        float capW = Width(stageCap, 0.3f), valW = Width(stageT, 0.06f), divW = stageDivider.sizeDelta.x;
-        float left = -(capW + Gap + divW + Gap + valW) / 2; // the plate's centre is x 0
-        var p = capRt.anchoredPosition; p.x = left + capRt.sizeDelta.x / 2; capRt.anchoredPosition = p;          // left-aligned text
-        p = stageDivider.anchoredPosition; p.x = left + capW + Gap + divW / 2; stageDivider.anchoredPosition = p;
-        p = valRt.anchoredPosition; p.x = left + capW + Gap + divW + Gap + valW / 2; valRt.anchoredPosition = p; // centred text
+        float inner = 452 * 0.4f, divW = stageDivider.sizeDelta.x;
+        if (!InkSpan(stageCap, 0.3f, out float capMin, out float capMax) || !InkSpan(stageT, 0.06f, out float valMin, out float valMax)) return;
+        float capW = capMax - capMin, valW = valMax - valMin;
+        float gap = Mathf.Max(4f, (inner - capW - divW - valW) / 4f);
+        float x = -inner / 2 + gap; // the plate's centre is x 0
+        var p = capRt.anchoredPosition; p.x = x - capMin; capRt.anchoredPosition = p;   // the ink starts at x
+        x += capW + gap;
+        p = stageDivider.anchoredPosition; p.x = x + divW / 2; stageDivider.anchoredPosition = p;
+        x += divW + gap;
+        p = valRt.anchoredPosition; p.x = x - valMin; valRt.anchoredPosition = p;
+    }
+
+    // The horizontal extent of a label's glyphs, in its own units (relative to its rect's centre), after
+    // KitLetterSpacing (step em x font size per glyph, laid out from the left for left-aligned text, centred otherwise).
+    static bool InkSpan(Text t, float em, out float min, out float max)
+    {
+        min = max = 0f;
+        var gen = new TextGenerator();
+        var size = t.rectTransform.rect.size;
+        if (!gen.Populate(t.text, t.GetGenerationSettings(size))) return false;
+        var v = gen.verts; float ppu = t.pixelsPerUnit;
+        float lo = float.MaxValue, hi = float.MinValue; int quads = 0;
+        for (int i = 0; i + 3 < v.Count; i += 4)
+        {
+            float a = Mathf.Min(v[i].position.x, v[i + 2].position.x), b = Mathf.Max(v[i].position.x, v[i + 2].position.x);
+            if (b - a < 0.01f) continue; // spaces
+            lo = Mathf.Min(lo, a); hi = Mathf.Max(hi, b); quads++;
+        }
+        if (quads == 0) return false;
+        lo /= ppu; hi /= ppu;
+        float spread = em * t.fontSize * (quads - 1);
+        bool left = (int)t.alignment % 3 == 0;
+        min = left ? lo : lo - spread / 2;
+        max = left ? hi + spread : hi + spread / 2;
+        return true;
     }
 
     void BuildBossHud(Transform root)

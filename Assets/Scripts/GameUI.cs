@@ -860,7 +860,7 @@ public partial class GameUI : MonoBehaviour
         Layout<VerticalLayoutGroup>(rt.gameObject, 16, 18, 18, TextAnchor.MiddleLeft, true); // text block centred, like the cause card
         Caption(rt, title);
         var line = Node("Line", rt);
-        Layout<HorizontalLayoutGroup>(line.gameObject, 20, 0, 0, TextAnchor.MiddleLeft);
+        Layout<HorizontalLayoutGroup>(line.gameObject, 20, 0, 0, TextAnchor.LowerLeft); // cap-height boxes, bottoms aligned: STAGE sits on the number's baseline
         UseBold(CapLabel(line, "STAGE", 12, C(0x94a3b8), 0.2f));
         return CapLabel(line, "1 - 1", 21, C(0xf8fafc), 0.06f);
     }

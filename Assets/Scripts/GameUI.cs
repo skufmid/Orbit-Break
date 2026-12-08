@@ -652,16 +652,20 @@ public partial class GameUI : MonoBehaviour
     Text stageCap;
     RectTransform stageDivider;
 
-    // The plate's divider sits halfway between the end of "STAGE" and the start of the number (both texts' widths
-    // with their letter spacing), so it reads centred whatever the number or the language.
+    // "STAGE | 1 - 3" is laid out as one group centred in the plate: the label, a 10-unit gap, the divider, a 10-unit
+    // gap, the number, so the plate's inner margins left of STAGE and right of the number are equal. Widths come from
+    // both texts with their letter spacing; it reruns when the stage or the language changes.
     void PlaceStageDivider()
     {
         if (stageCap == null || stageDivider == null) return;
         float Width(Text t, float em) { int n = t.text.Replace(" ", "").Length; return t.preferredWidth + em * t.fontSize * Mathf.Max(0, n - 1); }
         var capRt = (RectTransform)stageCap.rectTransform.parent; var valRt = (RectTransform)stageT.rectTransform.parent; // the text fills its part
-        float capRight = capRt.anchoredPosition.x - capRt.sizeDelta.x / 2 + Width(stageCap, 0.3f);
-        float valLeft = valRt.anchoredPosition.x - Width(stageT, 0.06f) / 2;
-        var p = stageDivider.anchoredPosition; p.x = (capRight + valLeft) / 2; stageDivider.anchoredPosition = p;
+        const float Gap = 10;
+        float capW = Width(stageCap, 0.3f), valW = Width(stageT, 0.06f), divW = stageDivider.sizeDelta.x;
+        float left = -(capW + Gap + divW + Gap + valW) / 2; // the plate's centre is x 0
+        var p = capRt.anchoredPosition; p.x = left + capRt.sizeDelta.x / 2; capRt.anchoredPosition = p;          // left-aligned text
+        p = stageDivider.anchoredPosition; p.x = left + capW + Gap + divW / 2; stageDivider.anchoredPosition = p;
+        p = valRt.anchoredPosition; p.x = left + capW + Gap + divW + Gap + valW / 2; valRt.anchoredPosition = p; // centred text
     }
 
     void BuildBossHud(Transform root)

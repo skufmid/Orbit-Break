@@ -548,36 +548,39 @@ public partial class GameUI : MonoBehaviour
     const float HpTop = 10 + HudDrop, NoticeTop = HpTop + PanelH * HU + 20;
 
     // ---------- HP battery (UI_png_v2/battery) ----------
-    // BAT_Frame (314 x 168 px): body 22..274 x 22..130 (its nub out to 291), inner line 31..33 all round, so the
-    // free inside is 33..263 x 33..119 (230 x 86 px). The body is 49.6 units tall (the HUD row), top-left at
-    // (16, HpTop). Cells: the solid of the 84 x 120 cell art is 23..61 x 23..97; they fill
-    // the inside with one gap all round, between cells and to the inner line alike (5 cells: 38 px wide, as drawn).
-    const float BatFU = PanelH * HU / 108f, BatGap = 20f / 3f;
+    // BAT_Frame (157 x 84 px): body 11..137 x 11..65 (its nub out to 146), a 2 px border, so the inside is
+    // 13..135 x 13..63 (122 x 50 px). The body is 49.6 units tall (the HUD row), top-left at (16, HpTop).
+    // Cells (42 x 60 px art, the cell 11..31 x 11..49): 9-sliced so the rounded corners keep their shape; they fill
+    // the inside with one gap all round, between cells and to the border alike (5 cells: 20 px wide, as drawn).
+    const float BatFU = PanelH * HU / 54f, BatGap = 22f / 6f;
 
     void BuildBattery(Transform root, int cells)
     {
         var bat = Rt("HpBattery", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1),
-            new Vector2(16 - 22 * BatFU, -(HpTop - 22 * BatFU)), new Vector2(314 * BatFU, 168 * BatFU));
+            new Vector2(16 - 11 * BatFU, -(HpTop - 11 * BatFU)), new Vector2(157 * BatFU, 84 * BatFU));
         KitImage(bat, "BAT_Frame");
-        float w = (230 - (cells + 1) * BatGap) / cells, h = 86 - 2 * BatGap;
-        float sx = w / 38f, sy = h / 74f;
+        float w = (122 - (cells + 1) * BatGap) / cells, h = 50 - 2 * BatGap;
         for (int i = 0; i < cells; i++)
         {
-            float x = 33 + BatGap + i * (w + BatGap) - 23 * sx, y = 33 + BatGap - 23 * sy;
-            BatPart(bat, "CellOff" + i, "BAT_Cell_Off", x, y, 84 * sx, 120 * sy);
-            hpOn[i] = BatPart(bat, "CellOn" + i, "BAT_Cell_On", x, y, 84 * sx, 120 * sy);
+            float x = 13 + BatGap + i * (w + BatGap) - 11, y = 13 + BatGap - 11;
+            BatPart(bat, "CellOff" + i, "BAT_Cell_Off", x, y, w + 22, h + 22);
+            hpOn[i] = BatPart(bat, "CellOn" + i, "BAT_Cell_On", x, y, w + 22, h + 22);
         }
     }
 
-    static Image BatPart(RectTransform bat, string name, string sprite, float x, float y, float w, float h) =>
-        KitImage(Rt(name, bat, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * BatFU, -y * BatFU), new Vector2(w * BatFU, h * BatFU)), sprite);
+    static Image BatPart(RectTransform bat, string name, string sprite, float x, float y, float w, float h)
+    {
+        var i = KitImage(Rt(name, bat, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * BatFU, -y * BatFU), new Vector2(w * BatFU, h * BatFU)), sprite);
+        i.type = Image.Type.Sliced; i.pixelsPerUnitMultiplier = 1f / BatFU;
+        return i;
+    }
 
     // Enemies left, under the battery where the Enemies panel was: one head (LTOP_EnemyAlive, grey LTOP_EnemyDefeated
     // at 0) and "× N". A 49.6-unit row 20 units under the battery, its left edge level with the battery's; the head's
-    // visible art (95 x 100 of 112 px, from 9, 5) as tall as the battery's inside (86 px), the count 6 units after it.
+    // visible art (95 x 100 of 112 px, from 9, 5) 39.5 units tall (0.8 of the row), the count 6 units after it.
     void BuildEnemyCount(Transform root)
     {
-        float cy = NoticeTop + PanelH * HU / 2, x0 = 16, k = 86 * BatFU / 100f;
+        float cy = NoticeTop + PanelH * HU / 2, x0 = 16, k = PanelH * HU * 86f / 108f / 100f;
         var rt = Rt("EnemyCount", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
         enemyCount = rt.gameObject;
         enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 9 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "LTOP_EnemyAlive");

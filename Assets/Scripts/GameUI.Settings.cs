@@ -90,10 +90,6 @@ public partial class GameUI
         var apply = OptButton(panel, "ApplyBtn", "APPLY", ApplyOptions, MX(735), MY(623), false); // like BACK: lit only on hover / selection
         foreach (var last in tabLast) { var n = last.navigation; n.selectOnDown = apply; last.navigation = n; } // Down from a tab's RESET
 
-        // bottom plate: middle dot lit (this is the second of the menu screens' three dots)
-        var plate = (RectTransform)panel.Find("BottomPlate");
-        var dot = Rt("ActiveDot", plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 4f / 144f * plate.sizeDelta.y), Vector2.one * (18f / 380f * plate.sizeDelta.x));
-        Panel(dot, C(0xe0f2fe), dot.sizeDelta.x * 0.5f);
 
         captureBlock = Node("CaptureBlock", settingsO.transform).gameObject;
         var blk = captureBlock.AddComponent<Image>(); blk.color = new Color(0, 0, 0, 0); blk.raycastTarget = true;

@@ -802,12 +802,9 @@ public partial class GameUI : MonoBehaviour
         retryImg.type = Image.Type.Sliced; retryImg.pixelsPerUnitMultiplier = BtnSlice;
         foreach (Transform a in retry.transform) if (a.name.StartsWith("Arrow")) a.localScale = Vector3.zero; // no side arrows on this one
 
-        // title a little smaller (fits between the plate's dot marks), first dot of the bottom plate lit
+        // title a little smaller (fits between the plate's dot marks); the bottom plate's three dots stay all dim
         var go = overO.transform.Find("Panel");
         go.Find("TitlePlate").GetComponentInChildren<Text>().fontSize = 26;
-        var plate = (RectTransform)go.Find("BottomPlate");
-        var dot = Rt("ActiveDot", plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-48f / 380f * plate.sizeDelta.x, 4f / 144f * plate.sizeDelta.y), Vector2.one * (18f / 380f * plate.sizeDelta.x));
-        Panel(dot, C(0xe0f2fe), dot.sizeDelta.x * 0.5f);
 
         BuildSuccess(root);
 
@@ -854,9 +851,6 @@ public partial class GameUI : MonoBehaviour
 
         var go = successO.transform.Find("Panel");
         go.Find("TitlePlate").GetComponentInChildren<Text>().fontSize = 26;
-        var plate = (RectTransform)go.Find("BottomPlate"); // first dot lit, as on GAME OVER
-        var dot = Rt("ActiveDot", plate, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-48f / 380f * plate.sizeDelta.x, 4f / 144f * plate.sizeDelta.y), Vector2.one * (18f / 380f * plate.sizeDelta.x));
-        Panel(dot, C(0xe0f2fe), dot.sizeDelta.x * 0.5f);
     }
 
     // "STAGE   1 - 1" box; returns the value label.

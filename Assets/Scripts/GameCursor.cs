@@ -12,7 +12,7 @@ using UnityEngine.UI;
 //   red crosshair (CURSOR_AimEnemy)  over one with the left mouse button held
 public class GameCursor : MonoBehaviour
 {
-    const float Scale = 0.3f; // UI units per sprite px: the crosshair (68 px visible) is about 20 units across
+    const float Scale = 0.34f; // UI units per sprite px: the crosshair (68 px visible) is about 23 units across
     static GameCursor instance;
 
     RectTransform canvasRt, rt;

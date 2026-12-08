@@ -11,8 +11,10 @@ public static class SoundFX
     enum Wave { Square, Saw, Triangle }
     const int Rate = 44100;
     static AudioSource src, bgm, bgmIntro;
-    static AudioSource[] pool; // world-positioned one-shots (pan is per source)
-    static int poolNext;
+    static AudioSource[] pool, hitPool; // world-positioned one-shots (pan is per source); hitPool: low-passed enemy hits
+    static int poolNext, hitNext;
+    static AudioSource playerHitSrc; // low-passed player hits
+    const float EnemyHitCutoff = 2500f, PlayerHitCutoff = 1500f; // Hz: enemy hits lose only the harsh top; mine sound duller
     static AudioClip[] guns;
     static int lastGun = -1;
     static AudioClip shoot, jump, enemyHit, waveClear, push, bomb;
@@ -25,7 +27,7 @@ public static class SoundFX
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        src = bgm = bgmIntro = null; pool = null; poolNext = 0; loopShot[0] = loopShot[1] = null; guns = null; lastGun = -1; shoot = jump = enemyHit = waveClear = push = bomb = null;
+        src = bgm = bgmIntro = null; pool = hitPool = null; poolNext = hitNext = 0; playerHitSrc = null; loopShot[0] = loopShot[1] = null; guns = null; lastGun = -1; shoot = jump = enemyHit = waveClear = push = bomb = null;
         files.Clear(); lastFile.Clear(); uiFrame = -1; shotLoops = null; shotLoopOn[0] = shotLoopOn[1] = false;
     }
 
@@ -135,22 +137,38 @@ public static class SoundFX
     static float PosFade(float dist) => 1f - Mathf.Clamp01((dist - PosNear) / (PosFar - PosNear));
 
     // A pooled source panned toward (theta, y); scale: the distance fade, never under floor.
-    static AudioSource At(float theta, float y, float floor, out float scale)
+    static AudioSource At(float theta, float y, float floor, out float scale, bool enemyHit = false)
     {
         scale = Mathf.Max(floor, PosFade(PosDist(theta, y, out float pan)));
-        if (pool == null)
-        {
-            pool = new AudioSource[8]; // round robin: a source is reused 8 sounds later, after most clips (~1 s) have ended
-            for (int i = 0; i < pool.Length; i++) { pool[i] = Source().gameObject.AddComponent<AudioSource>(); pool[i].playOnAwake = false; }
-        }
-        var s = pool[poolNext];
-        poolNext = (poolNext + 1) % pool.Length;
+        // round robin: a source is reused 8 (enemy hits: 4) sounds later, after most clips (~1 s) have ended
+        var s = enemyHit ? Next(ref hitPool, ref hitNext, 4, EnemyHitCutoff) : Next(ref pool, ref poolNext, 8, 0f);
         s.panStereo = pan;
         return s;
     }
-    static void PlayFileAt(string name, int volume, float gainDb, float theta, float y, float floor = 0f)
+    static AudioSource Next(ref AudioSource[] p, ref int next, int size, float cutoff)
     {
-        var s = At(theta, y, floor, out float scale);
+        if (p == null)
+        {
+            p = new AudioSource[size];
+            for (int i = 0; i < size; i++) p[i] = cutoff > 0f ? LowPassSource(cutoff) : NewSource(Source().gameObject);
+        }
+        var s = p[next];
+        next = (next + 1) % size;
+        return s;
+    }
+    static AudioSource NewSource(GameObject go) { var s = go.AddComponent<AudioSource>(); s.playOnAwake = false; return s; }
+    // A filter acts on every source of its GameObject, so each filtered source gets its own child of the SoundFX object.
+    static AudioSource LowPassSource(float cutoff)
+    {
+        var go = new GameObject("LowPass " + cutoff);
+        go.transform.SetParent(Source().transform, false);
+        var s = NewSource(go);
+        go.AddComponent<AudioLowPassFilter>().cutoffFrequency = cutoff; // resonance (Q) left at its default 1
+        return s;
+    }
+    static void PlayFileAt(string name, int volume, float gainDb, float theta, float y, float floor = 0f, bool enemyHit = false)
+    {
+        var s = At(theta, y, floor, out float scale, enemyHit);
         PlayFile(name, volume, gainDb, scale, s);
     }
 
@@ -210,8 +228,13 @@ public static class SoundFX
     // Recorded effects (Resources/Audio). Game sounds follow the SFX slider, footsteps FOOTSTEPS, menu sounds UI SOUND.
     // gainDb: per-event balance on top of the slider, measured (loudest 400 ms RMS) so that at the default sliders the
     // gunshot sits near -21 dBFS, hits -21/-22, big moments -18..-20, jump/landing/footsteps/loop quieter, BGM ~6 dB under.
-    public static void EnemyDamage(float theta, float y) => PlayFileAt("OB - Enemy damage hit", SoundSettings.Sfx, 0.8f, theta, y); // a shot hurts an enemy or the boss
-    public static void PlayerHit(bool ownShot) => PlayFile(ownShot ? "OB - Self Shot Hit" : "OB - Player Hit", SoundSettings.Sfx, ownShot ? 0f : 1.4f);
+    public static void EnemyDamage(float theta, float y) => PlayFileAt("OB - Enemy damage hit", SoundSettings.Sfx, 0.8f, theta, y, 0f, true); // a shot hurts an enemy or the boss
+    // low-passed (PlayerHitCutoff); +2.4 dB on Player Hit makes up what the filter takes (Self Shot Hit loses ~0.1 dB)
+    public static void PlayerHit(bool ownShot)
+    {
+        if (playerHitSrc == null) playerHitSrc = LowPassSource(PlayerHitCutoff);
+        PlayFile(ownShot ? "OB - Self Shot Hit" : "OB - Player Hit", SoundSettings.Sfx, ownShot ? 0f : 1.4f + 2.4f, 1f, playerHitSrc);
+    }
     public static void PlayerDie() => PlayFile("OB - player die", SoundSettings.Sfx, 3.7f);
     public static void PlayerJump() => PlayFile("OB - player jump", SoundSettings.Sfx, -3.4f);
     public static void PlayerLand(bool high) => PlayFile(high ? "OB - player high landing" : "OB - player landing", SoundSettings.Sfx, high ? 7.8f : -6.6f);

@@ -31,11 +31,10 @@ public partial class GameUI : MonoBehaviour
     GameManager gm; PlayerController player; StageController sc;
 
     Image[] hpOn;   // HP cells: the lit cell over its empty one
-    RectTransform enemiesPanel;
-    readonly System.Collections.Generic.List<Image> enemyIcons = new System.Collections.Generic.List<Image>();
-    Text enemyCountT; // "× N" next to one head when the stage has EnemyCountFrom or more enemies
-    const int EnemyCountFrom = 6;
-    int enemyTotal, shownTotal = -1, shownLeft = -1;
+    GameObject enemyCount; // right of the battery: an enemy head and "× N" enemies left
+    Image enemyHead;
+    Text enemyCountT;
+    int shownLeft = -1;
     int hpPer;
     Button startBtn, resumeBtn;
     Text stageT, bossTitle, bannerT, noticeTitle, noticeMsg, finalReason, finalStage, finalBest;
@@ -148,9 +147,9 @@ public partial class GameUI : MonoBehaviour
         }
         if (sc != null)
         {
-            if (sc.StageLabel != lastStage) { stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); enemyTotal = 0; PlaceStageDivider(); } // "1 - 1", as on the plate art
+            if (sc.StageLabel != lastStage) { stageT.text = (lastStage = sc.StageLabel).Replace("-", " - "); PlaceStageDivider(); } // "1 - 1", as on the plate art
             if (stagePlate.activeSelf == sc.IsBossStage) stagePlate.SetActive(!sc.IsBossStage); // boss stages: no stage plate
-            if (enemiesPanel.gameObject.activeSelf == sc.IsBossStage) enemiesPanel.gameObject.SetActive(!sc.IsBossStage); // boss stages: no ENEMIES panel
+            if (enemyCount.activeSelf == sc.IsBossStage) enemyCount.SetActive(!sc.IsBossStage); // boss stages: no enemy count
             if (!sc.IsBossStage) UpdateEnemyIcons(sc.EnemiesRemaining);
             // boss stages: the boss bar sits where the stage plate is, the whole stage long (empty once the boss is down)
             bool boss = sc.IsBossStage;
@@ -465,13 +464,13 @@ public partial class GameUI : MonoBehaviour
 
     void BuildHud(Transform root)
     {
-        // top left: the HP battery (UI_png_v2/battery) and, under it, the Enemies panel (UI_png_v2/Ltop), both as tall as the stage plate
+        // top left: the HP battery (UI_png_v2/battery), as tall as the stage plate, and right of it the enemies left
         // health: one cell per EnemyDamage hit points (a hit takes one cell)
         hpPer = Mathf.Max(1, GameTuning.I.EnemyDamage);
         int cells = Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20);
         hpOn = new Image[cells];
         BuildBattery(root, cells);
-        enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", EnemiesTop);
+        BuildEnemyCount(root);
 
         BuildStagePlate(root);
 
@@ -541,33 +540,17 @@ public partial class GameUI : MonoBehaviour
     // kept as the hook for the key / exit notice UI.
     public static void FlashKey() { }
 
-    // ---------- HP / Enemies panels (UI_png_v2/Ltop, mockup "HP / ENEMIES") ----------
-    // HP and Enemies are one size: as tall as the stage plate's visible box (124 px x 0.4 = 49.6 units), its top
-    // level with the plate's; Enemies 20 units under HP. Laid out in mockup px from a panel's visible top-left
-    // (the mockup is drawn at the sprites' own size); HU = UI units per px.
-    const float PanelW = 660, PanelH = 150, HU = 49.6f / PanelH; // 218 x 49.6 units
-    const float RowY = 98, RowX = 34, SlotW = 106, SlotGap = 15.5f; // cells / heads: centre y, first left, width, gap
-    const float HpTop = 10 + HudDrop, EnemiesTop = HpTop + PanelH * HU + 20;
-
-    RectTransform HudPanel(Transform root, string name, string title, float top)
-    {
-        var p = Rt(name, root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -top), new Vector2(PanelW * HU, PanelH * HU));
-        // the panel art, 9-sliced (corners, top-right notch) around the visible box; 24 px of glow on each side
-        var bg = Rt("Bg", p, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(-24 * HU, 24 * HU), new Vector2((PanelW + 48) * HU, (PanelH + 48) * HU));
-        var bi = KitImage(bg, "LTOP_Panel");
-        bi.type = Image.Type.Sliced; bi.pixelsPerUnitMultiplier = 1f / HU;
-        // title: caps 16 px from x 36, y 25; wide-spaced sky letters
-        var t = UseBold(Label(HudPart(p, "Title", null, 36, 25, 600, 16), title, 8, C(0x6ccbf0), FontStyle.Bold, TextAnchor.MiddleLeft));
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.35f;
-        t.gameObject.AddComponent<KitTextCenter>();
-        return p;
-    }
+    // ---------- HUD top-left ----------
+    // The HUD rows are as tall as the stage plate's visible box (124 px x 0.4 = 49.6 units), tops level with the
+    // plate's. PanelH / HU: that height in the old Ltop panel's px (the notice card is sized from it); the notice
+    // card sits where the Enemies panel was, 20 units under the HP row.
+    const float PanelH = 150, HU = 49.6f / PanelH;
+    const float HpTop = 10 + HudDrop, NoticeTop = HpTop + PanelH * HU + 20;
 
     // ---------- HP battery (UI_png_v2/battery) ----------
     // BAT_Frame (314 x 168 px): body 22..274 x 22..130 (its nub out to 291), inner line 31..33 all round, so the
-    // free inside is 33..263 x 33..119 (230 x 86 px). The body is as tall as the Enemies panel (49.6 units) and in
-    // its place, top-left at (16, HpTop). Cells: the solid of the 84 x 120 cell art is 23..61 x 23..97; they fill
+    // free inside is 33..263 x 33..119 (230 x 86 px). The body is 49.6 units tall (the HUD row), top-left at
+    // (16, HpTop). Cells: the solid of the 84 x 120 cell art is 23..61 x 23..97; they fill
     // the inside with one gap all round, between cells and to the inner line alike (5 cells: 38 px wide, as drawn).
     const float BatFU = PanelH * HU / 108f, BatGap = 20f / 3f;
 
@@ -589,63 +572,31 @@ public partial class GameUI : MonoBehaviour
     static Image BatPart(RectTransform bat, string name, string sprite, float x, float y, float w, float h) =>
         KitImage(Rt(name, bat, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * BatFU, -y * BatFU), new Vector2(w * BatFU, h * BatFU)), sprite);
 
-    // a part of a panel: top-left corner and size in panel px
-    static RectTransform HudPart(RectTransform panel, string name, string sprite, float x, float y, float w, float h)
+    // Enemies left, right of the battery: one head (LTOP_EnemyAlive, grey LTOP_EnemyDefeated at 0) and "× N".
+    // Centred on the battery body; the head's visible art (95 x 100 of 112 px, from 9, 5) as tall as the battery's
+    // inside (86 px); 8 units after the nub, the count 6 units after the head.
+    void BuildEnemyCount(Transform root)
     {
-        var rt = Rt(name, panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * HU, -y * HU), new Vector2(w * HU, h * HU));
-        if (sprite != null) KitImage(rt, sprite);
-        return rt;
+        float cy = HpTop + 54 * BatFU, x0 = 16 + (291 - 22) * BatFU + 8, k = 86 * BatFU / 100f;
+        var rt = Rt("EnemyCount", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
+        enemyCount = rt.gameObject;
+        enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 9 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "LTOP_EnemyAlive");
+        enemyCountT = UseBold(Label(Rt("Count", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(x0 + 95 * k + 6, -cy), new Vector2(200, 40)),
+            "", 22, C(0xbae6fd), FontStyle.Bold, TextAnchor.MiddleLeft));
+        enemyCountT.horizontalOverflow = HorizontalWrapMode.Overflow;
+        enemyCountT.gameObject.AddComponent<KitTextCenter>();
     }
 
-    // n slots in a row (HP cells, enemy heads), as in the mockup: 106 px wide, 15.5 apart, from x 34; narrower when
-    // more than five need to fit in the panel. Calls place(i, centre x, slot width).
-    static void HudSlots(int n, Action<int, float, float> place)
-    {
-        float row = PanelW - 2 * RowX;
-        float sw = n <= 0 ? SlotW : Mathf.Min(SlotW, (row - (n - 1) * SlotGap) / n);
-        for (int i = 0; i < n; i++) place(i, RowX + sw / 2 + i * (sw + SlotGap), sw);
-    }
-
-    // One head per enemy of the stage: live ones first, then the defeated (grey). The stage's total is the most
-    // enemies seen alive at once since it started.
     void UpdateEnemyIcons(int left)
     {
-        enemyTotal = Mathf.Max(enemyTotal, left);
-        if (enemyTotal == shownTotal && left == shownLeft) return;
-        shownTotal = enemyTotal; shownLeft = left;
-        if (enemyTotal >= EnemyCountFrom) // many enemies: one head and "× enemies left", counting down as they die
-        {
-            if (enemyIcons.Count == 0) enemyIcons.Add(HudPart(enemiesPanel, "Enemy0", "LTOP_EnemyAlive", 0, 0, 112, 112).GetComponent<Image>());
-            for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i == 0);
-            float k = 0.75f, cx = RowX + SlotW / 2;
-            var irt = enemyIcons[0].rectTransform;
-            irt.anchoredPosition = new Vector2((cx - 56 * k) * HU, -(RowY - 56 * k) * HU);
-            irt.sizeDelta = new Vector2(112 * k * HU, 112 * k * HU);
-            enemyIcons[0].sprite = K(left > 0 ? "LTOP_EnemyAlive" : "LTOP_EnemyDefeated");
-            if (enemyCountT == null)
-            {
-                enemyCountT = Label(HudPart(enemiesPanel, "Count", null, RowX + SlotW + SlotGap, RowY - 45, 400, 90), "", 18, C(0xbae6fd), FontStyle.Bold, TextAnchor.MiddleLeft);
-                enemyCountT.horizontalOverflow = HorizontalWrapMode.Overflow;
-            }
-            enemyCountT.gameObject.SetActive(true);
-            enemyCountT.text = "× " + left;
-            return;
-        }
-        if (enemyCountT != null) enemyCountT.gameObject.SetActive(false);
-        while (enemyIcons.Count < enemyTotal) enemyIcons.Add(HudPart(enemiesPanel, "Enemy" + enemyIcons.Count, "LTOP_EnemyAlive", 0, 0, 112, 112).GetComponent<Image>());
-        for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i < enemyTotal);
-        HudSlots(enemyTotal, (i, cx, sw) =>
-        {
-            float k = Mathf.Min(0.75f, sw / 125f); // 112 px heads at 0.75, between the title and the bottom edge
-            var rt = enemyIcons[i].rectTransform;
-            rt.anchoredPosition = new Vector2((cx - 56 * k) * HU, -(RowY - 56 * k) * HU);
-            rt.sizeDelta = new Vector2(112 * k * HU, 112 * k * HU);
-            enemyIcons[i].sprite = K(i < left ? "LTOP_EnemyAlive" : "LTOP_EnemyDefeated");
-        });
+        if (left == shownLeft) return;
+        shownLeft = left;
+        enemyHead.sprite = K(left > 0 ? "LTOP_EnemyAlive" : "LTOP_EnemyDefeated");
+        enemyCountT.text = "× " + left;
     }
 
     // ---------- notice card (UI_png_v2/key, mockups "Notice - Exit Open / Key Appeared / Locked") ----------
-    // Level with the Enemies panel and as tall (49.6 units), centred. Laid out in mockup px from the card body's
+    // NoticeTop down and 49.6 units tall (as the HUD row), centred. Laid out in mockup px from the card body's
     // top-left (mockup 64, 84; body 948 x 110); NU = UI units per mockup px. The background (NOTICE_Bg) is
     // 9-sliced at NS = UI units per sprite px, so its corner accents, notch and stripes keep their shape.
     const float NU = PanelH * HU / 110f, NS = NU * 0.759f, NB = NU * 0.78f; // NB: UI units per badge / icon sprite px
@@ -657,7 +608,7 @@ public partial class GameUI : MonoBehaviour
 
     void BuildNotice(Transform root)
     {
-        float top = EnemiesTop;
+        float top = NoticeTop;
         notice = Rt("Notice", root, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -top), new Vector2(948 * NU, 110 * NU)).gameObject;
         var bg = Rt("Bg", notice.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(-39 * NS, 47 * NS), new Vector2(948 * NU + 77 * NS, 110 * NU + 95 * NS));
         var bi = KitImage(bg, "NOTICE_Bg");

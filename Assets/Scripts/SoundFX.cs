@@ -27,7 +27,7 @@ public static class SoundFX
         files.Clear(); lastFile.Clear(); uiFrame = -1; shotLoops = null; shotLoopOn[0] = shotLoopOn[1] = false;
     }
 
-    public static void Shoot() => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f));
+    public static void Shoot() => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f), 7.4f);
     // Player gun: a random one of the five recorded shots, never the one just played. PlayOneShot lets rapid shots overlap.
     // Played 2D (spatialBlend 0: no distance or position), at once on the trigger frame.
     public static void PlayerShot()
@@ -134,7 +134,7 @@ public static class SoundFX
         for (int i = 0; i < shotLoops.Length; i++)
         {
             var s = shotLoops[i];
-            s.volume = Muted ? 0f : SoundSettings.Sfx / 100f;
+            s.volume = Muted ? 0f : SoundSettings.Sfx / 100f * Db(-1.6f);
             bool on = shots > i;
             if (on == shotLoopOn[i]) continue;
             shotLoopOn[i] = on; // tracked here, not by isPlaying: a pending PlayDelayed must not be restarted every frame
@@ -143,35 +143,37 @@ public static class SoundFX
     }
 
     // Recorded effects (Resources/Audio). Game sounds follow the SFX slider, footsteps FOOTSTEPS, menu sounds UI SOUND.
-    public static void EnemyDamage() => PlayFile("OB - Enemy damage hit", SoundSettings.Sfx); // a shot hurts an enemy or the boss
-    public static void PlayerHit(bool ownShot) => PlayFile(ownShot ? "OB - Self Shot Hit" : "OB - Player Hit", SoundSettings.Sfx);
-    public static void PlayerDie() => PlayFile("OB - player die", SoundSettings.Sfx);
-    public static void PlayerJump() => PlayFile("OB - player jump", SoundSettings.Sfx);
-    public static void PlayerLand(bool high) => PlayFile(high ? "OB - player high landing" : "OB - player landing", SoundSettings.Sfx);
-    public static void Footstep() => PlayFile("OB - player footstep", SoundSettings.Footsteps);
-    public static void WallHit() => PlayFile("OB - wall hit", SoundSettings.Sfx); // a player shot stopped by a wall
-    public static void PlatformBreak(bool hammer) => PlayFile(hammer ? "OB - enemy hammer break" : "OB - platform break", SoundSettings.Sfx);
-    public static void KeyAppear() => PlayFile("OB - key appear", SoundSettings.Sfx);
-    public static void KeyPicked() => PlayFile("OB - key pickup", SoundSettings.Sfx);
-    public static void DoorOpen() => PlayFile("OB - door open", SoundSettings.Sfx);
-    public static void Teleport() => PlayFile("OB - teleport", SoundSettings.Sfx);
-    public static void DoorLocked() => PlayFile("OB - UI locked", SoundSettings.Ui); // walked up to the exit before the key
-    public static void GameOver() => PlayFile("OB - UI game over", SoundSettings.Ui);
-    public static void UiHover() => PlayFile("OB - UI hover", SoundSettings.Ui);
-    public static void UiKey() => PlayFile("OB - UI key", SoundSettings.Ui); // a new key bound in Options > Controls
+    // gainDb: per-event balance on top of the slider, measured (loudest 400 ms RMS) so that at the default sliders the
+    // gunshot sits near -21 dBFS, hits -21/-22, big moments -18..-20, jump/landing/footsteps/loop quieter, BGM ~6 dB under.
+    public static void EnemyDamage() => PlayFile("OB - Enemy damage hit", SoundSettings.Sfx, 0.8f); // a shot hurts an enemy or the boss
+    public static void PlayerHit(bool ownShot) => PlayFile(ownShot ? "OB - Self Shot Hit" : "OB - Player Hit", SoundSettings.Sfx, ownShot ? 0f : 1.4f);
+    public static void PlayerDie() => PlayFile("OB - player die", SoundSettings.Sfx, 3.7f);
+    public static void PlayerJump() => PlayFile("OB - player jump", SoundSettings.Sfx, -3.4f);
+    public static void PlayerLand(bool high) => PlayFile(high ? "OB - player high landing" : "OB - player landing", SoundSettings.Sfx, high ? 7.8f : -6.6f);
+    public static void Footstep() => PlayFile("OB - player footstep", SoundSettings.Footsteps, 0.7f);
+    public static void WallHit() => PlayFile("OB - wall hit", SoundSettings.Sfx, 0.3f); // a player shot stopped by a wall
+    public static void PlatformBreak(bool hammer) => PlayFile(hammer ? "OB - enemy hammer break" : "OB - platform break", SoundSettings.Sfx, hammer ? 2f : 0.8f);
+    public static void KeyAppear() => PlayFile("OB - key appear", SoundSettings.Sfx, 5.5f) /* capped: peak -1 dBFS */;
+    public static void KeyPicked() => PlayFile("OB - key pickup", SoundSettings.Sfx, 5.2f);
+    public static void DoorOpen() => PlayFile("OB - door open", SoundSettings.Sfx, 5.8f);
+    public static void Teleport() => PlayFile("OB - teleport", SoundSettings.Sfx, 1.9f);
+    public static void DoorLocked() => PlayFile("OB - UI locked", SoundSettings.Ui, 7.6f); // walked up to the exit before the key
+    public static void GameOver() => PlayFile("OB - UI game over", SoundSettings.Ui, 6f);
+    public static void UiHover() => PlayFile("OB - UI hover", SoundSettings.Ui, 0f);
+    public static void UiKey() => PlayFile("OB - UI key", SoundSettings.Ui, 6.3f); // a new key bound in Options > Controls
     // One menu sound per frame: a handler's confirm / cancel wins over the button's generic click added after it.
-    public static void UiClick() => UiOnce("OB - UI click");
-    public static void UiConfirm() => UiOnce("OB - UI confirm");
-    public static void UiCancel() => UiOnce("OB - UI cancel");
-    static void UiOnce(string name)
+    public static void UiClick() => UiOnce("OB - UI click", 3.4f);
+    public static void UiConfirm() => UiOnce("OB - UI confirm", 7.4f);
+    public static void UiCancel() => UiOnce("OB - UI cancel", 4.9f);
+    static void UiOnce(string name, float gainDb)
     {
         if (Time.frameCount == uiFrame) return;
         uiFrame = Time.frameCount;
-        PlayFile(name, SoundSettings.Ui);
+        PlayFile(name, SoundSettings.Ui, gainDb);
     }
 
     // Plays "<name>", "<name> 2", "<name> 3"... (as many as exist), one at random, never the same one twice in a row.
-    static void PlayFile(string name, int volume)
+    static void PlayFile(string name, int volume, float gainDb)
     {
         if (Muted) return;
         if (!files.TryGetValue(name, out var set))
@@ -190,17 +192,19 @@ public static class SoundFX
             if (last >= 0 && n >= last) n++; // skip the last one
         }
         lastFile[name] = n;
-        Source().PlayOneShot(set[n], volume / 100f);
+        Source().PlayOneShot(set[n], volume / 100f * Db(gainDb));
     }
 
-    public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f)); // the boss's jump
-    public static void EnemyHit() => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f)); // shield reflect / shove
-    public static void Push() => Play(ref push, () => Tone(95, 70, 0.09f, Wave.Square, 0.05f));  // mirror scraping along
-    public static void Bomb() => Play(ref bomb, () => Tone(140, 40, 0.28f, Wave.Saw, 0.14f));  // boss bomb hits a floor
-    public static void WaveClear() => Play(ref waveClear, () => Arp(new[] { 392f, 493.88f, 587.33f, 783.99f }, 0.08f, 1.02f, 0.18f, 0.11f));
+    public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f), 8.1f); // the boss's jump
+    public static void EnemyHit() => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f), 4f); // shield reflect / shove
+    public static void Push() => Play(ref push, () => Tone(95, 70, 0.09f, Wave.Square, 0.05f), 5.4f);  // mirror scraping along
+    public static void Bomb() => Play(ref bomb, () => Tone(140, 40, 0.28f, Wave.Saw, 0.14f), 11.2f);  // boss bomb hits a floor
+    public static void WaveClear() => Play(ref waveClear, () => Arp(new[] { 392f, 493.88f, 587.33f, 783.99f }, 0.08f, 1.02f, 0.18f, 0.11f), 11.5f);
 
-    // synthesised game sounds follow the SFX slider (0-100)
-    static void Play(ref AudioClip clip, System.Func<float[]> make)
+    static float Db(float db) => Mathf.Pow(10f, db / 20f);
+
+    // synthesised game sounds follow the SFX slider (0-100); gainDb: playback balance (the Tone gain also shapes the decay)
+    static void Play(ref AudioClip clip, System.Func<float[]> make, float gainDb)
     {
         int volume = SoundSettings.Sfx;
         if (Muted) return;
@@ -210,7 +214,7 @@ public static class SoundFX
             clip = AudioClip.Create("sfx", d.Length, 1, Rate, false);
             clip.SetData(d, 0);
         }
-        Source().PlayOneShot(clip, volume / 100f);
+        Source().PlayOneShot(clip, volume / 100f * Db(gainDb));
     }
 
     static AudioSource Source()

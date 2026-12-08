@@ -68,6 +68,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("칸/초")] public float Walker2Speed = 3f;
     [Tooltip("추적형: 플레이어가 가로로 이만큼(칸) 이상 떨어져 있으면 다음 발판으로 점프")] public float ChaserGapJumpCells = 2f;
     [Tooltip("추적형: 착지 후 다시 점프하기까지 (초)")] public float ChaserJumpCooldown = 1f;
+    [Tooltip("추적형(층 이동 walker): 플레이어가 가로(둘레, 짧은 쪽)로 이만큼(칸) 안에 있을 때만 층을 옮기거나 다음 발판으로 건넌다. 더 멀면 자기 층에서 가로로만 따라가고 발판 끝에서 멈춘다")] public float WalkerHopRangeCells = 7f;
     [Tooltip("거미 Walk 애니메이션 배속")] public float WalkerAnimSpeed = 1.5f;
     public int ScoreWalker = 100;
 
@@ -230,7 +231,6 @@ public class GameTuning : ScriptableObject
     [Tooltip("칸/초")] public float BossMissileSpeed = 8f;
     [Tooltip("초")] public float BossMissileLife = 4.2f;
     [Tooltip("공중 보스 공격 길이 (초)")] public float BossAttackEnd = 1.85f;
-    [Tooltip("처치 후 다음 스테이지까지 (초)")] public float BossClearDelay = 1.3f;
     [Tooltip("내 탄 판정 가로 폭 (HTML 라디안)")] public float BossHitArc = 0.28f;
     public float BossHitBottom = 0.4f;
     public float BossHitTop = 5.2f;

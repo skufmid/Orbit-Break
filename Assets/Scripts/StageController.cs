@@ -13,13 +13,11 @@ public partial class StageController : MonoBehaviour
     public string StageLabel { get { var i = GameManager.GetStageInfo(CurrentStage); return i.isBoss ? i.label + " BOSS" : i.label; } }
     public int EnemiesRemaining => boss != null ? 1 : enemies.Count;
     public bool ExitOpen { get; private set; }
-    // Where the stage-start camera intro looks: the exit door, else the boss (boss stages), else nowhere.
+    // Where the stage-start camera intro looks: the exit door; none (boss stages): the player just appears.
     public bool IntroTarget(out float theta, out float y)
     {
-        if (exitDoor != null) { theta = exitTheta; y = exitY; return true; }
-        var b = boss != null ? (boss.theta, boss.y) : king != null ? (king.theta, king.y) : (0f, -1f);
-        (theta, y) = b;
-        return y >= 0f;
+        theta = exitTheta; y = exitY;
+        return exitDoor != null;
     }
     public bool BossActive => boss != null || king != null;
     public bool FlyingBossActive => boss != null && boss.flying;
@@ -42,7 +40,6 @@ public partial class StageController : MonoBehaviour
     readonly List<Shot> shots = new List<Shot>();
     readonly List<Particle> particles = new List<Particle>();
     Boss boss;
-    float bossClearTimer;
 
     Transform entityRoot, fxRoot, stageRoot, exitDoor;
     Material doorPortal, warnMat, beamMat;
@@ -108,8 +105,8 @@ public partial class StageController : MonoBehaviour
 
     // ---------- Stage building ----------
 
-    // Exit door on the middle whole cell of the first top-tier platform; grey and locked until the key is taken. Boss stages
-    // too (the key appears where the boss died); a boss level without an exit gets one on the ground opposite the player's start.
+    // Exit door on the middle whole cell of the first top-tier platform; red and locked until the key is taken.
+    // Boss stages start without one (a level's exit cell is ignored): BossExit opens one where the boss died.
     void BuildExit()
     {
         foreach (Transform c in stageRoot) Destroy(c.gameObject);
@@ -121,13 +118,9 @@ public partial class StageController : MonoBehaviour
         ExitOpen = false; doorWalk = false;
         lockedMsgTimer = 0f; atLockedDoor = false;
 
+        if (IsBossStage) return;
         var level = LevelData.Load(CurrentStage);
-        if (level != null && level.exitCell < 0 && IsBossStage)
-        {
-            exitTheta = CylMath.WrapAngle(CylMath.CellToTheta(level.playerCell) + Mathf.PI);
-            exitY = 0f;
-        }
-        else if (level != null)
+        if (level != null)
         {
             if (level.exitCell < 0) return;
             exitTheta = CylMath.CellToTheta(level.exitCell);
@@ -139,11 +132,38 @@ public partial class StageController : MonoBehaviour
             exitTheta = CylMath.CellToTheta(plat.startCell + plat.lengthCells / 2);
             exitY = plat.y;
         }
+        SpawnDoor();
+    }
+
+    void SpawnDoor()
+    {
         exitDoor = Build.Spawn("ExitDoor", stageRoot);
         exitDoor.SetPositionAndRotation(CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - GameTuning.I.DoorInset), Quaternion.LookRotation(CylMath.Outward(exitTheta)));
         doorPortal = Build.OwnMaterial(exitDoor, "Portal");
         LockDoor();
         doorPortalColor = doorPortal.color;
+    }
+
+    // Boss dead: an open (green) door rises out of the floor under where it died - the nearest ground cell clear of walls,
+    // spikes and low platforms - with the unlock slide-out and fx; walking up to it takes the player on to the next world.
+    void BossExit(float theta)
+    {
+        var world = World.Instance;
+        const float doorH = 2.4f; // pod height
+        int c0 = Mathf.RoundToInt(CylMath.WrapAngle(theta) * CylMath.PlayRadius);
+        for (int k = 0; k <= CylMath.Cells; k++)
+        {
+            float th = CylMath.CellToTheta(c0 + (k % 2 == 1 ? (k + 1) / 2 : -k / 2)); // c0, +1, -1, +2, ...
+            if (world.WallBlocks(th, 0f, doorH) || world.SpikeAt(th, 0f) != null) continue;
+            bool low = false;
+            foreach (var p in world.Platforms)
+                if (!p.isFullRing && p.y < doorH && Overlaps(p, th, CylMath.Rad(1f))) { low = true; break; }
+            if (low) continue;
+            exitTheta = th; break;
+        }
+        exitY = 0f;
+        SpawnDoor();
+        UnlockDoor();
     }
 
     void SpawnWave(int wave)
@@ -154,7 +174,6 @@ public partial class StageController : MonoBehaviour
         king = null;
         KingLapWarnOff();
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }
-        bossClearTimer = 0f;
 
         var info = GameManager.GetStageInfo(wave);
         var level = LevelData.Load(wave);
@@ -317,12 +336,11 @@ public partial class StageController : MonoBehaviour
             ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
             if (boss.hp <= 0)
             {
-                lastKillTheta = boss.theta; lastKillY = boss.y; lastKillSet = true; // the key appears where it died
+                BossExit(boss.theta);
                 BossDeathFx(boss); // destroys (or dissolves, then destroys) the body
                 boss = null;
                 AddScore(GameTuning.I.ScoreBoss);
                 SoundFX.WaveClear();
-                if (exitDoor == null) bossClearTimer = GameTuning.I.BossClearDelay; // no door: straight on as before
             }
         }
         return false;
@@ -374,13 +392,7 @@ public partial class StageController : MonoBehaviour
         UpdateBreakConditions(player, dt);
         if (world.SpikeAt(player.Theta, player.Y) != null) player.Damage("Impaled by spikes.", GameTuning.I.SpikeDamage); // invuln frames as any hit
 
-        // 7. Boss clear timer, key, exit door
-        if (bossClearTimer > 0f)
-        {
-            bossClearTimer -= dt;
-            if (bossClearTimer <= 0f) { AdvanceToNextStage(); return; }
-        }
-
+        // 7. Key, exit door
         if (exitDoor != null)
         {
             UpdateKey(player, dt);

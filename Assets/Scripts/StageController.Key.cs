@@ -1,7 +1,7 @@
 using OrbitFXKit;
 using UnityEngine;
 
-// Key and door (non-boss stages): the door stands locked (red lights) from the start; when every enemy is dead the key
+// Key and door (boss stages: no key, BossExit): the door stands locked (red lights) from the start; when every enemy is dead the key
 // (Prefabs/Key) appears where the last one died (on the platform below it); taking it turns the door green and opens it.
 public partial class StageController
 {
@@ -117,7 +117,7 @@ public partial class StageController
 
     void UpdateKey(PlayerController player, float dt)
     {
-        if (KeyState == KeyStage.Hidden && enemies.Count == 0 && boss == null && king == null) SpawnKey(); // boss stages: once the boss is dead
+        if (KeyState == KeyStage.Hidden && !ExitOpen && enemies.Count == 0 && boss == null && king == null) SpawnKey(); // boss stages: no key, the door comes open
         if (keyItem == null) return;
 
         if (keyVy == 0f) // resting on a moving platform: ride it

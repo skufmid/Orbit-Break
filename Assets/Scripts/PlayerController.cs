@@ -121,6 +121,8 @@ public class PlayerController : MonoBehaviour
         float fallG = Mathf.Lerp(tu.Gravity, tu.FallGravity, fallTime / Mathf.Max(tu.FallGravityRampTime, 0.001f));
         OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropPlat, out standPlat, true, fallG, passCeilings: true); // jumps through ceilings, never lands on them
         fallTime = Vy < 0f ? fallTime + dt : 0f; // a landing (vy 0) or a jump (vy > 0) starts the ramp over
+        // A wall's top only holds the body's middle (ResolveVertical); a body edge over the corner slid down into the wall. Out to the near side.
+        Theta = World.Instance.BlockByWalls(Theta, Theta, Y);
         if (OnGround) dropPlat = null;
         if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
 

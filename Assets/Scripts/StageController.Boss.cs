@@ -5,7 +5,7 @@ public partial class StageController
     class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t, head; public Animation anim; public Material core; public Color coreIdle; public float stepLeft; public int stepFoot, lastDir; }
 
     // Looks: Prefabs/Boss (CubeGolem model: Walk, Attack3_Stomp = charge tell, Run = charge, Attack1_Punch = missiles; its eye material
-    // Boss_Core glows red while attacking)
+    // M_GolemEye glows red while attacking; the FBX's own materials otherwise)
     // or Prefabs/BossFlying (jets; its Visor glows red).
     void BuildBossMesh(Boss b)
     {
@@ -18,8 +18,8 @@ public partial class StageController
                 throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss'에 Walk·Run·Attack1_Punch·Attack3_Stomp 클립이 있는 Animation이 없습니다.");
             b.anim.Play("Walk");
             b.head = System.Array.Find(b.t.GetComponentsInChildren<Transform>(), x => x.name == "head"); // CubeGolem head bone: missiles leave from the face
-            b.core = System.Array.Find(Build.Child(b.t, "Model").GetComponentInChildren<Renderer>().materials, m => m.name.StartsWith("Boss_Core"));
-            if (b.core == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss' 모델에 Boss_Core(눈) 머티리얼이 없습니다.");
+            b.core = System.Array.Find(Build.Child(b.t, "Model").GetComponentInChildren<Renderer>().materials, m => m.name.StartsWith("M_GolemEye"));
+            if (b.core == null) throw new MissingReferenceException("[OrbitBreaker] 프리팹 'Boss' 모델에 M_GolemEye(눈) 머티리얼이 없습니다.");
         }
         b.coreIdle = b.core.color;
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, 1));

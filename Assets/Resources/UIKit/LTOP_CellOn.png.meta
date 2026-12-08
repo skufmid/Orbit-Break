@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 79a4077ba86b4c64880bd6fadfa4248f
+guid: d0a04c5002979bb4ea6c56b9d129908d
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 9078882029579334204
-    second: HUD_EnemyLive_0
+      213: 1608683081142889108
+    second: LTOP_CellOn_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: HUD_EnemyLive_0
+      name: LTOP_CellOn_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 117
-        height: 120
+        width: 137
+        height: 86
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: c32f0ca9a1baefd70800000000000000
-      internalID: 9078882029579334204
+      spriteID: 49ae3b73db0335610800000000000000
+      internalID: 1608683081142889108
       vertices: []
       indices: 
       edges: []

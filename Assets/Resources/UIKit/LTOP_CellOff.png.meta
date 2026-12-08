@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: bff38a6f6d795df4597de84cbfe3670e
+guid: 47d11ff6c28e8104d9e775a63f4b452d
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: 2970783701862264248
-    second: HUD_CellOff_0
+      213: -7063734970326544609
+    second: LTOP_CellOff_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -100,13 +100,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: HUD_CellOff_0
+      name: LTOP_CellOff_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 198
-        height: 96
+        width: 134
+        height: 84
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -115,8 +115,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 8bd250679085a3920800000000000000
-      internalID: 2970783701862264248
+      spriteID: f1f8e22487298fd90800000000000000
+      internalID: -7063734970326544609
       vertices: []
       indices: 
       edges: []

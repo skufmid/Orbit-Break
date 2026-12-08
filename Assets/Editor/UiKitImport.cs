@@ -25,7 +25,7 @@ public class UiKitImport : AssetPostprocessor
         else if (n.StartsWith("SMALLBTN_")) ti.spriteBorder = new Vector4(70, 55, 70, 55);
         else if (n == "CARD_Frame") ti.spriteBorder = new Vector4(60, 64, 60, 58); // copy of BOTTOM_Plate: corners + edges only, the dots stay in the (undrawn) centre
         else if (n == "NOTICE_Bg") ti.spriteBorder = new Vector4(220, 70, 320, 70); // notice card: accents, notch and stripes stay in the corners
-        else if (n == "HUD_Panel") ti.spriteBorder = new Vector4(60, 60, 60, 60); // HP / Enemies panel: sliced shorter, chamfers kept
+        else if (n == "LTOP_Panel") ti.spriteBorder = new Vector4(60, 60, 180, 60); // HP / Enemies panel: corners and the top-right notch kept
         else if (n == "BOSS_Fill") ti.spriteBorder = new Vector4(90, 0, 90, 0);   // boss HP fill: slanted ends kept, middle stretched
         else if (n == "BOSS_Trail") ti.spriteBorder = new Vector4(30, 0, 30, 0);
         else if (n.StartsWith("KEYCAP_")) ti.spriteBorder = new Vector4(56, 56, 56, 56); // corners only: keycaps stretch wide (ESC, mouse)

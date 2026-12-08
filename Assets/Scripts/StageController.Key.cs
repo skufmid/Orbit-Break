@@ -113,9 +113,7 @@ public partial class StageController
         p.ScriptedPose(exitTheta, GameTuning.I.ExitWalkInDepth * (1f - Mathf.Max(teleportTimer, 0f) / TeleportTime), Quaternion.RotateTowards(p.transform.rotation, inward, 600f * dt), true);
         if (teleportTimer > 0f) return;
         teleportTimer = 0f;
-        var player = PlayerController.Instance;
-        AdvanceToNextStage();
-        player.SetFrozen(false); // it reappears in the new stage's intro (CameraFollow.PlayIntro)
+        AdvanceToNextStage(); // unfreezes the player when the new stage is in (or the run is won)
     }
 
     void UpdateKey(PlayerController player, float dt)

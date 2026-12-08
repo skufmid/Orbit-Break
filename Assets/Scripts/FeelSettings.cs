@@ -4,7 +4,7 @@ using UnityEngine;
 //   HitFlash      an enemy hit by my shot flashes white for a moment          (StageController.Feel)
 //   HitSquash     an enemy hit squashes flat and springs back like jelly      (StageController.Feel)
 //   PlayerSquash  the character stretches on a jump and squashes on landing   (PlayerController)
-//   JumpDust      a puff of dust at the feet on a jump and a landing          (PlayerController)
+//   JumpDust      a puff of dust at the feet on a jump, a landing and a run   (PlayerController)
 //   GunRecoil     the character's model kicks back a little on each shot (look only, the position is not moved)
 public static class FeelSettings
 {

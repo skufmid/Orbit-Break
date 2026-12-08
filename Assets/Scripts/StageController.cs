@@ -367,6 +367,7 @@ public partial class StageController : MonoBehaviour
         var world = World.Instance;
         if (heartTimer > 0f) { UpdateParticles(dt); HeartRestartUpdate(dt); return; } // stage frozen behind the restart banner
         if (teleportTimer > 0f) { UpdateParticles(dt); TeleportUpdate(dt); return; } // player dissolving into the open door
+        if (stageFading) { UpdateParticles(dt); return; } // fading out to the next stage (StageController.Fade)
 
         // 3. Enemies
         for (int i = enemies.Count - 1; i >= 0; i--)
@@ -433,16 +434,21 @@ public partial class StageController : MonoBehaviour
             gm.Score += GameTuning.I.ScoreStageClear;
             SoundFX.WaveClear();
             gm.Win();
+            player.SetFrozen(false);
             return;
         }
-        gm.Stage += 1;
         gm.Score += GameTuning.I.ScoreStageClear;
         if (player.Hp < GameTuning.I.MaxHp) player.Heal(GameTuning.I.StageClearHeal);
         SoundFX.WaveClear();
         if (exitDoor != null) SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 22);
 
-        RebuildStage();
-        CameraFollow.PlayIntro();
+        FadeToStage(() =>
+        {
+            gm.Stage += 1; // in the dark, so the HUD's stage number changes with the stage
+            RebuildStage();
+            player.SetFrozen(false); // it reappears in the new stage's intro
+            CameraFollow.PlayIntro();
+        });
     }
 
     // Debug start-screen stage picker: rebuild straight to `stage` with fresh score (HP is untouched).

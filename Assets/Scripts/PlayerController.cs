@@ -132,6 +132,7 @@ public class PlayerController : MonoBehaviour
         if (OnGround && !wasGround && vyBefore < -2f) { FeelLand(vyBefore); SoundFX.PlayerLand(vyBefore < -tu.HighLandingSpeed); }
         // footsteps while running on the ground: the first at once, then every FootstepInterval
         if (OnGround && moving) { stepTimer -= dt; if (stepTimer <= 0f) { SoundFX.Footstep(); stepTimer = tu.FootstepInterval; } } else stepTimer = 0f;
+        if (OnGround && moving && FeelSettings.JumpDust) RunDust(dt); else runDustLeft = 0f; // the first puff at once
 
         // Invulnerability blink
         if (Invuln > 0f)
@@ -170,7 +171,7 @@ public class PlayerController : MonoBehaviour
     // Squash & stretch: the whole look (the Player prefab instance, pivot at the feet) stretches tall on a jump and squashes
     // wide on a landing (harder landings more), springing back with a small wobble. Recoil: the look kicks back along the
     // facing by RecoilKick and returns over RecoilTime (the position and hit box never move). Dust: OrbitFX BossFootDust,
-    // small, at the feet on a jump and a landing.
+    // small, at the feet on a jump and a landing, and a smaller puff behind while running.
     Transform feelRoot; Vector3 feelScale, feelPos;
     float squashT = -1f, squashAmt, recoilT;
     const float SquashTime = 0.28f, RecoilTime = 0.09f, RecoilKick = 0.09f;
@@ -188,12 +189,42 @@ public class PlayerController : MonoBehaviour
         if (FeelSettings.JumpDust) FeelDust(0.6f + 0.4f * k);
     }
 
+    const float JumpDustAmount = 0.5f; // jump / landing dust: half the effect's particles
+    const float RunDustCells = 1.1f, RunDustScale = 0.3f, RunDustAmount = 0.25f; // running: a small puff behind every ~1.1 cells
+    float runDustLeft;
+
     void FeelDust(float scale)
     {
         var fwd = CylMath.Tangent(Theta) * Facing;
         var pos = CylMath.CylToWorld(Theta, Y);
-        OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.BossFootDust, pos - fwd * 0.15f, Quaternion.LookRotation(fwd), scale);
-        OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.BossFootDust, pos + fwd * 0.15f, Quaternion.LookRotation(-fwd), scale);
+        DustPuff(pos - fwd * 0.15f, fwd, scale, JumpDustAmount);
+        DustPuff(pos + fwd * 0.15f, -fwd, scale, JumpDustAmount);
+    }
+
+    void RunDust(float dt)
+    {
+        runDustLeft -= GameTuning.I.PlayerSpeed * dt;
+        if (runDustLeft > 0f) return;
+        runDustLeft = RunDustCells;
+        var fwd = CylMath.Tangent(Theta) * Facing;
+        DustPuff(CylMath.CylToWorld(Theta, Y) - fwd * 0.15f, fwd, RunDustScale, RunDustAmount);
+    }
+
+    // One OrbitFX BossFootDust puff kicked back against `fwd`, its bursts cut to `amount` of their particles.
+    static void DustPuff(Vector3 pos, Vector3 fwd, float scale, float amount)
+    {
+        var go = OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.BossFootDust, pos, Quaternion.LookRotation(fwd), scale);
+        if (go == null) return;
+        foreach (var ps in go.GetComponentsInChildren<ParticleSystem>())
+        {
+            var em = ps.emission;
+            for (int i = 0; i < em.burstCount; i++)
+            {
+                var b = em.GetBurst(i);
+                b.count = Mathf.Max(1f, Mathf.Round(b.count.constant * amount));
+                em.SetBurst(i, b);
+            }
+        }
     }
 
     void UpdateFeel(float dt)

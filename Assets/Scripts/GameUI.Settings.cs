@@ -35,7 +35,8 @@ public partial class GameUI
     int captureFrame;
     GameObject captureBlock;            // swallows clicks on the window while a key is being captured
     readonly List<KeySlot> keySlots = new List<KeySlot>();
-    class KeySlot { public GameAction action; public OptRow row; public RectTransform rt; public Image img, icon; public Text text, tag; public bool active; }
+    class KeyArt { public RectTransform rt; public Image img, icon; public Text text; }
+    class KeySlot { public GameAction action; public OptRow row; public KeyArt[] keys; public Text tag; public bool active; }
 
     float optScale, optTitleBottom;     // mockup px -> UI units, and the title plate's visible bottom (from the panel top)
 
@@ -328,19 +329,24 @@ public partial class GameUI
         });
     }
 
-    // Key slot (UI_png_v2/Tutorial art), right edge at x 926, about 30 px high; it shows the action's first input:
+    // Key slot (UI_png_v2/Tutorial art), right edge at x 926, about 30 px high; it shows the action's first input
+    // (JUMP: its first two, e.g. SPACE  W, 6 px apart):
     //   a letter or digit, or an arrow icon: the square key (TUT_Key)
     //   SPACE, ESC, ENTER, ... and "PRESS A KEY": the wide key (TUT_Space), 9-sliced to the text
     //   the left mouse button: the mouse with its left button lit (TUT_MouseLeft); right / middle: TUT_Mouse + RMB / MMB
-    // The selected row's (or the capturing) key uses the Active art.
+    // The selected row's (or the capturing) keys use the Active art.
     void KeySlotFor(OptRow row, GameAction a)
     {
-        var slot = new KeySlot { action = a, row = row };
-        slot.rt = In(row, "Key", 926 - 16, row.cy, 10, 10);
-        slot.img = KitImage(slot.rt, "TUT_Key");
-        var ic = Rt("Icon", slot.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 10);
-        slot.icon = KitImage(ic, "ICON_key_left");
-        slot.text = UseBold(OptText(slot.rt, "", 9, C(0x7dd3fc), TextAnchor.MiddleCenter, 0.12f));
+        var slot = new KeySlot { action = a, row = row, keys = new KeyArt[2] };
+        for (int i = 0; i < slot.keys.Length; i++)
+        {
+            var k = new KeyArt { rt = In(row, "Key" + i, 926 - 16, row.cy, 10, 10) };
+            k.img = KitImage(k.rt, "TUT_Key");
+            var ic = Rt("Icon", k.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 10);
+            k.icon = KitImage(ic, "ICON_key_left");
+            k.text = UseBold(OptText(k.rt, "", 9, C(0x7dd3fc), TextAnchor.MiddleCenter, 0.12f));
+            slot.keys[i] = k;
+        }
         slot.tag = UseBold(OptText(In(row, "Tag", 860, row.cy, 40, 12), "", 9, C(0x7f97ad), TextAnchor.MiddleRight, 0.15f));
         keySlots.Add(slot);
         optRefresh.Add(() => DrawKeySlot(slot));
@@ -349,29 +355,51 @@ public partial class GameUI
     void DrawKeySlot(KeySlot s)
     {
         bool wait = capturing == s.action, on = s.active || wait;
-        int code = optKeys[(int)s.action][0];
-        string icon = null, text = null, tag = null;
+        var list = optKeys[(int)s.action];
+        int n = wait ? 1 : s.action == GameAction.Jump ? Mathf.Min(2, list.Length) : 1;
+        string tag = null;
+        float right = 926; // mockup px: keys are laid right to left, the last one on the right edge
+        for (int i = s.keys.Length - 1; i >= 0; i--)
+        {
+            bool shown = i < n;
+            s.keys[i].rt.gameObject.SetActive(shown);
+            if (!shown) continue;
+            string t = null;
+            float w = DrawKey(s.keys[i], s.row, wait ? int.MinValue : list[i], on, right, ref t);
+            if (t != null) tag = t;
+            right -= w + 6;
+        }
+        s.tag.text = tag ?? "";
+        var tp = s.tag.rectTransform.parent as RectTransform; // the tag ends 6 px left of the keys
+        var q = tp.anchoredPosition; q.x = MX(right - 20) - MX(623); tp.anchoredPosition = q;
+    }
+
+    // One key at right edge `right` (mockup px); code int.MinValue = "PRESS A KEY". Returns its visible width.
+    float DrawKey(KeyArt a, OptRow row, int code, bool on, float right, ref string tag)
+    {
+        bool wait = code == int.MinValue;
+        string icon = null, text = null;
         if (wait) text = Loc.T("PRESS A KEY");
         else KeyBindings.Describe(code, out icon, out text, out tag);
         bool mouse = !wait && code < 0;
         bool square = !mouse && (icon != null || (text != null && text.Length <= 2));
-        float visH = Mathf.Min(30f, s.row.frameH - 4f); // the key's visible height, mockup px
-        float wPx, k;                                    // visible width (mockup px); art px -> mockup px
-        Vector2 artPx;                                   // the sprite's full size, art px
+        float visH = Mathf.Min(30f, row.frameH - 4f); // the key's visible height, mockup px
+        float wPx, k;                                  // visible width (mockup px); art px -> mockup px
+        Vector2 artPx;                                 // the sprite's full size, art px
         string sprite;
         if (mouse)
         {
             bool left = code == KeyBindings.MouseLeft;
             sprite = left ? "TUT_MouseLeft" : "TUT_Mouse";
             if (left) tag = null; // the lit left button says it
-            float h = Mathf.Min(visH * 1.15f, s.row.frameH); k = h / 136f; wPx = 92 * k; artPx = new Vector2(132, 176);
-            s.img.type = Image.Type.Simple;
+            float h = Mathf.Min(visH * 1.15f, row.frameH); k = h / 136f; wPx = 92 * k; artPx = new Vector2(132, 176);
+            a.img.type = Image.Type.Simple;
         }
         else if (square)
         {
             sprite = on ? "TUT_KeyActive" : "TUT_Key";
             k = visH / (on ? 91f : 90f); wPx = visH; artPx = on ? new Vector2(139, 139) : new Vector2(128, 128);
-            s.img.type = Image.Type.Simple;
+            a.img.type = Image.Type.Simple;
         }
         else
         {
@@ -379,25 +407,23 @@ public partial class GameUI
             k = visH / (on ? 99f : 98f); wPx = Mathf.Max(54, 22 + text.Length * 8.5f);
             float margin = on ? 48 : 38; // art px around the visible key, both sides together
             artPx = new Vector2(wPx / k + margin, on ? 147 : 136);
-            s.img.type = Image.Type.Sliced; s.img.pixelsPerUnitMultiplier = 1f / (k * optScale);
+            a.img.type = Image.Type.Sliced; a.img.pixelsPerUnitMultiplier = 1f / (k * optScale);
         }
-        s.img.sprite = K(sprite);
-        s.rt.sizeDelta = artPx * k * optScale;
-        var p = s.rt.anchoredPosition; p.x = MX(926 - wPx / 2) - MX(623); s.rt.anchoredPosition = p;
+        a.img.sprite = K(sprite);
+        a.rt.sizeDelta = artPx * k * optScale;
+        var p = a.rt.anchoredPosition; p.x = MX(right - wPx / 2) - MX(623); a.rt.anchoredPosition = p;
 
         bool showIcon = icon != null && !mouse;
-        s.icon.gameObject.SetActive(showIcon);
+        a.icon.gameObject.SetActive(showIcon);
         if (showIcon)
         {
-            s.icon.sprite = K(icon); s.icon.color = on ? Color.white : C(0x7dd3fc);
-            s.icon.rectTransform.sizeDelta = Vector2.one * visH * 0.75f * optScale;
+            a.icon.sprite = K(icon); a.icon.color = on ? Color.white : C(0x7dd3fc);
+            a.icon.rectTransform.sizeDelta = Vector2.one * visH * 0.75f * optScale;
         }
-        s.text.gameObject.SetActive(!showIcon && !mouse);
-        s.text.text = text ?? "";
-        s.text.color = on ? Color.white : C(0x7dd3fc);
-        s.tag.text = tag ?? "";
-        var tp = s.tag.rectTransform.parent as RectTransform; // the tag ends 6 px left of the key
-        var q = tp.anchoredPosition; q.x = MX(926 - wPx - 6 - 20) - MX(623); tp.anchoredPosition = q;
+        a.text.gameObject.SetActive(!showIcon && !mouse);
+        a.text.text = text ?? "";
+        a.text.color = on ? Color.white : C(0x7dd3fc);
+        return wPx;
     }
 
     void BeginCapture(GameAction a)

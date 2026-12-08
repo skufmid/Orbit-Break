@@ -36,8 +36,9 @@ public class UiKitImport : AssetPostprocessor
     void OnPreprocessAsset()
     {
         if (!assetPath.StartsWith(Dir) || !(assetImporter is TrueTypeFontImporter f)) return;
-        var names = new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" };
-        if (f.fontNames != null && f.fontNames.Length == names.Length) return;
-        f.fontNames = names;
+        // A font's own fallback list (in its .meta) wins: Orbitron Black / Bold fall back to the bundled S-Core Dream 9 / 7
+        // for Korean (fallbackFontReferences, set by GUID, since both S-Core files share one family name), then OS fonts.
+        if (f.fontNames != null && f.fontNames.Length > 0) return;
+        f.fontNames = new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" };
     }
 }

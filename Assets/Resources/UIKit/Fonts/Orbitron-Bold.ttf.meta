@@ -9,8 +9,14 @@ TrueTypeFontImporter:
   characterPadding: 1
   includeFontData: 1
   fontNames:
-  - Orbitron
-  fallbackFontReferences: []
+  - S-Core Dream
+  - Malgun Gothic
+  - Apple SD Gothic Neo
+  - Noto Sans CJK KR
+  - NanumGothic
+  - Segoe UI Symbol
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: 2d77f99db17ee59449138c35852f9377, type: 3}
   customCharacters: 
   fontRenderingMode: 0
   ascentCalculationMode: 1

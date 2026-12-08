@@ -62,7 +62,7 @@ public partial class StageController
                 e.beam = BuildBeam(e, GameTuning.I.LaserThickness, beamMat);
                 e.laserState = 2;
                 e.laserTimer = GameTuning.I.LaserActiveTime;
-                SoundFX.Shoot();
+                SoundFX.Shoot(e.theta, e.y);
             }
             else if (e.laserState == 2)
             {

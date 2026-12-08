@@ -32,7 +32,7 @@ public partial class StageController
         pr.HitTargets.Add(e); // leaving through its body must not count as a hit on its back
         StartShieldThrust(e, GameTuning.I.ReflectPoseTime, GameTuning.I.ReflectPush);
         ShotHitFx(pr.Theta, pr.Y, -pr.Dir, 0, GameConstants.Hex(0x93c5fd));
-        SoundFX.EnemyHit();
+        SoundFX.EnemyHit(e.theta, e.y);
         return true;
     }
 
@@ -62,7 +62,7 @@ public partial class StageController
         {
             player.Push(Mathf.Abs(toPlayer) > 0.001f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide, g.ChargePushCells, g.ChargePushTime);
             SpawnExplosion(player.Theta, player.Y + 0.8f, 0xfbbf24, 10);
-            SoundFX.EnemyHit();
+            SoundFX.EnemyHit(e.theta, e.y);
         }
 
         PlaceShieldSoldier(e);
@@ -102,7 +102,7 @@ public partial class StageController
             player.Push(Mathf.Abs(toPlayer) > 0.001f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide, g.PushCells, g.PushTime); // no damage
             StartShieldThrust(e, g.BlockPoseTime, g.BlockPush);
             SpawnExplosion(player.Theta, player.Y + 0.8f, 0x38bdf8, 10);
-            SoundFX.EnemyHit();
+            SoundFX.EnemyHit(e.theta, e.y);
         }
 
         PlaceShieldSoldier(e);

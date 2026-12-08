@@ -42,9 +42,9 @@ public static class Loc
         ["II Pause"] = "II 일시정지", ["♪ Sound"] = "♪ 소리", ["♪ Muted"] = "♪ 음소거",
         // banners (StageController.BannerText)
         ["The heart broke — restarting the stage"] = "하트가 부서졌습니다 — 스테이지 재시작",
-        ["Defeat all enemies and get the key."] = "모든 적을 처치하고 열쇠를 얻어야 합니다.",
-        ["The door is open! Head to the exit."] = "문이 열렸습니다! 출구로 들어가세요",
-        ["Key appeared! Grab it to open the door."] = "열쇠가 나타났습니다! 열쇠를 먹으면 문이 열립니다",
+        ["Defeat all enemies"] = "적을 모두 처치하세요",
+        ["Key acquired! Door open"] = "열쇠 획득! 문 개방",
+        ["Grab the key!"] = "열쇠를 획득하세요",
         // start / pause / game over
         ["TEMP TEST · STAGE SELECT"] = "임시 테스트용 · 스테이지 선택",
         ["START GAME"] = "게임 시작", ["Settings"] = "설정",
@@ -66,7 +66,9 @@ public static class Loc
         ["Close"] = "닫기", ["General"] = "일반", ["Graphics"] = "그래픽", ["Sound"] = "소리", ["Keys"] = "키 변경",
         ["Coming soon"] = "준비 중", ["Language"] = "언어",
         ["Reset general settings"] = "일반 설정 초기화", ["Reset"] = "초기화",
-        ["Reset general settings? The language goes back to English."] = "일반 설정을 초기화할까요? 언어가 영어로 돌아갑니다.",
+        ["Reset general settings? The language goes back to English and every effect turns on."] = "일반 설정을 초기화할까요? 언어가 영어로 돌아가고 모든 효과가 켜집니다.",
+        ["HIT FLASH"] = "맞은 적 번쩍임", ["HIT SQUASH"] = "맞은 적 찌그러짐", ["PLAYER SQUASH"] = "캐릭터 찌그러짐",
+        ["JUMP DUST"] = "점프·착지 먼지", ["GUN RECOIL"] = "총 반동",
         ["Yes"] = "예", ["No"] = "아니오",
         // options window
         ["GENERAL"] = "일반", ["GRAPHICS"] = "그래픽", ["SOUND"] = "소리", ["CONTROLS"] = "조작", ["LANGUAGE"] = "언어",

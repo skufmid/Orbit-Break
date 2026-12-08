@@ -58,6 +58,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("몸 접촉 세로 거리")] public float EnemyContactY = 0.95f;
     [Tooltip("적 탄·미사일·폭탄이 나를 맞히는 가로 폭 (HTML 라디안)")] public float EnemyShotHitArc = 0.12f;
     [Tooltip("적 탄이 나를 맞히는 세로 반폭")] public float EnemyShotHitHalfY = 0.65f;
+    [Tooltip("탄 판정에서 내가 바라보는 쪽(총)만 이만큼 줄임 (월드 단위 ≈ 칸): 총에 맞아도 안 맞고 몸에만 맞음")] public float PlayerGunHitCut = 0.4f;
+    [Tooltip("열쇠를 먹을 때 화면 흔들림 세기 (월드 단위)")] public float KeyShakeAmp = 0.12f;
+    [Tooltip("열쇠를 먹을 때 화면 흔들림 시간 (초, 점점 약해짐)")] public float KeyShakeTime = 0.3f;
+    [Tooltip("돌아온 내 탄이 나를 맞히는 가로 폭 (HTML 라디안)")] public float OwnShotHitArc = 0.14f;
+    [Tooltip("돌아온 내 탄이 나를 맞히는 세로 반폭 (탄 반지름에 더함)")] public float OwnShotHitHalfY = 0.4f;
     [Tooltip("벽이 내 탄을 막는 여유 (칸). 클수록 벽 가장자리 근처에서 먼저 막힌다")] public float WallShotMargin = 0.3f;
     [Tooltip("벽이 적 탄을 막는 여유 (칸)")] public float WallEnemyShotMargin = 0.2f;
 
@@ -295,9 +300,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("엘리베이터가 나오며 빨강에서 초록으로 바뀌는 시간 (초)")] public float DoorRiseTime = 1f;
 
     [Header("소리")]
-    [Tooltip("배경음악(OB - Main theme) 볼륨 0~1")] [Range(0f, 1f)] public float BgmVolume = 0.5f;
+    [Tooltip("배경음악(OB - Main theme) 볼륨 0~1")] [Range(0f, 1f)] public float BgmVolume = 0.48f; // balanced: ~6 dB under the gunshot at the default sliders
     [Tooltip("일시정지·게임오버 때 배경음악에 곱하는 값")] [Range(0f, 1f)] public float BgmDuck = 0.35f;
-    [Tooltip("총소리(OB - GUN1~5) 볼륨 0~1")] [Range(0f, 1f)] public float GunVolume = 0.6f;
+    [Tooltip("총소리(OB - GUN1~5) 볼륨 0~1")] [Range(0f, 1f)] public float GunVolume = 0.88f; // balanced: ~-21 dBFS (loudest 400 ms) at the default SFX slider
+    [Tooltip("발소리 간격 (초). 땅 위에서 달리는 동안")] public float FootstepInterval = 0.3f;
+    [Tooltip("이 속도보다 빠르게 떨어져 착지하면 높은 착지음 (OB - player high landing). 측정값: 제자리 점프 착지 ≈ 19, 4칸(두 층) 낙하 ≈ 24")] public float HighLandingSpeed = 22f;
 
     [Header("카메라")]
     [Tooltip("화면에 보이는 칸 수 (카메라 거리·안개)")] public float CamVisibleCells = 16f;

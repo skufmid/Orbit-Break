@@ -31,6 +31,7 @@ public class PlayerController : MonoBehaviour
     float fallTime; // seconds falling so far (vy < 0): falling gravity ramps from Gravity to FallGravity over FallGravityRampTime
     float pushTime, pushVel; // knock-back from a charging shield soldier (rad/s while pushTime > 0)
     bool moving;
+    float stepTimer; // time to the next footstep sound
     Transform model;
     Renderer gun;
     Animation anim;
@@ -46,6 +47,7 @@ public class PlayerController : MonoBehaviour
     void BuildModel()
     {
         var vis = Build.Spawn("Player", transform);
+        feelRoot = vis; feelScale = vis.localScale; feelPos = vis.localPosition;
         model = Build.Child(vis, "Model");
         anim = model.GetComponentInChildren<Animation>();
         gun = model.GetComponentsInChildren<Renderer>(true) is var rs ? System.Array.Find(rs, r => r.name == "Gun") : null;
@@ -110,13 +112,15 @@ public class PlayerController : MonoBehaviour
         if (jumpBuffer > 0f && coyoteTime > 0f)
         {
             Vy = GameTuning.I.JumpVel;
-            SoundFX.Jump();
+            SoundFX.PlayerJump();
+            FeelJump();
             OnGround = false;
             jumpBuffer = 0f;
             coyoteTime = 0f;
         }
 
-        float prevY = Y;
+        float prevY = Y, vyBefore = Vy;
+        bool wasGround = OnGround;
         var tu = GameTuning.I;
         float fallG = Mathf.Lerp(tu.Gravity, tu.FallGravity, fallTime / Mathf.Max(tu.FallGravityRampTime, 0.001f));
         OnGround = World.Instance.ResolveVertical(Theta, ref Y, ref Vy, prevY, dt, dropPlat, out standPlat, true, fallG, passCeilings: true); // jumps through ceilings, never lands on them
@@ -125,6 +129,9 @@ public class PlayerController : MonoBehaviour
         Theta = World.Instance.BlockByWalls(Theta, Theta, Y);
         if (OnGround) dropPlat = null;
         if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
+        if (OnGround && !wasGround && vyBefore < -2f) { FeelLand(vyBefore); SoundFX.PlayerLand(vyBefore < -tu.HighLandingSpeed); }
+        // footsteps while running on the ground: the first at once, then every FootstepInterval
+        if (OnGround && moving) { stepTimer -= dt; if (stepTimer <= 0f) { SoundFX.Footstep(); stepTimer = tu.FootstepInterval; } } else stepTimer = 0f;
 
         // Invulnerability blink
         if (Invuln > 0f)
@@ -139,6 +146,7 @@ public class PlayerController : MonoBehaviour
         if (shoot && shootCooldown <= 0f)
         {
             PlayerProjectile.Fire(Theta, Y, Facing);
+            if (FeelSettings.GunRecoil) recoilT = RecoilTime;
             shootCooldown = GameTuning.I.ShootCooldown;
             shootAnim = anim["Shoot"].length;
             anim.Rewind("Shoot"); // restart the clip on every shot
@@ -147,6 +155,7 @@ public class PlayerController : MonoBehaviour
         if (shootAnim > 0f && (shootAnim -= dt) <= 0f) anim.Blend("Shoot", 0f, 0.15f); // upper body back to the lower body's motion
 
         SyncTransform();
+        UpdateFeel(dt);
         UpdateAnimation();
     }
 
@@ -155,6 +164,62 @@ public class PlayerController : MonoBehaviour
     {
         string clip = !OnGround ? "Jump" : moving ? "Run" : "Idle";
         if (!anim.IsPlaying(clip)) anim.CrossFade(clip, 0.08f);
+    }
+
+    // ---------- game feel (Options > General, FeelSettings) ----------
+    // Squash & stretch: the whole look (the Player prefab instance, pivot at the feet) stretches tall on a jump and squashes
+    // wide on a landing (harder landings more), springing back with a small wobble. Recoil: the look kicks back along the
+    // facing by RecoilKick and returns over RecoilTime (the position and hit box never move). Dust: OrbitFX BossFootDust,
+    // small, at the feet on a jump and a landing.
+    Transform feelRoot; Vector3 feelScale, feelPos;
+    float squashT = -1f, squashAmt, recoilT;
+    const float SquashTime = 0.28f, RecoilTime = 0.09f, RecoilKick = 0.09f;
+
+    void FeelJump()
+    {
+        if (FeelSettings.PlayerSquash) { squashAmt = -0.18f; squashT = 0f; } // negative = stretched tall
+        if (FeelSettings.JumpDust) FeelDust(0.55f);
+    }
+
+    void FeelLand(float vy)
+    {
+        float k = Mathf.Clamp01((-vy - 2f) / 14f); // 0 = a soft drop, 1 = a long fall
+        if (FeelSettings.PlayerSquash) { squashAmt = 0.12f + 0.14f * k; squashT = 0f; }
+        if (FeelSettings.JumpDust) FeelDust(0.6f + 0.4f * k);
+    }
+
+    void FeelDust(float scale)
+    {
+        var fwd = CylMath.Tangent(Theta) * Facing;
+        var pos = CylMath.CylToWorld(Theta, Y);
+        OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.BossFootDust, pos - fwd * 0.15f, Quaternion.LookRotation(fwd), scale);
+        OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.BossFootDust, pos + fwd * 0.15f, Quaternion.LookRotation(-fwd), scale);
+    }
+
+    void UpdateFeel(float dt)
+    {
+        if (feelRoot == null) return;
+        var scale = feelScale;
+        if (squashT >= 0f)
+        {
+            squashT += dt;
+            float u = squashT / SquashTime;
+            if (u >= 1f) squashT = -1f;
+            else
+            {
+                float s = squashAmt * Mathf.Exp(-u * 4f) * Mathf.Cos(u * Mathf.PI * 2.5f);
+                scale = Vector3.Scale(feelScale, new Vector3(1f + s * 0.8f, 1f - s, 1f + s * 0.8f));
+            }
+        }
+        feelRoot.localScale = scale;
+        var pos = feelPos;
+        if (recoilT > 0f)
+        {
+            recoilT = Mathf.Max(0f, recoilT - dt);
+            float u = recoilT / RecoilTime; // 1 at the shot -> 0
+            pos -= feelRoot.parent.InverseTransformDirection(transform.forward) * (RecoilKick * u * u);
+        }
+        feelRoot.localPosition = pos;
     }
 
     // Gun tip in world space: the far end of the gun's bounds along the facing direction (the shot visually starts here).
@@ -168,6 +233,21 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // Hits land on the body only, not the gun it holds out in front: a shot at theta that reaches `reach` (world units)
+    // sideways touches the player at the full reach behind, and at reach minus the gun (PlayerGunHitCut) on the side it faces.
+    public bool ShotTouches(float theta, float reach)
+    {
+        float ahead = CylMath.AngleDiff(theta, Theta) * Facing * CylMath.PlayRadius;
+        return ahead >= 0f ? ahead < reach - GameTuning.I.PlayerGunHitCut : -ahead < reach;
+    }
+
+    // Where a shot from theta strikes the body (hit sparks come off the character there): the body's edge on that side.
+    public Vector3 BodyHitPoint(float theta, out int side)
+    {
+        side = CylMath.AngleDiff(theta, Theta) >= 0f ? 1 : -1;
+        return CylMath.CylToWorld(Theta + side * CylMath.Rad(GameConstants.BodyHalfCells), Y + 0.65f);
+    }
+
     void SyncTransform()
     {
         transform.SetPositionAndRotation(CylMath.CylToWorld(Theta, Y), CylMath.Facing(Theta, Facing));
@@ -177,12 +257,12 @@ public class PlayerController : MonoBehaviour
 
     public void Damage(string reason) => Damage(reason, GameTuning.I.EnemyDamage);
 
-    public void Damage(string reason, int amount)
+    public void Damage(string reason, int amount, bool ownShot = false) // ownShot: my own shot came round the cylinder
     {
         if (Invuln > 0f || Frozen || !GameManager.IsPlaying) return; // nothing hurts it while it teleports out
         Hp = Mathf.Max(0, Hp - amount);
         Invuln = GameTuning.I.InvulnTime;
-        SoundFX.PlayerHit();
+        if (Hp > 0) SoundFX.PlayerHit(ownShot); else SoundFX.PlayerDie();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
         Damaged?.Invoke(reason);
         if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);
@@ -221,6 +301,7 @@ public class PlayerController : MonoBehaviour
     {
         Theta = theta; Y = y; Vy = 0f; pushTime = 0f; Facing = 1;
         jumpBuffer = coyoteTime = shootCooldown = shootAnim = pushVel = Invuln = fallTime = 0f;
+        squashT = -1f; recoilT = 0f; if (feelRoot != null) { feelRoot.localScale = feelScale; feelRoot.localPosition = feelPos; } // no squash / kick carried over
         moving = false; dropPlat = null;
         // Settle onto the floor now: Update is frozen during the stage intro, so it can't land the player.
         OnGround = false;

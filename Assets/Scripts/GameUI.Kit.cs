@@ -21,6 +21,7 @@ public class KitHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     public void OnPointerEnter(PointerEventData e)
     {
         over = true;
+        SoundFX.UiHover();
         if (selectOnHover && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(gameObject);
         Refresh();
     }
@@ -179,7 +180,7 @@ public partial class GameUI
         var img = KitImage(rt, "BTN_Default", true);
         var b = rt.gameObject.AddComponent<Button>();
         rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
-        b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(onClick);
+        b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(onClick); b.onClick.AddListener(SoundFX.UiClick);
         if (!menu) b.navigation = new Navigation { mode = Navigation.Mode.None };
         Size(rt.gameObject, w, h);
         var t = Label(rt, text, fontSize, KitText, FontStyle.Bold, TextAnchor.MiddleCenter);
@@ -208,7 +209,7 @@ public partial class GameUI
         img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 140f / h;
         var b = rt.gameObject.AddComponent<Button>();
         rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
-        b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(onClick);
+        b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(onClick); b.onClick.AddListener(SoundFX.UiClick);
         if (!menu) b.navigation = new Navigation { mode = Navigation.Mode.None };
         Size(rt.gameObject, w, h);
         var t = Label(rt, text, fontSize, KitText, FontStyle.Bold, TextAnchor.MiddleCenter);

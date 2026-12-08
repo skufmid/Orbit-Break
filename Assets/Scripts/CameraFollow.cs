@@ -12,6 +12,15 @@ public class CameraFollow : MonoBehaviour
     float introT = -1f;   // >= 0: stage-start intro running (seconds in)
     float introTheta, introY; // where the intro looks (exit door / boss)
     bool introAppeared;   // the player's materialise has started
+    float shakeT, shakeTime, shakeAmp; // screen shake: time left, its length, strength (world units)
+
+    // A short screen shake (the view jitters sideways / up-down, fading out over `time`); a stronger one in progress wins.
+    public static void Shake(float amp, float time)
+    {
+        if (instance == null) return;
+        if (instance.shakeT > 0f && instance.shakeAmp * instance.shakeT / instance.shakeTime >= amp) return;
+        instance.shakeAmp = amp; instance.shakeTime = instance.shakeT = time;
+    }
 
     // True while the stage-start intro (exit -> player start -> player appears) runs; GameManager.IsPlaying is false meanwhile.
     public static bool IntroActive => instance != null && instance.introT >= 0f;
@@ -100,5 +109,11 @@ public class CameraFollow : MonoBehaviour
         transform.position = CylMath.CylToWorld(camTheta, feetY + height, dist);
         // Aim so the line of sight passes `center` above the feet at the player's depth.
         transform.LookAt(new Vector3(0f, feetY + height - (height - center) * dist / depth, 0f));
+        if (shakeT > 0f) // after aiming: the whole view shifts, it doesn't swing
+        {
+            if (GameManager.IsPlaying) shakeT -= Time.deltaTime;
+            float a = shakeAmp * Mathf.Max(0f, shakeT / shakeTime), t = Time.time * 38f;
+            transform.position += (transform.right * (Mathf.PerlinNoise(t, 0.3f) - 0.5f) + transform.up * (Mathf.PerlinNoise(0.7f, t) - 0.5f)) * 2f * a;
+        }
     }
 }

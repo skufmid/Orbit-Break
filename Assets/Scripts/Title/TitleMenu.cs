@@ -75,6 +75,7 @@ public class TitleMenu : MonoBehaviour
     void OnStart()
     {
         if (starting) return;
+        SoundFX.UiConfirm();
         starting = true;
         StartCoroutine(StartRoutine());
     }
@@ -218,11 +219,11 @@ public class TitleMenu : MonoBehaviour
         rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         b.targetGraphic = hit;
         b.transition = Selectable.Transition.None; // Update swaps the plate art: hover only while the pointer is over the button
-        b.onClick.AddListener(SoundFX.UiClick);
         b.onClick.AddListener(onClick);
+        b.onClick.AddListener(SoundFX.UiClick); // after the handler: its confirm wins (one menu sound per frame)
         var et = rt.gameObject.AddComponent<EventTrigger>();
         var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        enter.callback.AddListener(_ => { hovered = rt.gameObject; keyNav = false; if (!starting) EventSystem.current.SetSelectedGameObject(rt.gameObject); });
+        enter.callback.AddListener(_ => { SoundFX.UiHover(); hovered = rt.gameObject; keyNav = false; if (!starting) EventSystem.current.SetSelectedGameObject(rt.gameObject); });
         et.triggers.Add(enter);
         var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
         exit.callback.AddListener(_ => { if (hovered == rt.gameObject) hovered = null; });

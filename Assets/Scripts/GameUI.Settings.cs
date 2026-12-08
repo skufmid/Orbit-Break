@@ -27,6 +27,7 @@ public partial class GameUI
     // pending values: loaded from the live settings when the window opens, written by APPLY
     Lang optLang;
     int optRes, optFps; bool optVsync;
+    bool optHitFlash, optHitSquash, optPlayerSquash, optJumpDust, optRecoil; // game feel (General tab)
     int optBgm, optSfx, optUi, optSteps; bool optMuteBg;
     int[][] optKeys;                    // KeyBindings lists per GameAction
 
@@ -53,6 +54,10 @@ public partial class GameUI
     {
         KitPanel(root, "SettingsOverlay", out settingsO, "OPTIONS", 660, out _);
         var panel = settingsO.transform.Find("Panel");
+        settingsGroup = settingsO.AddComponent<CanvasGroup>();
+        blurImg = Node("BlurBackdrop", settingsO.transform).gameObject.AddComponent<RawImage>(); // over the dim, under the window
+        blurImg.transform.SetAsFirstSibling();
+        blurImg.raycastTarget = false; blurImg.color = BlurTint; blurImg.enabled = false;
         optScale = KitPanelSpace(660, out optTitleBottom, out _) / (668f - 219f);
 
         // tabs: 145 x 37 px, from x 297 to 950, centred on y 265.5
@@ -68,7 +73,7 @@ public partial class GameUI
             var img = KitImage(tb, "TAB_Default", true);
             var b = tb.gameObject.AddComponent<Button>();
             tb.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
-            b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(() => SelectTab(k));
+            b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(() => { SoundFX.UiClick(); SelectTab(k); });
             b.navigation = new Navigation { mode = Navigation.Mode.Horizontal };
             var t = UseBold(OptText(tb, names[i], 12, KitText, TextAnchor.MiddleCenter, 0.12f)); // tab names: Bold
             var kh = tb.gameObject.AddComponent<KitHover>();
@@ -104,10 +109,17 @@ public partial class GameUI
 
     void BuildGeneralTab(Transform page)
     {
-        var rows = new OptRows(this, page, 2);
+        var rows = new OptRows(this, page, 7);
         var row = rows.Row("LANGUAGE", d => StepLang(d));
         Stepper(row, () => optLang == Lang.Ko ? "한국어" : "ENGLISH", () => (int)optLang, () => Enum.GetValues(typeof(Lang)).Length, StepLang);
-        rows.Reset("RESET GENERAL SETTINGS", "Reset general settings? The language goes back to English.", () => { Loc.ResetGeneral(); optLang = Loc.Current; });
+        // game feel effects (FeelSettings), each on / off
+        Toggle(rows.Row("HIT FLASH", d => optHitFlash = d > 0), () => optHitFlash, v => optHitFlash = v);
+        Toggle(rows.Row("HIT SQUASH", d => optHitSquash = d > 0), () => optHitSquash, v => optHitSquash = v);
+        Toggle(rows.Row("PLAYER SQUASH", d => optPlayerSquash = d > 0), () => optPlayerSquash, v => optPlayerSquash = v);
+        Toggle(rows.Row("JUMP DUST", d => optJumpDust = d > 0), () => optJumpDust, v => optJumpDust = v);
+        Toggle(rows.Row("GUN RECOIL", d => optRecoil = d > 0), () => optRecoil, v => optRecoil = v);
+        rows.Reset("RESET GENERAL SETTINGS", "Reset general settings? The language goes back to English and every effect turns on.",
+            () => { Loc.ResetGeneral(); optLang = Loc.Current; FeelSettings.ResetAll(); LoadFeelPending(); });
     }
 
     void BuildGraphicsTab(Transform page)
@@ -146,7 +158,7 @@ public partial class GameUI
         {
             var a = (GameAction)i;
             var row = rows.Row(labels[i], null);
-            row.rt.GetComponent<Button>().onClick.AddListener(() => BeginCapture(a));
+            row.rt.GetComponent<Button>().onClick.AddListener(() => { SoundFX.UiClick(); BeginCapture(a); });
             KeySlotFor(row, a);
         }
         rows.Reset("RESET KEY BINDINGS", "Reset key bindings to the defaults?", () => { KeyBindings.ResetAll(); optKeys = KeyBindings.GetAll(); });
@@ -268,7 +280,7 @@ public partial class GameUI
         var rt = In(row, sprite, px, row.cy - 1, 12 * optScale * 56f / 26f, 14 * optScale * 64f / 34f);
         var img = KitImage(rt, sprite, true);
         var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = img; b.onClick.AddListener(onClick);
+        b.targetGraphic = img; b.onClick.AddListener(onClick); b.onClick.AddListener(SoundFX.UiClick);
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.colors = new ColorBlock { normalColor = KitSky, highlightedColor = Color.white, pressedColor = new Color(0.6f, 0.7f, 0.8f), selectedColor = KitSky, disabledColor = Color.gray, colorMultiplier = 1f, fadeDuration = 0.08f };
     }
@@ -288,7 +300,7 @@ public partial class GameUI
             rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
             b.targetGraphic = imgs[i]; b.transition = Selectable.Transition.None;
             b.navigation = new Navigation { mode = Navigation.Mode.None };
-            b.onClick.AddListener(() => { set(on); RefreshSettingsVisual(); });
+            b.onClick.AddListener(() => { SoundFX.UiClick(); set(on); RefreshSettingsVisual(); });
             texts[i] = UseBold(OptText(rt, on ? "ON" : "OFF", 10, KitText, TextAnchor.MiddleCenter, 0.12f));
         }
         optRefresh.Add(() =>
@@ -318,7 +330,7 @@ public partial class GameUI
             var b = rt.gameObject.AddComponent<Button>();
             b.targetGraphic = segs[i]; b.transition = Selectable.Transition.None;
             b.navigation = new Navigation { mode = Navigation.Mode.None };
-            b.onClick.AddListener(() => { set(k == 0 && get() == 5 ? 0 : (k + 1) * 5); RefreshSettingsVisual(); });
+            b.onClick.AddListener(() => { SoundFX.UiClick(); set(k == 0 && get() == 5 ? 0 : (k + 1) * 5); RefreshSettingsVisual(); });
         }
         var v = UseBold(OptText(In(row, "Value", 901, row.cy, 60 * optScale, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleRight, 0.06f));
         optRefresh.Add(() =>
@@ -501,6 +513,7 @@ public partial class GameUI
         b.targetGraphic = img; b.transition = Selectable.Transition.None;
         b.navigation = new Navigation { mode = Navigation.Mode.Automatic };
         b.onClick.AddListener(onClick);
+        b.onClick.AddListener(SoundFX.UiClick);
         var t = OptText(rt, text, 14, primary ? Color.white : KitText, TextAnchor.MiddleCenter, 0.15f);
         var kh = rt.gameObject.AddComponent<KitHover>();
         kh.img = img; kh.normal = K(normal); kh.hover = K("BTN_Hover"); kh.text = t;
@@ -523,6 +536,12 @@ public partial class GameUI
         optVsync = GraphicsSettings.VSync;
     }
 
+    void LoadFeelPending()
+    {
+        optHitFlash = FeelSettings.HitFlash; optHitSquash = FeelSettings.HitSquash; optPlayerSquash = FeelSettings.PlayerSquash;
+        optJumpDust = FeelSettings.JumpDust; optRecoil = FeelSettings.GunRecoil;
+    }
+
     void LoadSoundPending()
     {
         optBgm = SoundSettings.Bgm; optSfx = SoundSettings.Sfx; optUi = SoundSettings.Ui; optSteps = SoundSettings.Footsteps;
@@ -532,9 +551,11 @@ public partial class GameUI
     // APPLY: commit every tab's pending values (the window stays open).
     void ApplyOptions()
     {
+        SoundFX.UiConfirm();
         if (GraphicsSettings.Resolutions.Count > 0)
             GraphicsSettings.Apply(GraphicsSettings.Resolutions[optRes], GraphicsSettings.FpsOptions[optFps], optVsync);
         SoundSettings.Set(optBgm, optSfx, optUi, optSteps, optMuteBg);
+        FeelSettings.Set(optHitFlash, optHitSquash, optPlayerSquash, optJumpDust, optRecoil);
         KeyBindings.Set(optKeys);
         if (optLang != Loc.Current) Loc.Set(optLang); // Loc.Changed -> RefreshLoc re-translates everything
         RefreshSettingsVisual();
@@ -555,7 +576,7 @@ public partial class GameUI
             {
                 var code = KeyBindings.PressedNow(out bool cancel);
                 if (cancel) EndCapture();
-                else if (code != null) { AssignKey(capturing.Value, code.Value); EndCapture(); }
+                else if (code != null) { AssignKey(capturing.Value, code.Value); EndCapture(); SoundFX.UiKey(); }
             }
             return true;
         }
@@ -578,21 +599,111 @@ public partial class GameUI
         if (EventSystem.current != null && tabFirst[i] != null) EventSystem.current.SetSelectedGameObject(tabFirst[i].gameObject);
     }
 
+    // ---------- blurred backdrop (in game) ----------
+    // Opening Options in game: the window is hidden for one frame while the screen (game + HUD, the pause card and the
+    // cursor already gone) is captured at the end of that frame; the capture is shrunk to 1/BlurScale (two bilinear halvings
+    // per step), blurred with BlurPasses horizontal + vertical Gaussian passes of growing spread (Resources/Shaders/OrbitBlur)
+    // and shown full screen behind the window, darkened (BlurTint). The game is paused meanwhile, so a still picture is all
+    // it needs. Freed on close. Without the shader it falls back to plain down/up scaling.
+    CanvasGroup settingsGroup;
+    RawImage blurImg;
+    RenderTexture blurRt;
+    const int BlurDown = 5, BlurUp = 3;   // fallback chain only
+    const int BlurScale = 4, BlurPasses = 4;
+    static readonly Color BlurTint = new Color(0.5f, 0.55f, 0.63f, 1f);
+    static Material blurMat;
+
+    System.Collections.IEnumerator CaptureBlur()
+    {
+        settingsGroup.alpha = 0f;
+        GameCursor.Hidden = true;
+        yield return new WaitForEndOfFrame();
+        if (settingsOpen)
+        {
+            var shot = ScreenCapture.CaptureScreenshotAsTexture();
+            FreeBlur();
+            blurRt = BlurTexture(shot);
+            Destroy(shot);
+            blurImg.texture = blurRt; blurImg.enabled = true;
+        }
+        settingsGroup.alpha = 1f;
+        GameCursor.Hidden = false;
+    }
+
+    static RenderTexture BlurTexture(Texture src)
+    {
+        if (blurMat == null) { var sh = Resources.Load<Shader>("Shaders/OrbitBlur"); if (sh != null && sh.isSupported) blurMat = new Material(sh); }
+        if (blurMat != null) return GaussianBlur(src);
+        int w = src.width, h = src.height;
+        var steps = new List<RenderTexture>();
+        Texture cur = src;
+        for (int i = 0; i < BlurDown && w > 8 && h > 8; i++)
+        {
+            w /= 2; h /= 2;
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            rt.filterMode = FilterMode.Bilinear;
+            Graphics.Blit(cur, rt);
+            steps.Add(rt); cur = rt;
+        }
+        for (int i = 0; i < BlurUp; i++)
+        {
+            w *= 2; h *= 2;
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            rt.filterMode = FilterMode.Bilinear;
+            Graphics.Blit(cur, rt);
+            steps.Add(rt); cur = rt;
+        }
+        var result = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear };
+        Graphics.Blit(cur, result);
+        foreach (var rt in steps) RenderTexture.ReleaseTemporary(rt);
+        return result;
+    }
+
+    static RenderTexture GaussianBlur(Texture src)
+    {
+        int w = Mathf.Max(1, src.width / BlurScale), h = Mathf.Max(1, src.height / BlurScale);
+        var half = RenderTexture.GetTemporary(Mathf.Max(1, src.width / 2), Mathf.Max(1, src.height / 2), 0, RenderTextureFormat.ARGB32);
+        half.filterMode = FilterMode.Bilinear;
+        Graphics.Blit(src, half);
+        var a = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        var b = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+        b.filterMode = FilterMode.Bilinear; b.wrapMode = TextureWrapMode.Clamp;
+        Graphics.Blit(half, a);
+        RenderTexture.ReleaseTemporary(half);
+        for (int i = 0; i < BlurPasses; i++)
+        {
+            float spread = 1f + i;
+            blurMat.SetVector("_Dir", new Vector4(spread, 0f, 0f, 0f)); Graphics.Blit(a, b, blurMat);
+            blurMat.SetVector("_Dir", new Vector4(0f, spread, 0f, 0f)); Graphics.Blit(b, a, blurMat);
+        }
+        RenderTexture.ReleaseTemporary(b);
+        return a;
+    }
+
+    void FreeBlur()
+    {
+        if (blurImg != null) { blurImg.texture = null; blurImg.enabled = false; }
+        if (blurRt != null) { blurRt.Release(); Destroy(blurRt); blurRt = null; }
+    }
+
     void OpenSettings()
     {
         settingsOpen = true;
         if (!optionsOnly) { startO.SetActive(false); pauseO.SetActive(false); } // the settings window replaces the menu it was opened from
         settingsO.SetActive(true);
-        optLang = Loc.Current; LoadGraphicsPending(); LoadSoundPending(); optKeys = KeyBindings.GetAll(); // pending changes start from the live settings
+        if (!optionsOnly) StartCoroutine(CaptureBlur()); // in game: a blurred picture of the game behind the window
+        optLang = Loc.Current; LoadGraphicsPending(); LoadSoundPending(); LoadFeelPending(); optKeys = KeyBindings.GetAll(); // pending changes start from the live settings
         SelectTab(0);
     }
 
     void CloseSettings()
     {
         if (!settingsOpen) return;
+        SoundFX.UiCancel(); // BACK, Esc or the Menu key
         EndCapture();
         settingsOpen = false;
         settingsO.SetActive(false);
+        FreeBlur();
         if (optionsOnly) { onOptionsClosed?.Invoke(); return; }
         startO.SetActive(shown == GameState.Start); pauseO.SetActive(shown == GameState.Paused);
         SelectFirst();

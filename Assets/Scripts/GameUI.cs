@@ -11,14 +11,14 @@ using UnityEngine.UI;
 public partial class GameUI : MonoBehaviour
 {
     const string BestKey = "orbit_breaker_best_stage";
-    const float HudDrop = 30; // every top-edge HUD element (panels, stage plate / boss bar, top-right buttons) sits this much lower
+    const float HudDrop = 30; // every top-edge HUD element (panels, stage plate / boss bar) sits this much lower
 
     // HUD key icons (Assets/Art/UI/Key), set on the Game object in Main.unity: not appeared / appeared / taken.
     public Texture2D KeyLocked, KeyAppeared, KeyCollected;
     static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
 
     Font font;      // Orbitron Black: titles, the stage plate, big numbers, menu buttons (the default for Label)
-    Font fontBold;  // Orbitron Bold: captions, messages, Options rows / values / tabs, HUD panel titles, top-right buttons
+    Font fontBold;  // Orbitron Bold: captions, messages, Options rows / values / tabs, HUD panel titles
 
     // switch a label to Orbitron Bold (the lighter face for captions and explanatory text)
     Text UseBold(Text t)
@@ -209,6 +209,7 @@ public partial class GameUI : MonoBehaviour
     void StartGame()
     {
         if (gm.State != GameState.Start) return;
+        SoundFX.UiConfirm();
         if (DebugOn && debugStage != 1) StageController.Instance.JumpToStage(debugStage);
         gm.State = GameState.Playing;
         CameraFollow.PlayIntro();
@@ -243,50 +244,6 @@ public partial class GameUI : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
-    void ToggleMute()
-    {
-        SoundFX.Muted = !SoundFX.Muted;
-        muteIcon.sprite = K(SoundFX.Muted ? "ICON_sound_off" : "ICON_sound_on"); // the speaker gets an x; the label stays SOUND
-    }
-
-    // ---------- top-right buttons (mockup "Top Right Buttons") ----------
-    // In the button sprite's pixels: the visible button is 362 x 90 px (TOPBTN_Default has 23 px around it,
-    // TOPBTN_Hover 32 px with the corner brackets); TU = UI units per px, so a button is 129 x 32 units.
-    const float TU = 0.3556f;
-    Image muteIcon;
-
-    // slot 0 is the top one; each next slot sits 10 units under it. iconX: the icon's centre from the button's left, in px.
-    void TopButton(Transform root, string name, string label, string icon, float iconX, UnityEngine.Events.UnityAction onClick, int slot, out Image iconImg)
-    {
-        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12 - HudDrop - slot * (90 * TU + 10)), new Vector2(362 * TU, 90 * TU));
-        var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // the clickable area = the visible button
-        var b = rt.gameObject.AddComponent<Button>();
-        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
-        b.targetGraphic = hit; b.transition = Selectable.Transition.None;
-        b.navigation = new Navigation { mode = Navigation.Mode.None };
-        b.onClick.AddListener(onClick);
-        Func<string, string, float, float, float, float, RectTransform> art = (n, sprite, x, y, w, h) =>
-        {
-            var a = Rt(n, rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * TU, -y * TU), new Vector2(w * TU, h * TU));
-            KitImage(a, sprite);
-            return a;
-        };
-        art("Art", "TOPBTN_Default", -23, -23, 408, 136);
-        var hover = art("ArtHover", "TOPBTN_Hover", -32, -32, 427, 155).gameObject;
-        hover.SetActive(false);
-        var ic = Rt("Icon", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(iconX * TU, 0), Vector2.one * 64 * TU);
-        iconImg = KitImage(ic, icon);
-        var t = Label(Rt("Label", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(97 * TU, 0), new Vector2(240 * TU, 20)), label, 10, KitText, FontStyle.Bold, TextAnchor.MiddleLeft);
-        UseBold(t);
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.15f;
-        t.gameObject.AddComponent<KitTextCenter>();
-        var kh = rt.gameObject.AddComponent<KitHover>();
-        kh.arrows = new[] { hover }; kh.text = t; kh.textNormal = KitText; kh.textHover = Color.white;
-        kh.icon = iconImg; kh.iconNormal = C(0x4fb3e6); kh.iconHover = Color.white;
-        kh.Refresh();
-    }
-
     // the best stage reached so far, updated with the current one
     int SaveBest()
     {
@@ -311,6 +268,7 @@ public partial class GameUI : MonoBehaviour
 
     void OnGameOver(string reason)
     {
+        SoundFX.GameOver();
         int best = SaveBest();
         lastReason = reason;
         finalReason.text = Loc.T(reason);
@@ -474,9 +432,7 @@ public partial class GameUI : MonoBehaviour
 
         BuildStagePlate(root);
 
-        // top right: PAUSE, and SOUND under it (UI_png_v2/RtopBTN), right edges 16 units from the screen edge
-        TopButton(root, "PauseBtn", "PAUSE", "ICON_pause", 48, TogglePause, 0, out _);
-        TopButton(root, "SoundBtn", "SOUND", "ICON_sound_on", 54, ToggleMute, 1, out muteIcon);
+        // no top-right PAUSE / SOUND buttons: pause with Esc / P (CANCEL / MENU), sound volumes in Options
     }
 
     // Stage plate, top centre (UI_png_v2/stage): the plate with its inner frame, "STAGE | 1 - 1", and a line ending in a
@@ -657,9 +613,9 @@ public partial class GameUI : MonoBehaviour
         string badge, icon, title, msg; Color col;
         switch (n)
         {
-            case StageController.Notice.ExitOpen: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0x3bd68f); title = "EXIT OPEN"; msg = "The door is open! Head to the exit."; break;
-            case StageController.Notice.KeyAppeared: badge = "NOTICE_Badge_Key"; icon = "NOTICE_IconKey"; col = C(0xf2b53a); title = "KEY APPEARED"; msg = "Key appeared! Grab it to open the door."; break;
-            case StageController.Notice.Locked: badge = "NOTICE_Badge_Locked"; icon = "NOTICE_IconLock"; col = C(0xe8404f); title = "LOCKED|notice"; msg = "Defeat all enemies and get the key."; break;
+            case StageController.Notice.ExitOpen: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0x3bd68f); title = "EXIT OPEN"; msg = "Key acquired! Door open"; break;
+            case StageController.Notice.KeyAppeared: badge = "NOTICE_Badge_Key"; icon = "NOTICE_IconKey"; col = C(0xf2b53a); title = "KEY APPEARED"; msg = "Grab the key!"; break;
+            case StageController.Notice.Locked: badge = "NOTICE_Badge_Locked"; icon = "NOTICE_IconLock"; col = C(0xe8404f); title = "LOCKED|notice"; msg = "Defeat all enemies"; break;
             default: notice.SetActive(false); return;
         }
         noticeBadge.sprite = K(badge);

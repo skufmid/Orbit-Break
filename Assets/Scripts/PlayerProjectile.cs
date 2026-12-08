@@ -74,6 +74,7 @@ public class PlayerProjectile : MonoBehaviour
         if (World.Instance != null && World.Instance.InWall(Theta, Y, GameTuning.I.WallShotMargin)) // walls stop every shot
         {
             StageController.ShotHitFx(Theta, Y, Dir, VDir, GameConstants.Hex(0xa78bfa)); // walls: purple sparks
+            SoundFX.WallHit(Theta, Y);
             Destroy(gameObject);
             return;
         }
@@ -112,13 +113,12 @@ public class PlayerProjectile : MonoBehaviour
         var player = PlayerController.Instance;
         if (Armed && Alpha > 0.15f && player != null)
         {
-            float angDist = Mathf.Abs(CylMath.AngleDiff(Theta, player.Theta));
             float yDist = Mathf.Abs(Y - (player.Y + 0.68f));
-            if (angDist < CylMath.Arc(0.17f) && yDist < GameTuning.I.ProjRadius + 0.5f)
+            if (player.ShotTouches(Theta, CylMath.Arc(GameTuning.I.OwnShotHitArc) * CylMath.PlayRadius) && yDist < GameTuning.I.ProjRadius + GameTuning.I.OwnShotHitHalfY)
             {
-                StageController.ShotHitFx(Theta, Y, Dir, VDir, StageController.ShotColor); // same spark as a shot hitting a spider
+                StageController.PlayerHitFx(player, Theta, OrbitFXKit.OrbitFX.GunHit, StageController.ShotColor); // the shot's spark, off the character
                 Destroy(gameObject);
-                player.Damage("Hit by your own shot that came around the cylinder!", GameTuning.I.PlayerShotDamage);
+                player.Damage("Hit by your own shot that came around the cylinder!", GameTuning.I.PlayerShotDamage, true);
             }
         }
     }

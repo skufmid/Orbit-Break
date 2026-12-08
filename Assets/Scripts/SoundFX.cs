@@ -1,8 +1,9 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Port of the HTML SoundFX: tones are synthesised into AudioClips at first use. Exceptions from Resources/Audio:
-// the BGM (OB - Intro once, then OB - Main theme looping; never restarted by stage changes or a retry) and the player's
-// gunshot (one of OB - GUN1..5 at random, never the same one twice in a row).
+// the BGM (OB - Intro once, then OB - Main theme looping; never restarted by stage changes or a retry), the player's
+// gunshot (one of OB - GUN1..5 at random, never the same one twice in a row) and the recorded effects (PlayFile).
 public static class SoundFX
 {
     public static bool Muted;
@@ -12,10 +13,19 @@ public static class SoundFX
     static AudioSource src, bgm, bgmIntro;
     static AudioClip[] guns;
     static int lastGun = -1;
-    static AudioClip shoot, jump, enemyHit, playerHit, exitOpened, waveClear, push, bomb, keyPicked, click;
+    static AudioClip shoot, jump, enemyHit, waveClear, push, bomb;
+    static readonly Dictionary<string, AudioClip[]> files = new Dictionary<string, AudioClip[]>();
+    static readonly Dictionary<string, int> lastFile = new Dictionary<string, int>();
+    static int uiFrame = -1;
+    static AudioSource[] shotLoops;
+    static readonly bool[] shotLoopOn = new bool[2];
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { src = bgm = bgmIntro = null; guns = null; lastGun = -1; shoot = jump = enemyHit = playerHit = exitOpened = waveClear = push = bomb = keyPicked = null; click = null; }
+    static void ResetStatics()
+    {
+        src = bgm = bgmIntro = null; guns = null; lastGun = -1; shoot = jump = enemyHit = waveClear = push = bomb = null;
+        files.Clear(); lastFile.Clear(); uiFrame = -1; shotLoops = null; shotLoopOn[0] = shotLoopOn[1] = false;
+    }
 
     public static void Shoot() => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f));
     // Player gun: a random one of the five recorded shots, never the one just played. PlayOneShot lets rapid shots overlap.
@@ -106,20 +116,93 @@ public static class SoundFX
         if (bgmIntro != null) bgmIntro.volume = v;
     }
 
-    public static void UiClick() => Play(ref click, () => Tone(900, 600, 0.05f, Wave.Square, 0.06f), SoundSettings.Ui); // menu button click
-    public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f));
-    public static void EnemyHit() => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f));
-    public static void PlayerHit() => Play(ref playerHit, () => Tone(170, 55, 0.32f, Wave.Saw, 0.18f));
+    // The player's shots in flight: OB - GUN_flying loop loops while one is out, plus a second copy (ShotLoopGap later)
+    // while two or more are. Called every frame by GameManager, with 0 when not playing.
+    const float ShotLoopGap = 0.08f;
+    public static void UpdateShotLoop(int shots)
+    {
+        if (shotLoops == null)
+        {
+            var clip = Resources.Load<AudioClip>("Audio/OB - GUN_flying loop");
+            shotLoops = new AudioSource[clip != null ? 2 : 0];
+            for (int i = 0; i < shotLoops.Length; i++)
+            {
+                var s = shotLoops[i] = Source().gameObject.AddComponent<AudioSource>();
+                s.clip = clip; s.loop = true; s.playOnAwake = false;
+            }
+        }
+        for (int i = 0; i < shotLoops.Length; i++)
+        {
+            var s = shotLoops[i];
+            s.volume = Muted ? 0f : SoundSettings.Sfx / 100f;
+            bool on = shots > i;
+            if (on == shotLoopOn[i]) continue;
+            shotLoopOn[i] = on; // tracked here, not by isPlaying: a pending PlayDelayed must not be restarted every frame
+            if (on) s.PlayDelayed(i * ShotLoopGap); else s.Stop();
+        }
+    }
+
+    // Recorded effects (Resources/Audio). Game sounds follow the SFX slider, footsteps FOOTSTEPS, menu sounds UI SOUND.
+    public static void EnemyDamage() => PlayFile("OB - Enemy damage hit", SoundSettings.Sfx); // a shot hurts an enemy or the boss
+    public static void PlayerHit(bool ownShot) => PlayFile(ownShot ? "OB - Self Shot Hit" : "OB - Player Hit", SoundSettings.Sfx);
+    public static void PlayerDie() => PlayFile("OB - player die", SoundSettings.Sfx);
+    public static void PlayerJump() => PlayFile("OB - player jump", SoundSettings.Sfx);
+    public static void PlayerLand(bool high) => PlayFile(high ? "OB - player high landing" : "OB - player landing", SoundSettings.Sfx);
+    public static void Footstep() => PlayFile("OB - player footstep", SoundSettings.Footsteps);
+    public static void WallHit() => PlayFile("OB - wall hit", SoundSettings.Sfx); // a player shot stopped by a wall
+    public static void PlatformBreak(bool hammer) => PlayFile(hammer ? "OB - enemy hammer break" : "OB - platform break", SoundSettings.Sfx);
+    public static void KeyAppear() => PlayFile("OB - key appear", SoundSettings.Sfx);
+    public static void KeyPicked() => PlayFile("OB - key pickup", SoundSettings.Sfx);
+    public static void DoorOpen() => PlayFile("OB - door open", SoundSettings.Sfx);
+    public static void Teleport() => PlayFile("OB - teleport", SoundSettings.Sfx);
+    public static void DoorLocked() => PlayFile("OB - UI locked", SoundSettings.Ui); // walked up to the exit before the key
+    public static void GameOver() => PlayFile("OB - UI game over", SoundSettings.Ui);
+    public static void UiHover() => PlayFile("OB - UI hover", SoundSettings.Ui);
+    public static void UiKey() => PlayFile("OB - UI key", SoundSettings.Ui); // a new key bound in Options > Controls
+    // One menu sound per frame: a handler's confirm / cancel wins over the button's generic click added after it.
+    public static void UiClick() => UiOnce("OB - UI click");
+    public static void UiConfirm() => UiOnce("OB - UI confirm");
+    public static void UiCancel() => UiOnce("OB - UI cancel");
+    static void UiOnce(string name)
+    {
+        if (Time.frameCount == uiFrame) return;
+        uiFrame = Time.frameCount;
+        PlayFile(name, SoundSettings.Ui);
+    }
+
+    // Plays "<name>", "<name> 2", "<name> 3"... (as many as exist), one at random, never the same one twice in a row.
+    static void PlayFile(string name, int volume)
+    {
+        if (Muted) return;
+        if (!files.TryGetValue(name, out var set))
+        {
+            var list = new List<AudioClip>();
+            for (var c = Resources.Load<AudioClip>("Audio/" + name); c != null; c = Resources.Load<AudioClip>($"Audio/{name} {list.Count + 1}"))
+                list.Add(c);
+            if (list.Count == 0) Debug.LogWarning($"[SoundFX] Missing clip Resources/Audio/{name}");
+            files[name] = set = list.ToArray();
+        }
+        if (set.Length == 0) return;
+        int last = lastFile.TryGetValue(name, out var l) ? l : -1, n = 0;
+        if (set.Length > 1)
+        {
+            n = Random.Range(0, last < 0 ? set.Length : set.Length - 1);
+            if (last >= 0 && n >= last) n++; // skip the last one
+        }
+        lastFile[name] = n;
+        Source().PlayOneShot(set[n], volume / 100f);
+    }
+
+    public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f)); // the boss's jump
+    public static void EnemyHit() => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f)); // shield reflect / shove
     public static void Push() => Play(ref push, () => Tone(95, 70, 0.09f, Wave.Square, 0.05f));  // mirror scraping along
     public static void Bomb() => Play(ref bomb, () => Tone(140, 40, 0.28f, Wave.Saw, 0.14f));  // boss bomb hits a floor
-    public static void ExitOpened() => Play(ref exitOpened, () => Arp(new[] { 523.25f, 659.25f, 783.99f }, 0.065f, 1.05f, 0.15f, 0.13f));
-    public static void KeyPicked() => Play(ref keyPicked, () => Arp(new[] { 783.99f, 1046.5f, 1318.51f, 1567.98f }, 0.05f, 1.03f, 0.12f, 0.13f));
     public static void WaveClear() => Play(ref waveClear, () => Arp(new[] { 392f, 493.88f, 587.33f, 783.99f }, 0.08f, 1.02f, 0.18f, 0.11f));
 
-    // volume: the Options slider it follows (0-100); game sounds use SFX, menu clicks UI SOUND
-    static void Play(ref AudioClip clip, System.Func<float[]> make) => Play(ref clip, make, SoundSettings.Sfx);
-    static void Play(ref AudioClip clip, System.Func<float[]> make, int volume)
+    // synthesised game sounds follow the SFX slider (0-100)
+    static void Play(ref AudioClip clip, System.Func<float[]> make)
     {
+        int volume = SoundSettings.Sfx;
         if (Muted) return;
         if (clip == null)
         {

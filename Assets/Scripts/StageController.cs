@@ -316,7 +316,7 @@ public partial class StageController : MonoBehaviour
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 EnemyHitFeel(e); // white flash + jelly squash (Options > General)
-                SoundFX.EnemyHit();
+                SoundFX.EnemyDamage();
                 ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
                 if (e.hp <= 0)
                 {
@@ -337,7 +337,7 @@ public partial class StageController : MonoBehaviour
             if (BossDashing(boss)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // charging: can't be hurt, the shot shatters
             pr.HitTargets.Add(boss);
             boss.hp -= dmg;
-            SoundFX.EnemyHit();
+            SoundFX.EnemyDamage();
             ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
             if (boss.hp <= 0)
             {
@@ -415,7 +415,7 @@ public partial class StageController : MonoBehaviour
             }
             else
             {
-                if (atDoor && !atLockedDoor) lockedMsgTimer = GameTuning.I.LockedDoorMsgTime; // once per arrival
+                if (atDoor && !atLockedDoor) { lockedMsgTimer = GameTuning.I.LockedDoorMsgTime; SoundFX.DoorLocked(); } // once per arrival
                 if (lockedMsgTimer > 0f) lockedMsgTimer -= dt;
             }
             atLockedDoor = atDoor && !ExitOpen;

@@ -303,6 +303,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("배경음악(OB - Main theme) 볼륨 0~1")] [Range(0f, 1f)] public float BgmVolume = 0.5f;
     [Tooltip("일시정지·게임오버 때 배경음악에 곱하는 값")] [Range(0f, 1f)] public float BgmDuck = 0.35f;
     [Tooltip("총소리(OB - GUN1~5) 볼륨 0~1")] [Range(0f, 1f)] public float GunVolume = 0.6f;
+    [Tooltip("발소리 간격 (초). 땅 위에서 달리는 동안")] public float FootstepInterval = 0.3f;
+    [Tooltip("이 속도보다 빠르게 떨어져 착지하면 높은 착지음 (OB - player high landing). 측정값: 제자리 점프 착지 ≈ 19, 4칸(두 층) 낙하 ≈ 24")] public float HighLandingSpeed = 22f;
 
     [Header("카메라")]
     [Tooltip("화면에 보이는 칸 수 (카메라 거리·안개)")] public float CamVisibleCells = 16f;

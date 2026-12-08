@@ -209,6 +209,7 @@ public partial class GameUI : MonoBehaviour
     void StartGame()
     {
         if (gm.State != GameState.Start) return;
+        SoundFX.UiConfirm();
         if (DebugOn && debugStage != 1) StageController.Instance.JumpToStage(debugStage);
         gm.State = GameState.Playing;
         CameraFollow.PlayIntro();
@@ -267,6 +268,7 @@ public partial class GameUI : MonoBehaviour
 
     void OnGameOver(string reason)
     {
+        SoundFX.GameOver();
         int best = SaveBest();
         lastReason = reason;
         finalReason.text = Loc.T(reason);

@@ -52,6 +52,7 @@ public partial class StageController
     void UnlockDoor()
     {
         ExitOpen = true; // the colours and the slide-out follow in DoorRise
+        SoundFX.DoorOpen();
         var an = Build.Child(exitDoor, "Model").GetComponent<Animation>();
         an["Open"].layer = 1; an.Play("Open"); // pod door slides round to the back
         OrbitFX.Spawn(OrbitFX.DoorActivate, exitDoor.position, exitDoor.rotation);
@@ -94,6 +95,7 @@ public partial class StageController
     void StartTeleport(PlayerController player)
     {
         teleportTimer = TeleportTime;
+        SoundFX.Teleport();
         player.SetFrozen(true);
         OrbitFX.Spawn(OrbitFX.DoorTeleport, CylMath.CylToWorld(player.Theta, player.Y), FacingOut(player.Theta));
         var d = OrbitFXDissolve.On(player.gameObject);
@@ -167,6 +169,6 @@ public partial class StageController
         keyItem = Build.Spawn("Key", stageRoot);
         keyItem.position = KeyItemWorld;
         keyItem.gameObject.AddComponent<OrbitFXKey>(); // digits gather, dissolve-in, orange matrix-rain glow, idle aura (it still falls / spins by UpdateKey)
-        SoundFX.ExitOpened();
+        SoundFX.KeyAppear();
     }
 }

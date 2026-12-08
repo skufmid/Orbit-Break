@@ -31,6 +31,7 @@ public class PlayerController : MonoBehaviour
     float fallTime; // seconds falling so far (vy < 0): falling gravity ramps from Gravity to FallGravity over FallGravityRampTime
     float pushTime, pushVel; // knock-back from a charging shield soldier (rad/s while pushTime > 0)
     bool moving;
+    float stepTimer; // time to the next footstep sound
     Transform model;
     Renderer gun;
     Animation anim;
@@ -111,7 +112,7 @@ public class PlayerController : MonoBehaviour
         if (jumpBuffer > 0f && coyoteTime > 0f)
         {
             Vy = GameTuning.I.JumpVel;
-            SoundFX.Jump();
+            SoundFX.PlayerJump();
             FeelJump();
             OnGround = false;
             jumpBuffer = 0f;
@@ -128,7 +129,9 @@ public class PlayerController : MonoBehaviour
         Theta = World.Instance.BlockByWalls(Theta, Theta, Y);
         if (OnGround) dropPlat = null;
         if (OnGround) coyoteTime = GameTuning.I.CoyoteTime;
-        if (OnGround && !wasGround && vyBefore < -2f) FeelLand(vyBefore);
+        if (OnGround && !wasGround && vyBefore < -2f) { FeelLand(vyBefore); SoundFX.PlayerLand(vyBefore < -tu.HighLandingSpeed); }
+        // footsteps while running on the ground: the first at once, then every FootstepInterval
+        if (OnGround && moving) { stepTimer -= dt; if (stepTimer <= 0f) { SoundFX.Footstep(); stepTimer = tu.FootstepInterval; } } else stepTimer = 0f;
 
         // Invulnerability blink
         if (Invuln > 0f)
@@ -254,12 +257,12 @@ public class PlayerController : MonoBehaviour
 
     public void Damage(string reason) => Damage(reason, GameTuning.I.EnemyDamage);
 
-    public void Damage(string reason, int amount)
+    public void Damage(string reason, int amount, bool ownShot = false) // ownShot: my own shot came round the cylinder
     {
         if (Invuln > 0f || Frozen || !GameManager.IsPlaying) return; // nothing hurts it while it teleports out
         Hp = Mathf.Max(0, Hp - amount);
         Invuln = GameTuning.I.InvulnTime;
-        SoundFX.PlayerHit();
+        if (Hp > 0) SoundFX.PlayerHit(ownShot); else SoundFX.PlayerDie();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
         Damaged?.Invoke(reason);
         if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);

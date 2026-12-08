@@ -73,7 +73,7 @@ public partial class GameUI
             var img = KitImage(tb, "TAB_Default", true);
             var b = tb.gameObject.AddComponent<Button>();
             tb.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
-            b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(() => SelectTab(k));
+            b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(() => { SoundFX.UiClick(); SelectTab(k); });
             b.navigation = new Navigation { mode = Navigation.Mode.Horizontal };
             var t = UseBold(OptText(tb, names[i], 12, KitText, TextAnchor.MiddleCenter, 0.12f)); // tab names: Bold
             var kh = tb.gameObject.AddComponent<KitHover>();
@@ -158,7 +158,7 @@ public partial class GameUI
         {
             var a = (GameAction)i;
             var row = rows.Row(labels[i], null);
-            row.rt.GetComponent<Button>().onClick.AddListener(() => BeginCapture(a));
+            row.rt.GetComponent<Button>().onClick.AddListener(() => { SoundFX.UiClick(); BeginCapture(a); });
             KeySlotFor(row, a);
         }
         rows.Reset("RESET KEY BINDINGS", "Reset key bindings to the defaults?", () => { KeyBindings.ResetAll(); optKeys = KeyBindings.GetAll(); });
@@ -280,7 +280,7 @@ public partial class GameUI
         var rt = In(row, sprite, px, row.cy - 1, 12 * optScale * 56f / 26f, 14 * optScale * 64f / 34f);
         var img = KitImage(rt, sprite, true);
         var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = img; b.onClick.AddListener(onClick);
+        b.targetGraphic = img; b.onClick.AddListener(onClick); b.onClick.AddListener(SoundFX.UiClick);
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.colors = new ColorBlock { normalColor = KitSky, highlightedColor = Color.white, pressedColor = new Color(0.6f, 0.7f, 0.8f), selectedColor = KitSky, disabledColor = Color.gray, colorMultiplier = 1f, fadeDuration = 0.08f };
     }
@@ -300,7 +300,7 @@ public partial class GameUI
             rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
             b.targetGraphic = imgs[i]; b.transition = Selectable.Transition.None;
             b.navigation = new Navigation { mode = Navigation.Mode.None };
-            b.onClick.AddListener(() => { set(on); RefreshSettingsVisual(); });
+            b.onClick.AddListener(() => { SoundFX.UiClick(); set(on); RefreshSettingsVisual(); });
             texts[i] = UseBold(OptText(rt, on ? "ON" : "OFF", 10, KitText, TextAnchor.MiddleCenter, 0.12f));
         }
         optRefresh.Add(() =>
@@ -330,7 +330,7 @@ public partial class GameUI
             var b = rt.gameObject.AddComponent<Button>();
             b.targetGraphic = segs[i]; b.transition = Selectable.Transition.None;
             b.navigation = new Navigation { mode = Navigation.Mode.None };
-            b.onClick.AddListener(() => { set(k == 0 && get() == 5 ? 0 : (k + 1) * 5); RefreshSettingsVisual(); });
+            b.onClick.AddListener(() => { SoundFX.UiClick(); set(k == 0 && get() == 5 ? 0 : (k + 1) * 5); RefreshSettingsVisual(); });
         }
         var v = UseBold(OptText(In(row, "Value", 901, row.cy, 60 * optScale, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleRight, 0.06f));
         optRefresh.Add(() =>
@@ -513,6 +513,7 @@ public partial class GameUI
         b.targetGraphic = img; b.transition = Selectable.Transition.None;
         b.navigation = new Navigation { mode = Navigation.Mode.Automatic };
         b.onClick.AddListener(onClick);
+        b.onClick.AddListener(SoundFX.UiClick);
         var t = OptText(rt, text, 14, primary ? Color.white : KitText, TextAnchor.MiddleCenter, 0.15f);
         var kh = rt.gameObject.AddComponent<KitHover>();
         kh.img = img; kh.normal = K(normal); kh.hover = K("BTN_Hover"); kh.text = t;
@@ -550,6 +551,7 @@ public partial class GameUI
     // APPLY: commit every tab's pending values (the window stays open).
     void ApplyOptions()
     {
+        SoundFX.UiConfirm();
         if (GraphicsSettings.Resolutions.Count > 0)
             GraphicsSettings.Apply(GraphicsSettings.Resolutions[optRes], GraphicsSettings.FpsOptions[optFps], optVsync);
         SoundSettings.Set(optBgm, optSfx, optUi, optSteps, optMuteBg);
@@ -574,7 +576,7 @@ public partial class GameUI
             {
                 var code = KeyBindings.PressedNow(out bool cancel);
                 if (cancel) EndCapture();
-                else if (code != null) { AssignKey(capturing.Value, code.Value); EndCapture(); }
+                else if (code != null) { AssignKey(capturing.Value, code.Value); EndCapture(); SoundFX.UiKey(); }
             }
             return true;
         }
@@ -697,6 +699,7 @@ public partial class GameUI
     void CloseSettings()
     {
         if (!settingsOpen) return;
+        SoundFX.UiCancel(); // BACK, Esc or the Menu key
         EndCapture();
         settingsOpen = false;
         settingsO.SetActive(false);

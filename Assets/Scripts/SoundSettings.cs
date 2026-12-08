@@ -10,7 +10,7 @@ public static class SoundSettings
     public static int Bgm { get; private set; } = DefBgm;
     public static int Sfx { get; private set; } = DefSfx;
     public static int Ui { get; private set; } = DefUi;
-    public static int Footsteps { get; private set; } = DefFootsteps; // no footstep sounds yet: kept for when they exist
+    public static int Footsteps { get; private set; } = DefFootsteps; // the player's footsteps (SoundFX.Footstep)
     public static bool MuteInBackground { get; private set; } = true;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]

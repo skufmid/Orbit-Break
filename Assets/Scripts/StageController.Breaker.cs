@@ -134,7 +134,7 @@ public partial class StageController
                 {
                     e.anim["Smash"].speed = 1f; // play the recovery from the impact frame
                     BreakWarnOff(e);
-                    if (e.breakOwn) SmashOwnPlatform(e, world); else SmashPlatform(e.breakTarget);
+                    if (e.breakOwn) SmashOwnPlatform(e, world); else SmashPlatform(e.breakTarget, GameTuning.I.PlatformRespawnTime, true);
                     e.breakOwn = false;
                     e.breakTarget = null;
                     e.breakCooldown = GameTuning.I.BreakerCooldown;
@@ -185,7 +185,7 @@ public partial class StageController
         float arc = CylMath.WrapAngle(whole.thetaEnd - whole.thetaStart), at = CylMath.WrapAngle(e.theta - whole.thetaStart);
         float half = CylMath.Rad(GameTuning.I.BreakerOwnKeepCells * 0.5f);
         float lo = Mathf.Clamp(at - half, 0f, arc), hi = Mathf.Clamp(at + half, 0f, arc);
-        SmashPlatform(whole, GameTuning.I.BreakerOwnRespawnTime);
+        SmashPlatform(whole, GameTuning.I.BreakerOwnRespawnTime, true);
         var stub = world.AddPlainPlatform(new Platform
         {
             y = whole.y, thickness = whole.thickness, startCell = whole.startCell, lengthCells = 1,
@@ -197,7 +197,7 @@ public partial class StageController
 
     void SmashPlatform(Platform p) => SmashPlatform(p, GameTuning.I.PlatformRespawnTime);
 
-    void SmashPlatform(Platform p, float respawn)
+    void SmashPlatform(Platform p, float respawn, bool hammer = false) // hammer: a breaker smashed it (else the yellow rules)
     {
         if (p.broken) return; // two rules (or a rule and a hammer) on the same platform
         p.broken = true;
@@ -210,7 +210,7 @@ public partial class StageController
             float th = CylMath.CellToTheta(p.startCell + k);
             OrbitFXKit.OrbitFX.Spawn(OrbitFXKit.OrbitFX.PlatformBreak, CylMath.CylToWorld(th, p.y - 0.15f), FacingOut(th), col);
         }
-        SoundFX.EnemyHit();
+        SoundFX.PlatformBreak(hammer);
     }
 
     void UpdateSmashedPlatforms(float dt)

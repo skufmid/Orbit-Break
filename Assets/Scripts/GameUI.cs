@@ -141,7 +141,10 @@ public partial class GameUI : MonoBehaviour
         if (player != null && player.Hp != lastHp)
         {
             lastHp = player.Hp;
-            for (int i = 0; i < hpOn.Length; i++) hpOn[i].enabled = lastHp > i * hpPer;
+            int lit = 0;
+            for (int i = 0; i < hpOn.Length; i++) if (lastHp > i * hpPer) lit++;
+            var cell = K(lit <= 1 ? "BAT_Cell_Low" : "BAT_Cell_On"); // the last cell left glows red
+            for (int i = 0; i < hpOn.Length; i++) { hpOn[i].enabled = i < lit; hpOn[i].sprite = cell; }
         }
         if (sc != null)
         {
@@ -462,18 +465,12 @@ public partial class GameUI : MonoBehaviour
 
     void BuildHud(Transform root)
     {
-        // top left: the HP panel and, under it, the Enemies panel (UI_png_v2/Ltop), both as tall as the stage plate
+        // top left: the HP battery (UI_png_v2/battery) and, under it, the Enemies panel (UI_png_v2/Ltop), both as tall as the stage plate
         // health: one cell per EnemyDamage hit points (a hit takes one cell)
         hpPer = Mathf.Max(1, GameTuning.I.EnemyDamage);
         int cells = Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20);
         hpOn = new Image[cells];
-        var hp = HudPanel(root, "HpPanel", "HP", HpTop);
-        HudSlots(cells, (i, cx, sw) =>
-        {
-            float sx = sw / 104f; // cell art: the visible cell is 104 x 54 px in both sprites
-            HudPart(hp, "CellOff" + i, "LTOP_CellOff", cx - (15 + 52) * sx, RowY - 27 - 15, 134 * sx, 84);
-            hpOn[i] = HudPart(hp, "CellOn" + i, "LTOP_CellOn", cx - (16 + 52) * sx, RowY - 27 - 16, 137 * sx, 86).GetComponent<Image>();
-        });
+        BuildBattery(root, cells);
         enemiesPanel = HudPanel(root, "EnemiesPanel", "ENEMIES", EnemiesTop);
 
         BuildStagePlate(root);
@@ -566,6 +563,31 @@ public partial class GameUI : MonoBehaviour
         t.gameObject.AddComponent<KitTextCenter>();
         return p;
     }
+
+    // ---------- HP battery (UI_png_v2/battery) ----------
+    // BAT_Frame (314 x 168 px): body 22..274 x 22..130 (its nub out to 291), inner line 31..33 all round, so the
+    // free inside is 33..263 x 33..119 (230 x 86 px). The body is as tall as the Enemies panel (49.6 units) and in
+    // its place, top-left at (16, HpTop). Cells: the solid of the 84 x 120 cell art is 23..61 x 23..97; they fill
+    // the inside with one gap all round, between cells and to the inner line alike (5 cells: 38 px wide, as drawn).
+    const float BatFU = PanelH * HU / 108f, BatGap = 20f / 3f;
+
+    void BuildBattery(Transform root, int cells)
+    {
+        var bat = Rt("HpBattery", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1),
+            new Vector2(16 - 22 * BatFU, -(HpTop - 22 * BatFU)), new Vector2(314 * BatFU, 168 * BatFU));
+        KitImage(bat, "BAT_Frame");
+        float w = (230 - (cells + 1) * BatGap) / cells, h = 86 - 2 * BatGap;
+        float sx = w / 38f, sy = h / 74f;
+        for (int i = 0; i < cells; i++)
+        {
+            float x = 33 + BatGap + i * (w + BatGap) - 23 * sx, y = 33 + BatGap - 23 * sy;
+            BatPart(bat, "CellOff" + i, "BAT_Cell_Off", x, y, 84 * sx, 120 * sy);
+            hpOn[i] = BatPart(bat, "CellOn" + i, "BAT_Cell_On", x, y, 84 * sx, 120 * sy);
+        }
+    }
+
+    static Image BatPart(RectTransform bat, string name, string sprite, float x, float y, float w, float h) =>
+        KitImage(Rt(name, bat, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * BatFU, -y * BatFU), new Vector2(w * BatFU, h * BatFU)), sprite);
 
     // a part of a panel: top-left corner and size in panel px
     static RectTransform HudPart(RectTransform panel, string name, string sprite, float x, float y, float w, float h)

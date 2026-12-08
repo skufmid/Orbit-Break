@@ -7,11 +7,12 @@ using UnityEngine.UI;
 // The mouse cursor (UI_png_v2/mouse), drawn as a UI image over everything instead of the system cursor, so it scales
 // with the game like the HUD. Lives across scenes (title and game):
 //   arrow (CURSOR_Pointer)           the default
-//   blue crosshair (CURSOR_Aim)      over a clickable UI element (button, tab, option row, arrow, ...)
+//   blue crosshair (CURSOR_Aim)      over a box button marked CursorTarget (menu / window buttons, tabs, RESET,
+//                                    OFF / ON, the top-right buttons, the title menu): not option rows, arrows or bars
 //   red crosshair (CURSOR_AimEnemy)  over one with the left mouse button held
 public class GameCursor : MonoBehaviour
 {
-    const float Scale = 0.42f; // UI units per sprite px: the crosshair (68 px visible) is about 29 units across
+    const float Scale = 0.3f; // UI units per sprite px: the crosshair (68 px visible) is about 20 units across
     static GameCursor instance;
 
     RectTransform canvasRt, rt;
@@ -57,7 +58,7 @@ public class GameCursor : MonoBehaviour
 
     void OnDestroy() { if (instance == this) { instance = null; Cursor.visible = true; } }
 
-    // the topmost UI element under the mouse belongs to an interactable button / toggle / selectable
+    // the topmost UI element under the mouse belongs to an interactable box button (CursorTarget)
     bool OverClickable(Vector2 screen)
     {
         var es = EventSystem.current;
@@ -67,7 +68,9 @@ public class GameCursor : MonoBehaviour
         hits.Clear();
         es.RaycastAll(probe, hits);
         if (hits.Count == 0) return false;
-        var s = hits[0].gameObject.GetComponentInParent<Selectable>();
+        var target = hits[0].gameObject.GetComponentInParent<CursorTarget>();
+        if (target == null) return false;
+        var s = target.GetComponent<Selectable>();
         return s != null && s.IsInteractable() && s.isActiveAndEnabled;
     }
 
@@ -92,3 +95,6 @@ public class GameCursor : MonoBehaviour
         rt.anchoredPosition = local;
     }
 }
+
+// Marks a box button (menu buttons, BACK / APPLY, tabs, RESET, OFF / ON, ...): the cursor shows the crosshair over it.
+public class CursorTarget : MonoBehaviour { }

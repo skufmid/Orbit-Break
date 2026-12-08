@@ -178,6 +178,7 @@ public partial class GameUI
         var rt = Node(name, parent);
         var img = KitImage(rt, "BTN_Default", true);
         var b = rt.gameObject.AddComponent<Button>();
+        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(onClick);
         if (!menu) b.navigation = new Navigation { mode = Navigation.Mode.None };
         Size(rt.gameObject, w, h);
@@ -206,6 +207,7 @@ public partial class GameUI
         var img = KitImage(rt, "SMALLBTN_Default", true);
         img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 140f / h;
         var b = rt.gameObject.AddComponent<Button>();
+        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(onClick);
         if (!menu) b.navigation = new Navigation { mode = Navigation.Mode.None };
         Size(rt.gameObject, w, h);

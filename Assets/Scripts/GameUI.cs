@@ -257,6 +257,7 @@ public partial class GameUI : MonoBehaviour
         var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12 - HudDrop - slot * (90 * TU + 10)), new Vector2(362 * TU, 90 * TU));
         var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // the clickable area = the visible button
         var b = rt.gameObject.AddComponent<Button>();
+        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         b.targetGraphic = hit; b.transition = Selectable.Transition.None;
         b.navigation = new Navigation { mode = Navigation.Mode.None };
         b.onClick.AddListener(onClick);

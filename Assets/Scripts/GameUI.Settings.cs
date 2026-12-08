@@ -66,6 +66,7 @@ public partial class GameUI
             var tb = At("Tab" + i, panel, MX(297 + 72.5f + i * tabStep), MY(265.5f), tabW * 376f / 296f, tabH * 156f / 76f);
             var img = KitImage(tb, "TAB_Default", true);
             var b = tb.gameObject.AddComponent<Button>();
+            tb.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
             b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(() => SelectTab(k));
             b.navigation = new Navigation { mode = Navigation.Mode.Horizontal };
             var t = UseBold(OptText(tb, names[i], 12, KitText, TextAnchor.MiddleCenter, 0.12f)); // tab names: Bold
@@ -287,6 +288,7 @@ public partial class GameUI
             var rt = In(row, on ? "On" : "Off", on ? 902.5f : 844f, row.cy, w * 196f / 118f, h * 136f / 58f);
             imgs[i] = KitImage(rt, "TOGGLE_Off", true);
             var b = rt.gameObject.AddComponent<Button>();
+            rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
             b.targetGraphic = imgs[i]; b.transition = Selectable.Transition.None;
             b.navigation = new Navigation { mode = Navigation.Mode.None };
             b.onClick.AddListener(() => { set(on); RefreshSettingsVisual(); });
@@ -401,6 +403,7 @@ public partial class GameUI
         var rimg = KitImage(rb, "SMALLBTN_Default", true);
         rimg.type = Image.Type.Sliced; rimg.pixelsPerUnitMultiplier = bm;
         var reset = rb.gameObject.AddComponent<Button>();
+        rb.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         reset.targetGraphic = rimg; reset.transition = Selectable.Transition.None;
         reset.navigation = new Navigation { mode = Navigation.Mode.Explicit };
         var rt = OptText(rb, "RESET", 10, KitText, TextAnchor.MiddleCenter, 0.15f);
@@ -437,6 +440,7 @@ public partial class GameUI
         var img = KitImage(rt, normal, true);
         img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = m;
         var b = rt.gameObject.AddComponent<Button>();
+        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         b.targetGraphic = img; b.transition = Selectable.Transition.None;
         b.navigation = new Navigation { mode = Navigation.Mode.Automatic };
         b.onClick.AddListener(onClick);

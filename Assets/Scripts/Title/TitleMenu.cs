@@ -213,6 +213,7 @@ public class TitleMenu : MonoBehaviour
         hit.sprite = square; hit.color = new Color(0f, 0f, 0f, 0f);
 
         var b = rt.gameObject.AddComponent<Button>();
+        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         b.targetGraphic = hit;
         b.transition = Selectable.Transition.None; // Update swaps the plate art: hover only while the pointer is over the button
         b.onClick.AddListener(SoundFX.UiClick);

@@ -10,7 +10,7 @@ public static class SoundFX
 
     enum Wave { Square, Saw, Triangle }
     const int Rate = 44100;
-    static AudioSource src, bgm, bgmIntro;
+    static AudioSource src, bgm, bgmIntro, wallSrc;
     static AudioClip[] guns;
     static int lastGun = -1;
     static AudioClip shoot, jump, enemyHit, waveClear, push, bomb;
@@ -23,7 +23,7 @@ public static class SoundFX
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        src = bgm = bgmIntro = null; guns = null; lastGun = -1; shoot = jump = enemyHit = waveClear = push = bomb = null;
+        src = bgm = bgmIntro = wallSrc = null; loopShot[0] = loopShot[1] = null; guns = null; lastGun = -1; shoot = jump = enemyHit = waveClear = push = bomb = null;
         files.Clear(); lastFile.Clear(); uiFrame = -1; shotLoops = null; shotLoopOn[0] = shotLoopOn[1] = false;
     }
 
@@ -116,10 +116,29 @@ public static class SoundFX
         if (bgmIntro != null) bgmIntro.volume = v;
     }
 
-    // The player's shots in flight: OB - GUN_flying loop loops while one is out, plus a second copy (ShotLoopGap later)
-    // while two or more are. Called every frame by GameManager, with 0 when not playing.
-    const float ShotLoopGap = 0.08f;
-    public static void UpdateShotLoop(int shots)
+    // Player shot sounds by distance along the cylinder surface from the player (cells round the shorter way, and height):
+    // full volume within ShotNear cells, falling linearly to silent at ShotFar; panned toward the side the shot is on, up to
+    // ShotPan at ShotPanCells (theta grows to the right on screen). Not Unity 3D audio: straight-line distance would make a
+    // shot on the far side of the cylinder sound close.
+    const float ShotNear = 3f, ShotFar = 16f, ShotPan = 0.6f, ShotPanCells = 8f;
+    static float ShotDist(float theta, float y, out float pan)
+    {
+        var p = PlayerController.Instance;
+        pan = 0f;
+        if (p == null) return 0f;
+        float along = CylMath.AngleDiff(theta, p.Theta) * CylMath.PlayRadius, dy = y - p.Y; // cells
+        pan = Mathf.Clamp(along / ShotPanCells, -1f, 1f) * ShotPan;
+        return Mathf.Sqrt(along * along + dy * dy);
+    }
+    static float ShotFade(float dist) => 1f - Mathf.Clamp01((dist - ShotNear) / (ShotFar - ShotNear));
+
+    // The player's shots in flight: OB - GUN_flying loop on up to two sources, each following one of the two nearest shots
+    // (a source keeps its shot while that stays among the nearest two). The second starts ShotLoopGap after the first.
+    // Volume and pan glide (ShotGlide per second) so a change of target never clicks. Called every frame by GameManager,
+    // with null when not playing.
+    const float ShotLoopGap = 0.08f, ShotGlide = 8f;
+    static readonly PlayerProjectile[] loopShot = new PlayerProjectile[2];
+    public static void UpdateShotLoop(List<PlayerProjectile> shots)
     {
         if (shotLoops == null)
         {
@@ -131,16 +150,40 @@ public static class SoundFX
                 s.clip = clip; s.loop = true; s.playOnAwake = false;
             }
         }
+        // the two nearest shots
+        PlayerProjectile n0 = null, n1 = null;
+        float d0 = float.MaxValue, d1 = float.MaxValue;
+        if (shots != null)
+            foreach (var pr in shots)
+            {
+                float d = ShotDist(pr.Theta, pr.Y, out _);
+                if (d < d0) { n1 = n0; d1 = d0; n0 = pr; d0 = d; } else if (d < d1) { n1 = pr; d1 = d; }
+            }
+        for (int i = 0; i < 2; i++) if (loopShot[i] != n0 && loopShot[i] != n1) loopShot[i] = null;
+        foreach (var pr in new[] { n0, n1 })
+            if (pr != null && loopShot[0] != pr && loopShot[1] != pr) loopShot[loopShot[0] == null ? 0 : 1] = pr;
+        if (loopShot[0] == null && loopShot[1] != null) { loopShot[0] = loopShot[1]; loopShot[1] = null; } // one shot: the first source
+
+        float step = ShotGlide * Time.unscaledDeltaTime;
         for (int i = 0; i < shotLoops.Length; i++)
         {
             var s = shotLoops[i];
-            s.volume = Muted ? 0f : SoundSettings.Sfx / 100f * Db(-1.6f);
-            bool on = shots > i;
-            if (on == shotLoopOn[i]) continue;
-            shotLoopOn[i] = on; // tracked here, not by isPlaying: a pending PlayDelayed must not be restarted every frame
-            if (on) s.PlayDelayed(i * ShotLoopGap); else s.Stop();
+            var pr = loopShot[i];
+            bool on = pr != null;
+            float fade = 0f, pan = s.panStereo;
+            if (on) fade = ShotFade(ShotDist(pr.Theta, pr.Y, out pan));
+            float vol = Muted ? 0f : SoundSettings.Sfx / 100f * Db(-1.6f) * fade;
+            if (on != shotLoopOn[i])
+            {
+                shotLoopOn[i] = on; // tracked here, not by isPlaying: a pending PlayDelayed must not be restarted every frame
+                if (on) { s.volume = vol; s.panStereo = pan; s.PlayDelayed(i * ShotLoopGap); } else s.Stop();
+                continue;
+            }
+            s.volume = Mathf.MoveTowards(s.volume, vol, step);
+            s.panStereo = Mathf.MoveTowards(s.panStereo, pan, step);
         }
     }
+
 
     // Recorded effects (Resources/Audio). Game sounds follow the SFX slider, footsteps FOOTSTEPS, menu sounds UI SOUND.
     // gainDb: per-event balance on top of the slider, measured (loudest 400 ms RMS) so that at the default sliders the
@@ -151,7 +194,14 @@ public static class SoundFX
     public static void PlayerJump() => PlayFile("OB - player jump", SoundSettings.Sfx, -3.4f);
     public static void PlayerLand(bool high) => PlayFile(high ? "OB - player high landing" : "OB - player landing", SoundSettings.Sfx, high ? 7.8f : -6.6f);
     public static void Footstep() => PlayFile("OB - player footstep", SoundSettings.Footsteps, 0.7f);
-    public static void WallHit() => PlayFile("OB - wall hit", SoundSettings.Sfx, 0.3f); // a player shot stopped by a wall
+    // a player shot stopped by a wall: faded and panned by distance like the flying loop, on its own source (pan is per source)
+    public static void WallHit(float theta, float y)
+    {
+        float fade = ShotFade(ShotDist(theta, y, out float pan));
+        if (wallSrc == null) { wallSrc = Source().gameObject.AddComponent<AudioSource>(); wallSrc.playOnAwake = false; }
+        wallSrc.panStereo = pan;
+        PlayFile("OB - wall hit", SoundSettings.Sfx, 0.3f, fade, wallSrc);
+    }
     public static void PlatformBreak(bool hammer) => PlayFile(hammer ? "OB - enemy hammer break" : "OB - platform break", SoundSettings.Sfx, hammer ? 2f : 0.8f);
     public static void KeyAppear() => PlayFile("OB - key appear", SoundSettings.Sfx, 5.5f) /* capped: peak -1 dBFS */;
     public static void KeyPicked() => PlayFile("OB - key pickup", SoundSettings.Sfx, 5.2f);
@@ -173,7 +223,7 @@ public static class SoundFX
     }
 
     // Plays "<name>", "<name> 2", "<name> 3"... (as many as exist), one at random, never the same one twice in a row.
-    static void PlayFile(string name, int volume, float gainDb)
+    static void PlayFile(string name, int volume, float gainDb, float scale = 1f, AudioSource on = null)
     {
         if (Muted) return;
         if (!files.TryGetValue(name, out var set))
@@ -192,7 +242,7 @@ public static class SoundFX
             if (last >= 0 && n >= last) n++; // skip the last one
         }
         lastFile[name] = n;
-        Source().PlayOneShot(set[n], volume / 100f * Db(gainDb));
+        (on != null ? on : Source()).PlayOneShot(set[n], volume / 100f * Db(gainDb) * scale);
     }
 
     public static void Jump() => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f), 8.1f); // the boss's jump

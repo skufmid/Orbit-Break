@@ -52,7 +52,7 @@ public class GameManager : MonoBehaviour
     void Update()
     {
         SoundFX.UpdateBgm(State);
-        SoundFX.UpdateShotLoop(State == GameState.Playing ? PlayerProjectile.All.Count : 0);
+        SoundFX.UpdateShotLoop(State == GameState.Playing ? PlayerProjectile.All : null);
     }
 
     public void EndGame(string reason)

@@ -74,7 +74,7 @@ public class PlayerProjectile : MonoBehaviour
         if (World.Instance != null && World.Instance.InWall(Theta, Y, GameTuning.I.WallShotMargin)) // walls stop every shot
         {
             StageController.ShotHitFx(Theta, Y, Dir, VDir, GameConstants.Hex(0xa78bfa)); // walls: purple sparks
-            SoundFX.WallHit();
+            SoundFX.WallHit(Theta, Y);
             Destroy(gameObject);
             return;
         }

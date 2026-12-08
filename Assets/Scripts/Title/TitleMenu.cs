@@ -13,7 +13,7 @@ public class TitleMenu : MonoBehaviour
     static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
 
     Sprite square;
-    TitleSettings options; // OPTIONS = the in-game settings window
+    OptionsMenu options; // OPTIONS = the in-game Options window (GameUI options-only mode)
     GameObject column; // logo + START/OPTIONS/EXIT, hidden while the options screen is open
     Image fade;
     Button startBtn, optionsBtn;
@@ -64,7 +64,7 @@ public class TitleMenu : MonoBehaviour
         SoundFX.UpdateBgm(GameState.Start); // the BGM starts on the title (full volume, also after Pause > TITLE SCREEN)
 
         if (kb == null || starting) return;
-        if (options.IsOpen) return; // the settings window handles its own keys (Esc closes it)
+        if (options.IsOpen) return; // the options screen handles its own keys (Cancel closes it)
         // keep a selection so arrow keys keep working after a mouse click on the background
         if (EventSystem.current.currentSelectedGameObject == null && (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame))
             EventSystem.current.SetSelectedGameObject(startBtn.gameObject);
@@ -158,7 +158,7 @@ public class TitleMenu : MonoBehaviour
         optionsBtn = MenuButton(col, "OPTIONS", 346, OpenOptions);
         MenuButton(col, "EXIT|menu", 448, OnExit); // "|menu": 종료 (quit), not the exit door's 출구
 
-        options = TitleSettings.Create(transform, OnOptionsClosed);
+        options = OptionsMenu.Create(root, square, OnOptionsClosed);
 
         // full-screen fade used when leaving for Main (drawn last = on top)
         fade = Node("Fade", root).gameObject.AddComponent<Image>();

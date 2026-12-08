@@ -431,6 +431,7 @@ public partial class GameUI : MonoBehaviour
 
         BuildHud(root);
         canvasRt = (RectTransform)root;
+        KeyHint.Create(canvasRt); // 1-1 control hint over the player (under the menus built after it)
         keyArrow = Rt("KeyArrow", root, Vector2.zero, Vector2.zero, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
         Label(keyArrow, "▼", 30, C(0xfbbf24), FontStyle.Bold, TextAnchor.MiddleCenter);
         keyArrow.gameObject.SetActive(false);
@@ -803,11 +804,12 @@ public partial class GameUI : MonoBehaviour
         resumeBtn = KitBtn(card, "ResumeBtn", "RESUME", TogglePause, 360, 77);
         KitBtn(card, "RestartBtn", "RESTART", Restart, 360, 77);
         KitBtn(card, "OptionsBtn", "OPTIONS", OpenSettings, 360, 77);
+        KitBtn(card, "MainMenuBtn", "MAIN MENU", MainMenu, 360, 77); // back to the title
         KitBtn(card, "ExitBtn", "EXIT|menu", ExitGame, 360, 77);
         {
-            // five equal gaps between the visible shapes: title plate, the four buttons, bottom plate.
+            // six equal gaps between the visible shapes: title plate, the five buttons, bottom plate.
             // The buttons are BTN_Default drawn whole at 77 high: 40 transparent px above and below the box, of 196.
-            float free = KitPanelSpace(660, out float tb, out _), m = 77 * 40f / 196f, g = (free - 4 * (77 - 2 * m)) / 5f;
+            float free = KitPanelSpace(660, out float tb, out _), m = 77 * 40f / 196f, g = (free - 5 * (77 - 2 * m)) / 6f;
             var crt = (RectTransform)card;
             crt.offsetMax = new Vector2(crt.offsetMax.x, -(tb + g - m));
             card.GetComponent<VerticalLayoutGroup>().spacing = g - 2 * m;

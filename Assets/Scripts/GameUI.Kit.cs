@@ -4,7 +4,7 @@ using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-// Neon UI kit (Assets/Resources/UIKit, imported by Assets/Editor/UiKitImport): sprite lookup, panel, buttons (KitUI, shared by GameUI and TitleSettings).
+// Neon UI kit (Assets/Resources/UIKit, imported by Assets/Editor/UiKitImport): sprite lookup, panel, buttons.
 // Hover (mouse) or selection (keyboard/gamepad) swaps the sprite and shows the side arrows.
 public class KitHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
 {
@@ -129,18 +129,18 @@ public class KitTextCenter : BaseMeshEffect
     }
 }
 
-public abstract partial class KitUI
+public partial class GameUI
 {
     static readonly Dictionary<string, Sprite> kitCache = new Dictionary<string, Sprite>();
-    protected static readonly Color KitText = new Color(0.75f, 0.91f, 0.98f, 1f), KitSky = new Color(0.49f, 0.83f, 0.99f, 1f);
+    static readonly Color KitText = new Color(0.75f, 0.91f, 0.98f, 1f), KitSky = new Color(0.49f, 0.83f, 0.99f, 1f);
 
-    protected static Sprite K(string name)
+    static Sprite K(string name)
     {
         if (!kitCache.TryGetValue(name, out var s) || s == null) kitCache[name] = s = Resources.Load<Sprite>("UIKit/" + name);
         return s;
     }
 
-    protected static Image KitImage(RectTransform rt, string sprite, bool raycast = false)
+    static Image KitImage(RectTransform rt, string sprite, bool raycast = false)
     {
         var i = rt.gameObject.AddComponent<Image>();
         i.sprite = K(sprite); i.raycastTarget = raycast;
@@ -149,7 +149,7 @@ public abstract partial class KitUI
 
     // Menu panel (PANEL_Menu, drawn at its own aspect) with the title plate on its top edge and the dots plate at the bottom.
     // Returns the content area: a vertical layout, children centred, give them explicit widths.
-    protected Transform KitPanel(Transform root, string name, out GameObject go, string title, float w, out float contentW)
+    Transform KitPanel(Transform root, string name, out GameObject go, string title, float w, out float contentW)
     {
         var rt = Node(name, root);
         Panel(rt, C(0x03060d, 0.78f), 0).raycastTarget = true; // dims and blocks clicks to the game
@@ -173,7 +173,7 @@ public abstract partial class KitUI
     }
 
     // Big menu button: BTN_Default, BTN_Hover on hover/selection, arrows beside it.
-    protected Button KitBtn(Transform parent, string name, string text, UnityAction onClick, float w, float h, int fontSize = 20, bool menu = true)
+    Button KitBtn(Transform parent, string name, string text, UnityAction onClick, float w, float h, int fontSize = 20, bool menu = true)
     {
         var rt = Node(name, parent);
         var img = KitImage(rt, "BTN_Default", true);
@@ -201,7 +201,7 @@ public abstract partial class KitUI
     }
 
     // Small sliced button (HUD, settings).
-    protected Button SmallBtn(Transform parent, string name, string text, UnityAction onClick, float w, float h, int fontSize = 13, bool menu = true)
+    Button SmallBtn(Transform parent, string name, string text, UnityAction onClick, float w, float h, int fontSize = 13, bool menu = true)
     {
         var rt = Node(name, parent);
         var img = KitImage(rt, "SMALLBTN_Default", true);

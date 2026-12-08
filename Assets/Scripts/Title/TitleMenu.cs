@@ -215,6 +215,7 @@ public class TitleMenu : MonoBehaviour
         hit.sprite = square; hit.color = new Color(0f, 0f, 0f, 0f);
 
         var b = rt.gameObject.AddComponent<Button>();
+        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
         b.targetGraphic = hit;
         b.transition = Selectable.Transition.None; // Update swaps the plate art: hover only while the pointer is over the button
         b.onClick.AddListener(SoundFX.UiClick);
@@ -243,6 +244,7 @@ public class TitleMenu : MonoBehaviour
         t.fontSize = 22; t.color = TextIdle; t.alignment = TextAnchor.MiddleLeft; t.raycastTarget = false;
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.gameObject.AddComponent<LetterSpacing>().spacing = 4f;
+        t.gameObject.AddComponent<KitTextCenter>(); // letters optically centred on the plate (BTN art is symmetric top/bottom)
 
         menu.Add((b, img, t, ar.gameObject));
         return b;

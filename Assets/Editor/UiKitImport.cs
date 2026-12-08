@@ -23,14 +23,23 @@ public class UiKitImport : AssetPostprocessor
         if (assetPath.StartsWith(TitleDir)) ti.spriteBorder = Vector4.zero;
         else if (n.StartsWith("ROW_")) ti.spriteBorder = new Vector4(90, 70, 90, 70);
         else if (n.StartsWith("SMALLBTN_")) ti.spriteBorder = new Vector4(70, 55, 70, 55);
+        else if (n == "CARD_Frame") ti.spriteBorder = new Vector4(60, 64, 60, 58); // copy of BOTTOM_Plate: corners + edges only, the dots stay in the (undrawn) centre
+        else if (n == "NOTICE_Bg") ti.spriteBorder = new Vector4(220, 70, 320, 70); // notice card: accents, notch and stripes stay in the corners
+        else if (n == "LTOP_Panel") ti.spriteBorder = new Vector4(60, 60, 180, 60); // HP / Enemies panel: corners and the top-right notch kept
+        else if (n == "BOSS_Fill") ti.spriteBorder = new Vector4(90, 0, 90, 0);   // boss HP fill: slanted ends kept, middle stretched
+        else if (n == "BOSS_Trail") ti.spriteBorder = new Vector4(30, 0, 30, 0);
+        else if (n.StartsWith("TUT_Space")) ti.spriteBorder = new Vector4(60, 40, 60, 40); // wide key: corners kept, stretched to its text
+        else if (n.StartsWith("KEYCAP_")) ti.spriteBorder = new Vector4(56, 56, 56, 56); // corners only: keycaps stretch wide (ESC, mouse)
+        else if (n.StartsWith("BTN_")) ti.spriteBorder = new Vector4(70, 50, 240, 50); // right border keeps the top-right notch unstretched (menus draw it Simple, so they ignore this)
         else ti.spriteBorder = Vector4.zero;
     }
 
     void OnPreprocessAsset()
     {
         if (!assetPath.StartsWith(Dir) || !(assetImporter is TrueTypeFontImporter f)) return;
-        var names = new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" };
-        if (f.fontNames != null && f.fontNames.Length == names.Length) return;
-        f.fontNames = names;
+        // A font's own fallback list (in its .meta) wins: Orbitron Black / Bold fall back to the bundled S-Core Dream 9 / 7
+        // for Korean (fallbackFontReferences, set by GUID, since both S-Core files share one family name), then OS fonts.
+        if (f.fontNames != null && f.fontNames.Length > 0) return;
+        f.fontNames = new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "NanumGothic", "Segoe UI Symbol" };
     }
 }

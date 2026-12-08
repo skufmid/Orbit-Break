@@ -28,7 +28,7 @@
       "hash": "81542a7e86292b5c4c21b1782c5af23b567f45ce"
     },
     "com.unity.ai.navigation": {
-      "version": "2.0.14",
+      "version": "2.0.15",
       "depth": 0,
       "source": "registry",
       "dependencies": {

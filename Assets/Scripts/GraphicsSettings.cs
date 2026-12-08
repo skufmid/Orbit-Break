@@ -62,6 +62,17 @@ public static class GraphicsSettings
         ApplyRate();
     }
 
+    // Options > APPLY: set all three at once (the values come from the window's pending choices).
+    public static void Apply(Vector2Int res, int fps, bool vsync)
+    {
+        bool resChanged = res != Res;
+        Res = res; Fps = fps; VSync = vsync;
+        if (!Resolutions.Contains(Res)) { Resolutions.Add(Res); SortRes(); }
+        PlayerPrefs.SetString(ResKey, Res.x + "x" + Res.y); PlayerPrefs.SetInt(FpsKey, Fps); PlayerPrefs.SetInt(VsyncKey, VSync ? 1 : 0); PlayerPrefs.Save();
+        if (resChanged) ApplyRes();
+        ApplyRate();
+    }
+
     public static void ResetAll()
     {
         PlayerPrefs.DeleteKey(ResKey); PlayerPrefs.DeleteKey(FpsKey); PlayerPrefs.DeleteKey(VsyncKey); PlayerPrefs.Save();

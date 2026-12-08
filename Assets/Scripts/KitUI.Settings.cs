@@ -1,181 +1,605 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// Settings window, built from the UI kit: GameUI opens it from the start and pause screens, TitleSettings from the title's OPTIONS,
-// so both are the same window. Tabs are rows in BuildSettings: a later tab replaces its null builder with a method that adds rows
-// via SettingsRow. OnSettingsOpened / OnSettingsClosed let the owner hide and bring back the menu it was opened from.
-public abstract partial class KitUI
+// Left/Right on a selected Options row: what it steps (a stepper's value, a slider by 5, a toggle).
+public class OptRowKeys : MonoBehaviour { public Action<int> step; }
+
+// Options window (opened from the start and pause screens), built from the UI kit to the "Options ... - In game"
+// mockups. Everything is placed in General-mockup pixels (MX/MY map them onto the panel), so the screen reads like the
+// picture. Every tab is a column of rows in the General design: rows start at y 345, 56 px apart (closer when a tab has
+// more rows), the last one is the tab's RESET. All changes are pending until APPLY; BACK discards them.
+public partial class GameUI
 {
     GameObject settingsO;
-    readonly System.Collections.Generic.List<GameObject> confirms = new System.Collections.Generic.List<GameObject>();
-    protected bool settingsOpen;
+    readonly List<GameObject> confirms = new List<GameObject>();
+    readonly List<Action> optRefresh = new List<Action>(); // re-draw each control from the pending values
+    bool settingsOpen;
     int settingsTab;
-    float setW; // content width of the settings panel
-    KitHover[] tabKH, langKH;
+    KitHover[] tabKH;
     GameObject[] tabPages;
-    Text resText, fpsText;
-    Image vsyncImg;
-    Text vsyncT;
-    Button settingsClose;
+    Selectable[] tabFirst, tabLast;  // a tab's first row (selected when it opens) and its last control
 
-    protected void BuildSettings(Transform root)
+    // pending values: loaded from the live settings when the window opens, written by APPLY
+    Lang optLang;
+    int optRes, optFps; bool optVsync;
+    int optBgm, optSfx, optUi, optSteps; bool optMuteBg;
+    int[][] optKeys;                    // KeyBindings lists per GameAction
+
+    // rebinding: the action waiting for a key, the frame it started (that frame's Enter/click is not the new key)
+    GameAction? capturing;
+    int captureFrame;
+    GameObject captureBlock;            // swallows clicks on the window while a key is being captured
+    readonly List<KeySlot> keySlots = new List<KeySlot>();
+    class KeyArt { public RectTransform rt; public Image img, icon; public Text text; }
+    class KeySlot { public GameAction action; public OptRow row; public KeyArt[] keys; public Text tag; public bool active; }
+
+    float optScale, optTitleBottom;     // mockup px -> UI units, and the title plate's visible bottom (from the panel top)
+
+    // Mockup "Options General - In game": title plate visible bottom at y 219, bottom plate visible top at y 668,
+    // panel centre at x 622.5. Positions are centres, measured from the panel's top (y) and centre (x).
+    float MX(float px) => (px - 622.5f) * optScale;
+    float MY(float px) => optTitleBottom + (px - 219f) * optScale;
+    static RectTransform At(string name, Transform parent, float x, float y, float w, float h) =>
+        Rt(name, parent, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 0.5f), new Vector2(x, -y), new Vector2(w, h));
+
+    // ---------- window ----------
+
+    void BuildSettings(Transform root)
     {
-        var card = KitPanel(root, "SettingsOverlay", out settingsO, "SETTINGS", 780, out setW);
+        KitPanel(root, "SettingsOverlay", out settingsO, "OPTIONS", 660, out _);
+        var panel = settingsO.transform.Find("Panel");
+        optScale = KitPanelSpace(660, out optTitleBottom, out _) / (668f - 219f);
 
-        string[] names = { "General", "Graphics", "Sound", "Keys" };
-        Action<Transform>[] builders = { BuildGeneralTab, BuildGraphicsTab, null, null }; // null = "Coming soon" placeholder
-        tabKH = new KitHover[names.Length]; tabPages = new GameObject[names.Length];
-
-        var tabRow = Node("Tabs", card);
-        Layout<HorizontalLayoutGroup>(tabRow.gameObject, 6, 0, 0, TextAnchor.MiddleCenter);
-        Size(tabRow.gameObject, setW, 48);
-        Pad(card, 8);
-        var pages = Node("Pages", card);
-        Size(pages.gameObject, setW, 292);
-
+        // tabs: 145 x 37 px, from x 297 to 950, centred on y 265.5
+        string[] names = { "GENERAL", "GRAPHICS", "SOUND", "CONTROLS" };
+        Action<Transform>[] builders = { BuildGeneralTab, BuildGraphicsTab, BuildSoundTab, BuildControlsTab };
+        tabKH = new KitHover[names.Length]; tabPages = new GameObject[names.Length]; tabFirst = new Selectable[names.Length]; tabLast = new Selectable[names.Length];
+        float tabW = 145 * optScale, tabH = 37 * optScale, tabStep = (950f - 297f - 4 * 145f) / 3f + 145f; // equal gaps
         for (int i = 0; i < names.Length; i++)
         {
             int k = i;
-            var tb = Node("Tab" + i, tabRow);
+            // TAB_* art: the visible tab is 296 x 76 of the 376 x 156 sprite
+            var tb = At("Tab" + i, panel, MX(297 + 72.5f + i * tabStep), MY(265.5f), tabW * 376f / 296f, tabH * 156f / 76f);
             var img = KitImage(tb, "TAB_Default", true);
             var b = tb.gameObject.AddComponent<Button>();
+            tb.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
             b.targetGraphic = img; b.transition = Selectable.Transition.None; b.onClick.AddListener(() => SelectTab(k));
-            Size(tb.gameObject, 132, 48);
-            var t = Label(tb, names[i], 13, KitText, FontStyle.Bold, TextAnchor.MiddleCenter);
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            b.navigation = new Navigation { mode = Navigation.Mode.Horizontal };
+            var t = UseBold(OptText(tb, names[i], 12, KitText, TextAnchor.MiddleCenter, 0.12f)); // tab names: Bold
             var kh = tb.gameObject.AddComponent<KitHover>();
             kh.img = img; kh.text = t; kh.selectOnHover = true;
             tabKH[i] = kh;
+        }
+        // divider under the tabs (y 306, x 290..955)
+        Panel(At("Divider", panel, MX(622.5f), MY(306), 665 * optScale, 1), C(0x38bdf8, 0.22f), 0);
 
-            var page = Node("Page" + i, pages);
-            Layout<VerticalLayoutGroup>(page.gameObject, 6, 0, 0, TextAnchor.UpperLeft, true);
-            if (builders[i] != null) builders[i](page);
-            else Size(Label(page, "Coming soon", 16, C(0x94a3b8), FontStyle.Bold, TextAnchor.MiddleCenter).gameObject, -1, 200);
+        for (int i = 0; i < names.Length; i++)
+        {
+            var page = Rt("Page" + i, panel, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            optPage = i;
+            builders[i](page);
             tabPages[i] = page.gameObject;
         }
 
-        Pad(card, 8);
-        settingsClose = KitBtn(card, "SettingsClose", "CLOSE", CloseSettings, 300, 64);
+        // BACK / APPLY: 194 x 42 px, centres x 511 / 735, y 623
+        OptButton(panel, "BackBtn", "BACK", CloseSettings, MX(511), MY(623), false);
+        var apply = OptButton(panel, "ApplyBtn", "APPLY", ApplyOptions, MX(735), MY(623), false); // like BACK: lit only on hover / selection
+        foreach (var last in tabLast) { var n = last.navigation; n.selectOnDown = apply; last.navigation = n; } // Down from a tab's RESET
+
+
+        captureBlock = Node("CaptureBlock", settingsO.transform).gameObject;
+        var blk = captureBlock.AddComponent<Image>(); blk.color = new Color(0, 0, 0, 0); blk.raycastTarget = true;
+        captureBlock.SetActive(false);
+        optKeys = KeyBindings.GetAll();
+
         settingsO.SetActive(false);
     }
 
-    // One row (ROW_Default, ROW_Hover on hover): a label on the left, a container on the right for the controls.
-    RectTransform SettingsRow(Transform page, string en)
-    {
-        var row = Node("Row", page);
-        var img = KitImage(row, "ROW_Default", true);
-        img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 164f / 44f;
-        var kh = row.gameObject.AddComponent<KitHover>();
-        kh.img = img; kh.normal = K("ROW_Default"); kh.hover = K("ROW_Hover");
-        Layout<HorizontalLayoutGroup>(row.gameObject, 10, 34, 0, TextAnchor.MiddleLeft);
-        Size(row.gameObject, -1, 44);
-        var l = Label(row, en, 13, C(0xe2e8f0), FontStyle.Bold);
-        Size(l.gameObject, -1, -1);
-        l.GetComponent<LayoutElement>().flexibleWidth = 1f;
-        var right = Node("Controls", row);
-        Layout<HorizontalLayoutGroup>(right.gameObject, 8, 0, 0, TextAnchor.MiddleRight);
-        return right;
-    }
+    // ---------- tabs ----------
 
     void BuildGeneralTab(Transform page)
     {
-        var right = SettingsRow(page, "Language");
-        string[] langs = { "English", "한국어" };
-        langKH = new KitHover[langs.Length];
-        for (int i = 0; i < langs.Length; i++)
-        {
-            int k = i;
-            var b = SmallBtn(right, "Lang" + i, langs[i], () => Loc.Set((Lang)k), 104, 34, 13);
-            langKH[i] = b.GetComponent<KitHover>();
-        }
-
-        ResetRow(page, "Reset general settings", "Reset general settings? The language goes back to English.", Loc.ResetGeneral);
-    }
-
-    // A "reset" row whose button opens an inline Yes/No box under it; Yes runs onYes.
-    void ResetRow(Transform page, string rowLabel, string question, Action onYes)
-    {
-        var right = SettingsRow(page, rowLabel);
-        var box = Node("ResetConfirm", page);
-        var rb = SmallBtn(right, "Reset", "Reset", () => box.gameObject.SetActive(true), 104, 34, 13);
-        rb.GetComponent<KitHover>().textNormal = C(0xfda4af);
-        Panel(box, C(0x1e293b, 0.55f), 10, true, C(0xf43f5e, 0.4f));
-        Layout<VerticalLayoutGroup>(box.gameObject, 8, 14, 10, TextAnchor.UpperCenter, true);
-        Label(box, question, 12, C(0xcbd5e1), FontStyle.Normal, TextAnchor.MiddleCenter);
-        var yn = Node("YesNo", box);
-        Layout<HorizontalLayoutGroup>(yn.gameObject, 10, 0, 0, TextAnchor.MiddleCenter);
-        Size(yn.gameObject, -1, 38);
-        SmallBtn(yn, "ResetYes", "Yes", () => { onYes(); box.gameObject.SetActive(false); RefreshSettingsVisual(); }, 100, 34, 13);
-        SmallBtn(yn, "ResetNo", "No", () => box.gameObject.SetActive(false), 100, 34, 13);
-        confirms.Add(box.gameObject);
-        box.gameObject.SetActive(false);
-    }
-
-    Button ArrowBtn(Transform parent, string sprite, UnityAction onClick)
-    {
-        var rt = Node("Arrow", parent);
-        var img = KitImage(rt, sprite, true);
-        var b = rt.gameObject.AddComponent<Button>();
-        b.targetGraphic = img; b.onClick.AddListener(onClick);
-        b.colors = new ColorBlock { normalColor = KitSky, highlightedColor = Color.white, pressedColor = new Color(0.6f, 0.7f, 0.8f), selectedColor = Color.white, disabledColor = Color.gray, colorMultiplier = 1f, fadeDuration = 0.08f };
-        Size(rt.gameObject, 26, 30);
-        return b;
-    }
-
-    // "< value >" stepper in a row's controls; returns the value label.
-    Text Stepper(Transform right, Action<int> step)
-    {
-        ArrowBtn(right, "ARROW_Left", () => { step(-1); RefreshSettingsVisual(); });
-        var v = Label(right, "", 13, C(0xf8fafc), FontStyle.Bold, TextAnchor.MiddleCenter);
-        Size(v.gameObject, 120, 34);
-        ArrowBtn(right, "ARROW_Right", () => { step(1); RefreshSettingsVisual(); });
-        return v;
+        var rows = new OptRows(this, page, 2);
+        var row = rows.Row("LANGUAGE", d => StepLang(d));
+        Stepper(row, () => optLang == Lang.Ko ? "한국어" : "ENGLISH", () => (int)optLang, () => Enum.GetValues(typeof(Lang)).Length, StepLang);
+        rows.Reset("RESET GENERAL SETTINGS", "Reset general settings? The language goes back to English.", () => { Loc.ResetGeneral(); optLang = Loc.Current; });
     }
 
     void BuildGraphicsTab(Transform page)
     {
-        resText = Stepper(SettingsRow(page, "Resolution"), GraphicsSettings.StepRes);
-        fpsText = Stepper(SettingsRow(page, "Frame limit (VSync off)"), GraphicsSettings.StepFps);
-
-        var right = SettingsRow(page, "VSync");
-        var tg = Node("Toggle", right);
-        vsyncImg = KitImage(tg, "TOGGLE_On", true);
-        var tb = tg.gameObject.AddComponent<Button>();
-        tb.targetGraphic = vsyncImg; tb.transition = Selectable.Transition.None;
-        tb.onClick.AddListener(() => { GraphicsSettings.SetVSync(!GraphicsSettings.VSync); RefreshSettingsVisual(); });
-        Size(tg.gameObject, 62, 42);
-        vsyncT = Label(tg, "On", 12, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter);
-
-        ResetRow(page, "Reset graphics settings", "Reset graphics settings? Resolution goes back to the display's, no frame limit, VSync on.", GraphicsSettings.ResetAll);
+        var rows = new OptRows(this, page, 4);
+        Action<int> res = d => optRes = Mathf.Clamp(optRes + d, 0, GraphicsSettings.Resolutions.Count - 1);
+        Stepper(rows.Row("RESOLUTION", res), () => { var r = GraphicsSettings.Resolutions[optRes]; return r.x + " x " + r.y; },
+            () => optRes, () => GraphicsSettings.Resolutions.Count, res);
+        Action<int> fps = d => optFps = Mathf.Clamp(optFps + d, 0, GraphicsSettings.FpsOptions.Length - 1);
+        Stepper(rows.Row("FRAME RATE", fps), () => { int f = GraphicsSettings.FpsOptions[optFps]; return f < 0 ? Loc.T("UNLIMITED") : f + " FPS"; },
+            () => optFps, () => GraphicsSettings.FpsOptions.Length, fps);
+        Toggle(rows.Row("V-SYNC", d => optVsync = d > 0), () => optVsync, v => optVsync = v);
+        rows.Reset("RESET GRAPHICS", "Reset graphics settings? Resolution goes back to the display's, no frame limit, VSync on.",
+            () => { GraphicsSettings.ResetAll(); LoadGraphicsPending(); });
     }
 
-    void SelectTab(int i) { settingsTab = i; RefreshSettingsVisual(); }
+    void BuildSoundTab(Transform page)
+    {
+        var rows = new OptRows(this, page, 6);
+        Slider(rows.Row("BGM", d => optBgm = Mathf.Clamp(optBgm + 5 * d, 0, 100)), () => optBgm, v => optBgm = v);
+        Slider(rows.Row("SFX", d => optSfx = Mathf.Clamp(optSfx + 5 * d, 0, 100)), () => optSfx, v => optSfx = v);
+        Slider(rows.Row("UI SOUND", d => optUi = Mathf.Clamp(optUi + 5 * d, 0, 100)), () => optUi, v => optUi = v);
+        Slider(rows.Row("FOOTSTEPS", d => optSteps = Mathf.Clamp(optSteps + 5 * d, 0, 100)), () => optSteps, v => optSteps = v);
+        Toggle(rows.Row("MUTE IN BACKGROUND", d => optMuteBg = d > 0), () => optMuteBg, v => optMuteBg = v);
+        rows.Reset("RESET SOUND", "Reset sound settings? Volumes go back to BGM 70, SFX 85, UI 60, footsteps 50, mute in background on.",
+            () => { SoundSettings.ResetAll(); LoadSoundPending(); });
+    }
 
-    protected virtual void OnSettingsOpened() { } // hide the menu the window was opened from
-    protected virtual void OnSettingsClosed() { } // bring it back
+    // Controls: one key slot per GameAction. Click a row (or Enter on it) and press the new key or mouse button; Esc
+    // cancels. A key already used by another action swaps with it. RESET puts back the original keys.
+    void BuildControlsTab(Transform page)
+    {
+        var rows = new OptRows(this, page, 7);
+        string[] labels = { "MOVE LEFT", "MOVE RIGHT", "JUMP", "DROP DOWN", "FIRE", "CANCEL / MENU" };
+        for (int i = 0; i < labels.Length; i++)
+        {
+            var a = (GameAction)i;
+            var row = rows.Row(labels[i], null);
+            row.rt.GetComponent<Button>().onClick.AddListener(() => BeginCapture(a));
+            KeySlotFor(row, a);
+        }
+        rows.Reset("RESET KEY BINDINGS", "Reset key bindings to the defaults?", () => { KeyBindings.ResetAll(); optKeys = KeyBindings.GetAll(); });
+    }
 
-    protected void OpenSettings()
+    // ---------- rows ----------
+
+    int optPage; // the tab being built
+
+    // A tab's column of rows, General style: centres from y 345, 56 px apart, or closer so that the last (the RESET row)
+    // sits at y 569 at most (12 px above BACK / APPLY); the frame is 42 px high, less when the rows are closer.
+    class OptRows
+    {
+        readonly GameUI ui; readonly Transform page; readonly float pitch, frameH; int next; Selectable prev;
+        public OptRows(GameUI ui, Transform page, int count)
+        {
+            this.ui = ui; this.page = page;
+            pitch = count <= 1 ? 56f : Mathf.Min(56f, (569f - 345f) / (count - 1));
+            frameH = Mathf.Min(42f, pitch - 4f);
+        }
+        float NextY() => 345f + pitch * next++;
+
+        // A selectable row: ROW_Default (an underline), ROW_Select when hovered or selected. step = Left/Right on it.
+        public OptRow Row(string label, Action<int> step)
+        {
+            float cy = NextY();
+            var r = ui.RowFrame(page, cy, frameH);
+            ui.OptLabel(r, label, 335, cy, C(0xe2eef8));
+            if (step != null) r.gameObject.AddComponent<OptRowKeys>().step = d => { step(d); ui.RefreshSettingsVisual(); };
+            Link(r.GetComponent<Selectable>());
+            return new OptRow { rt = r, cy = cy, frameH = frameH };
+        }
+
+        // The RESET row: a dim label and a small RESET button that asks first (confirm box over the page).
+        public void Reset(string label, string question, Action onYes)
+        {
+            float cy = NextY();
+            ui.OptLabel(At("ResetRow", page, ui.MX(623), ui.MY(cy), 1, 1), label, 335, cy, C(0x7f97ad));
+            Link(ui.ResetButton(page, cy, question, onYes));
+        }
+
+        void Link(Selectable s)
+        {
+            if (prev == null) ui.tabFirst[ui.optPage] = s;
+            else
+            {
+                var n = prev.navigation; n.selectOnDown = s; prev.navigation = n;
+                var m = s.navigation; m.selectOnUp = prev; s.navigation = m;
+            }
+            prev = s;
+            ui.tabLast[ui.optPage] = s;
+        }
+    }
+
+    struct OptRow { public RectTransform rt; public float cy, frameH; }
+
+    // A child of a row, placed at mockup (px, py) like everything else.
+    RectTransform In(OptRow row, string name, float px, float py, float w, float h) => In(row.rt, row.cy, name, px, py, w, h);
+    RectTransform In(RectTransform row, float rowCy, string name, float px, float py, float w, float h) =>
+        Rt(name, row, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(MX(px) - MX(623), MY(rowCy) - MY(py)), new Vector2(w, h));
+
+    // Row frame: visible 650 px wide (x 298..948), frameH high, centred on y cy. ROW art: frame 84 px high, 40 px margins.
+    RectTransform RowFrame(Transform page, float cy, float frameH)
+    {
+        float visW = 650 * optScale, visH = frameH * optScale, m = 84f / visH;
+        var row = At("Row", page, MX(623), MY(cy), visW + 80f / m, visH + 80f / m);
+        var img = KitImage(row, "ROW_Default", true);
+        img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = m;
+        var b = row.gameObject.AddComponent<Button>();
+        b.targetGraphic = img; b.transition = Selectable.Transition.None;
+        b.navigation = new Navigation { mode = Navigation.Mode.Explicit };
+        var kh = row.gameObject.AddComponent<KitHover>();
+        kh.img = img; kh.normal = K("ROW_Default"); kh.hover = K("ROW_Select"); kh.selectOnHover = true;
+        return row;
+    }
+
+    // One-line label for the Options screen: tracking, letters centred in its box.
+    Text OptText(Transform parent, string text, int size, Color col, TextAnchor align, float tracking)
+    {
+        var t = Label(parent, text, size, col, FontStyle.Bold, align);
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        if (tracking != 0f) t.gameObject.AddComponent<KitLetterSpacing>().Em = tracking;
+        t.gameObject.AddComponent<KitTextCenter>();
+        return t;
+    }
+
+    // A left-aligned option label whose text starts at mockup x px, centred on mockup y py (parent: a row centred on py).
+    Text OptLabel(RectTransform row, string text, float px, float py, Color col) =>
+        UseBold(OptText(In(row, py, "Label", px + 160, py, 320 * optScale, 12), text, 12, col, TextAnchor.MiddleLeft, 0.12f));
+
+    // ---------- controls ----------
+
+    // "< value >" with ticks under the value: one per choice (up to 5), else three (first / middle / last position).
+    void Stepper(OptRow row, Func<string> text, Func<int> index, Func<int> count, Action<int> step)
+    {
+        OptArrow(row, "ARROW_Left", 617, () => { step(-1); RefreshSettingsVisual(); });
+        OptArrow(row, "ARROW_Right", 925, () => { step(1); RefreshSettingsVisual(); });
+        var v = UseBold(OptText(In(row, "Value", 772, row.cy - 2, 220, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f));
+        var ticks = new Image[5];
+        float tw = 14 * optScale, gap = 3 * optScale;
+        for (int i = 0; i < ticks.Length; i++) ticks[i] = KitImage(In(row, "Tick" + i, 773, row.cy + 9.5f, tw, 3 * optScale), "UL_TICK_OFF");
+        optRefresh.Add(() =>
+        {
+            v.text = text();
+            int n = count(), at = index(), shown = n <= 5 ? n : 3, lit = n <= 5 ? at : at <= 0 ? 0 : at >= n - 1 ? 2 : 1;
+            float x0 = -(shown * tw + (shown - 1) * gap) / 2 + tw / 2;
+            for (int i = 0; i < ticks.Length; i++)
+            {
+                ticks[i].gameObject.SetActive(i < shown);
+                var p = ticks[i].rectTransform.anchoredPosition; p.x = MX(773) - MX(623) + x0 + i * (tw + gap); ticks[i].rectTransform.anchoredPosition = p;
+                ticks[i].sprite = K(i == lit ? "UL_TICK_ON" : "UL_TICK_OFF");
+            }
+        });
+    }
+
+    // < > arrow: ARROW art, visible triangle 12 x 14 px (26 x 34 of the 56 x 64 sprite).
+    void OptArrow(OptRow row, string sprite, float px, UnityAction onClick)
+    {
+        var rt = In(row, sprite, px, row.cy - 1, 12 * optScale * 56f / 26f, 14 * optScale * 64f / 34f);
+        var img = KitImage(rt, sprite, true);
+        var b = rt.gameObject.AddComponent<Button>();
+        b.targetGraphic = img; b.onClick.AddListener(onClick);
+        b.navigation = new Navigation { mode = Navigation.Mode.None };
+        b.colors = new ColorBlock { normalColor = KitSky, highlightedColor = Color.white, pressedColor = new Color(0.6f, 0.7f, 0.8f), selectedColor = KitSky, disabledColor = Color.gray, colorMultiplier = 1f, fadeDuration = 0.08f };
+    }
+
+    // OFF | ON: two TOGGLE boxes, 57 x 26 px each, ending at x 931; the chosen one is TOGGLE_On.
+    void Toggle(OptRow row, Func<bool> get, Action<bool> set)
+    {
+        var imgs = new Image[2]; var texts = new Text[2];
+        float w = 57 * optScale, h = 26 * optScale;
+        for (int i = 0; i < 2; i++)
+        {
+            bool on = i == 1;
+            // TOGGLE art: box 118 x 58 of the 196 x 136 sprite
+            var rt = In(row, on ? "On" : "Off", on ? 902.5f : 844f, row.cy, w * 196f / 118f, h * 136f / 58f);
+            imgs[i] = KitImage(rt, "TOGGLE_Off", true);
+            var b = rt.gameObject.AddComponent<Button>();
+            rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
+            b.targetGraphic = imgs[i]; b.transition = Selectable.Transition.None;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(() => { set(on); RefreshSettingsVisual(); });
+            texts[i] = UseBold(OptText(rt, on ? "ON" : "OFF", 10, KitText, TextAnchor.MiddleCenter, 0.12f));
+        }
+        optRefresh.Add(() =>
+        {
+            bool v = get();
+            for (int i = 0; i < 2; i++)
+            {
+                bool lit = (i == 1) == v;
+                imgs[i].sprite = K(lit ? "TOGGLE_On" : "TOGGLE_Off");
+                texts[i].color = lit ? Color.white : C(0x7f97ad);
+            }
+        });
+    }
+
+    // Volume bar: 20 segments (x 607..864, 11 x 13.6 px each), the value right-aligned at x 931. A click on segment i
+    // sets (i + 1) * 5; clicking the first one again when it is the only one lit sets 0.
+    void Slider(OptRow row, Func<int> get, Action<int> set)
+    {
+        var segs = new Image[20];
+        float sw = 11 * optScale, sh = 13.6f * optScale, pitch = (864f - 607f - 11f) / 19f;
+        for (int i = 0; i < segs.Length; i++)
+        {
+            int k = i;
+            // SLIDER_Seg art: box 20 x 24 of the 52 x 56 sprite
+            var rt = In(row, "Seg" + i, 607 + 5.5f + i * pitch, row.cy, sw * 52f / 20f, sh * 56f / 24f);
+            segs[i] = KitImage(rt, "SLIDER_Seg_Off", true);
+            var b = rt.gameObject.AddComponent<Button>();
+            b.targetGraphic = segs[i]; b.transition = Selectable.Transition.None;
+            b.navigation = new Navigation { mode = Navigation.Mode.None };
+            b.onClick.AddListener(() => { set(k == 0 && get() == 5 ? 0 : (k + 1) * 5); RefreshSettingsVisual(); });
+        }
+        var v = UseBold(OptText(In(row, "Value", 901, row.cy, 60 * optScale, 12), "", 12, C(0xe2eef8), TextAnchor.MiddleRight, 0.06f));
+        optRefresh.Add(() =>
+        {
+            int val = get();
+            for (int i = 0; i < segs.Length; i++) segs[i].sprite = K((i + 1) * 5 <= val ? "SLIDER_Seg_On" : "SLIDER_Seg_Off");
+            v.text = val.ToString();
+        });
+    }
+
+    // Key slot (UI_png_v2/Tutorial art), right edge at x 926, about 30 px high; it shows the action's first input
+    // (JUMP: its first two, e.g. SPACE  W, 6 px apart):
+    //   a letter or digit, or an arrow icon: the square key (TUT_Key)
+    //   SPACE, ESC, ENTER, ... and "PRESS A KEY": the wide key (TUT_Space), 9-sliced to the text
+    //   the left mouse button: the mouse with its left button lit (TUT_MouseLeft); right / middle: TUT_Mouse + RMB / MMB
+    // The selected row's (or the capturing) keys use the Active art.
+    void KeySlotFor(OptRow row, GameAction a)
+    {
+        var slot = new KeySlot { action = a, row = row, keys = new KeyArt[2] };
+        for (int i = 0; i < slot.keys.Length; i++)
+        {
+            var k = new KeyArt { rt = In(row, "Key" + i, 926 - 16, row.cy, 10, 10) };
+            k.img = KitImage(k.rt, "TUT_Key");
+            var ic = Rt("Icon", k.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 10);
+            k.icon = KitImage(ic, "ICON_key_left");
+            k.text = UseBold(OptText(k.rt, "", 9, C(0x7dd3fc), TextAnchor.MiddleCenter, 0.12f));
+            slot.keys[i] = k;
+        }
+        slot.tag = UseBold(OptText(In(row, "Tag", 860, row.cy, 40, 12), "", 9, C(0x7f97ad), TextAnchor.MiddleRight, 0.15f));
+        keySlots.Add(slot);
+        optRefresh.Add(() => DrawKeySlot(slot));
+    }
+
+    void DrawKeySlot(KeySlot s)
+    {
+        bool wait = capturing == s.action, on = s.active || wait;
+        var list = optKeys[(int)s.action];
+        int n = wait ? 1 : s.action == GameAction.Jump ? Mathf.Min(2, list.Length) : 1;
+        string tag = null;
+        float right = 926; // mockup px: keys are laid right to left, the last one on the right edge
+        for (int i = s.keys.Length - 1; i >= 0; i--)
+        {
+            bool shown = i < n;
+            s.keys[i].rt.gameObject.SetActive(shown);
+            if (!shown) continue;
+            string t = null;
+            float w = DrawKey(s.keys[i], s.row, wait ? int.MinValue : list[i], on, right, ref t);
+            if (t != null) tag = t;
+            right -= w + 6;
+        }
+        s.tag.text = tag ?? "";
+        var tp = s.tag.rectTransform.parent as RectTransform; // the tag ends 6 px left of the keys
+        var q = tp.anchoredPosition; q.x = MX(right - 20) - MX(623); tp.anchoredPosition = q;
+    }
+
+    // One key at right edge `right` (mockup px); code int.MinValue = "PRESS A KEY". Returns its visible width.
+    float DrawKey(KeyArt a, OptRow row, int code, bool on, float right, ref string tag)
+    {
+        bool wait = code == int.MinValue;
+        string icon = null, text = null;
+        if (wait) text = Loc.T("PRESS A KEY");
+        else KeyBindings.Describe(code, out icon, out text, out tag);
+        bool mouse = !wait && code < 0;
+        bool square = !mouse && (icon != null || (text != null && text.Length <= 2));
+        float visH = Mathf.Min(30f, row.frameH - 4f); // the key's visible height, mockup px
+        float wPx, k;                                  // visible width (mockup px); art px -> mockup px
+        Vector2 artPx;                                 // the sprite's full size, art px
+        string sprite;
+        if (mouse)
+        {
+            bool left = code == KeyBindings.MouseLeft;
+            sprite = left ? "TUT_MouseLeft" : "TUT_Mouse";
+            if (left) tag = null; // the lit left button says it
+            float h = Mathf.Min(visH * 1.15f, row.frameH); k = h / 136f; wPx = 92 * k; artPx = new Vector2(132, 176);
+            a.img.type = Image.Type.Simple;
+        }
+        else if (square)
+        {
+            sprite = on ? "TUT_KeyActive" : "TUT_Key";
+            k = visH / (on ? 91f : 90f); wPx = visH; artPx = on ? new Vector2(139, 139) : new Vector2(128, 128);
+            a.img.type = Image.Type.Simple;
+        }
+        else
+        {
+            sprite = on ? "TUT_SpaceActive" : "TUT_Space";
+            k = visH / (on ? 99f : 98f); wPx = Mathf.Max(54, 22 + text.Length * 8.5f);
+            float margin = on ? 48 : 38; // art px around the visible key, both sides together
+            artPx = new Vector2(wPx / k + margin, on ? 147 : 136);
+            a.img.type = Image.Type.Sliced; a.img.pixelsPerUnitMultiplier = 1f / (k * optScale);
+        }
+        a.img.sprite = K(sprite);
+        a.rt.sizeDelta = artPx * k * optScale;
+        var p = a.rt.anchoredPosition; p.x = MX(right - wPx / 2) - MX(623); a.rt.anchoredPosition = p;
+
+        bool showIcon = icon != null && !mouse;
+        a.icon.gameObject.SetActive(showIcon);
+        if (showIcon)
+        {
+            a.icon.sprite = K(icon); a.icon.color = on ? Color.white : C(0x7dd3fc);
+            a.icon.rectTransform.sizeDelta = Vector2.one * visH * 0.75f * optScale;
+        }
+        a.text.gameObject.SetActive(!showIcon && !mouse);
+        a.text.text = text ?? "";
+        a.text.color = on ? Color.white : C(0x7dd3fc);
+        return wPx;
+    }
+
+    void BeginCapture(GameAction a)
+    {
+        capturing = a; captureFrame = Time.frameCount;
+        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = false; // arrow keys are candidates now
+        captureBlock.SetActive(true);
+        RefreshSettingsVisual();
+    }
+
+    void EndCapture()
+    {
+        if (capturing == null) return;
+        capturing = null;
+        if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = true;
+        captureBlock.SetActive(false);
+        RefreshSettingsVisual();
+    }
+
+    // The new input for action a (pending): it replaces a's list; an action that had it gets a's old list (swap).
+    void AssignKey(GameAction a, int code)
+    {
+        var old = optKeys[(int)a];
+        for (int b = 0; b < optKeys.Length; b++)
+            if (b != (int)a && Array.IndexOf(optKeys[b], code) >= 0) optKeys[b] = old;
+        optKeys[(int)a] = new[] { code };
+    }
+
+    // RESET: SMALLBTN visible 116 x 28 px centred on x 874; opens a Yes/No box over the page.
+    Selectable ResetButton(Transform page, float cy, string question, Action onYes)
+    {
+        float bw = 116 * optScale, bh = 28 * optScale, bm = 62f / bh; // SMALLBTN: box 62 px high, 39 px margins
+        var rb = At("ResetBtn", page, MX(874), MY(cy), bw + 78f / bm, bh + 78f / bm);
+        var rimg = KitImage(rb, "SMALLBTN_Default", true);
+        rimg.type = Image.Type.Sliced; rimg.pixelsPerUnitMultiplier = bm;
+        var reset = rb.gameObject.AddComponent<Button>();
+        rb.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
+        reset.targetGraphic = rimg; reset.transition = Selectable.Transition.None;
+        reset.navigation = new Navigation { mode = Navigation.Mode.Explicit };
+        var rt = OptText(rb, "RESET", 10, KitText, TextAnchor.MiddleCenter, 0.15f);
+        var rkh = rb.gameObject.AddComponent<KitHover>();
+        rkh.img = rimg; rkh.normal = K("SMALLBTN_Default"); rkh.hover = K("SMALLBTN_Hover"); rkh.text = rt;
+        rkh.textNormal = KitText; rkh.textHover = Color.white; rkh.selectOnHover = true;
+
+        var box = At("ResetConfirm", page, 0, MY(cy + 70), 560 * optScale, 100 * optScale);
+        box.gameObject.AddComponent<Canvas>().overrideSorting = true; // over the rows below it
+        box.gameObject.GetComponent<Canvas>().sortingOrder = 5;
+        box.gameObject.AddComponent<GraphicRaycaster>();
+        Panel(box, C(0x0a1a2a, 0.97f), 8, true, C(0xf43f5e, 0.4f));
+        Layout<VerticalLayoutGroup>(box.gameObject, 8, 14, 10, TextAnchor.MiddleCenter, true);
+        UseBold(Label(box, question, 12, C(0xcbd5e1), FontStyle.Normal, TextAnchor.MiddleCenter));
+        var yn = Node("YesNo", box);
+        Layout<HorizontalLayoutGroup>(yn.gameObject, 10, 0, 0, TextAnchor.MiddleCenter);
+        Size(yn.gameObject, -1, 34);
+        var go = box.gameObject;
+        SmallBtn(yn, "ResetYes", "Yes", () => { onYes(); go.SetActive(false); RefreshSettingsVisual(); }, 100, 34, 13);
+        SmallBtn(yn, "ResetNo", "No", () => go.SetActive(false), 100, 34, 13);
+        confirms.Add(go);
+        go.SetActive(false);
+        reset.onClick.AddListener(() => go.SetActive(true));
+        return reset;
+    }
+
+    // BACK / APPLY: the kit button 9-sliced to a visible 194 x 42 px; APPLY uses the filled BTN_Primary.
+    Button OptButton(Transform panel, string name, string text, UnityAction onClick, float x, float y, bool primary)
+    {
+        float visW = 194 * optScale, visH = 42 * optScale;
+        string normal = primary ? "BTN_Primary" : "BTN_Default";
+        float boxPx = primary ? 119f : 118f, marginPx = primary ? 40f : 39f, m = boxPx / visH; // sprite box height / margin, in px
+        var rt = At(name, panel, x, y, visW + 2 * marginPx / m, visH + 2 * marginPx / m);
+        var img = KitImage(rt, normal, true);
+        img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = m;
+        var b = rt.gameObject.AddComponent<Button>();
+        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
+        b.targetGraphic = img; b.transition = Selectable.Transition.None;
+        b.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+        b.onClick.AddListener(onClick);
+        var t = OptText(rt, text, 14, primary ? Color.white : KitText, TextAnchor.MiddleCenter, 0.15f);
+        var kh = rt.gameObject.AddComponent<KitHover>();
+        kh.img = img; kh.normal = K(normal); kh.hover = K("BTN_Hover"); kh.text = t;
+        kh.textNormal = primary ? Color.white : KitText; kh.textHover = Color.white; kh.selectOnHover = true;
+        return b;
+    }
+
+    // ---------- pending values ----------
+
+    void StepLang(int d)
+    {
+        int n = Enum.GetValues(typeof(Lang)).Length;
+        optLang = (Lang)(((int)optLang + d + n) % n);
+    }
+
+    void LoadGraphicsPending()
+    {
+        optRes = Mathf.Max(0, GraphicsSettings.Resolutions.IndexOf(GraphicsSettings.Res));
+        optFps = Mathf.Max(0, Array.IndexOf(GraphicsSettings.FpsOptions, GraphicsSettings.Fps));
+        optVsync = GraphicsSettings.VSync;
+    }
+
+    void LoadSoundPending()
+    {
+        optBgm = SoundSettings.Bgm; optSfx = SoundSettings.Sfx; optUi = SoundSettings.Ui; optSteps = SoundSettings.Footsteps;
+        optMuteBg = SoundSettings.MuteInBackground;
+    }
+
+    // APPLY: commit every tab's pending values (the window stays open).
+    void ApplyOptions()
+    {
+        if (GraphicsSettings.Resolutions.Count > 0)
+            GraphicsSettings.Apply(GraphicsSettings.Resolutions[optRes], GraphicsSettings.FpsOptions[optFps], optVsync);
+        SoundSettings.Set(optBgm, optSfx, optUi, optSteps, optMuteBg);
+        KeyBindings.Set(optKeys);
+        if (optLang != Loc.Current) Loc.Set(optLang); // Loc.Changed -> RefreshLoc re-translates everything
+        RefreshSettingsVisual();
+    }
+
+    // Every frame while the window is open. Returns true while a key is being captured (that input is used up here).
+    bool OptionsUpdate(Keyboard kb)
+    {
+        var sel = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        foreach (var s in keySlots) // the selected row's key turns Active
+        {
+            bool act = capturing == s.action || (sel != null && sel == s.row.rt.gameObject);
+            if (act != s.active) { s.active = act; DrawKeySlot(s); }
+        }
+        if (capturing != null)
+        {
+            if (Time.frameCount > captureFrame)
+            {
+                var code = KeyBindings.PressedNow(out bool cancel);
+                if (cancel) EndCapture();
+                else if (code != null) { AssignKey(capturing.Value, code.Value); EndCapture(); }
+            }
+            return true;
+        }
+        // Left/Right on a selected row step it
+        var keys = sel != null ? sel.GetComponent<OptRowKeys>() : null;
+        if (kb != null && keys != null && keys.step != null)
+        {
+            if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame) keys.step(-1);
+            else if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame) keys.step(1);
+        }
+        return false;
+    }
+
+    void SelectTab(int i)
+    {
+        EndCapture();
+        settingsTab = i;
+        foreach (var c in confirms) c.SetActive(false);
+        RefreshSettingsVisual();
+        if (EventSystem.current != null && tabFirst[i] != null) EventSystem.current.SetSelectedGameObject(tabFirst[i].gameObject);
+    }
+
+    void OpenSettings()
     {
         settingsOpen = true;
-        OnSettingsOpened(); // the settings window replaces the menu it was opened from
+        if (!optionsOnly) { startO.SetActive(false); pauseO.SetActive(false); } // the settings window replaces the menu it was opened from
         settingsO.SetActive(true);
-        foreach (var c in confirms) c.SetActive(false);
+        optLang = Loc.Current; LoadGraphicsPending(); LoadSoundPending(); optKeys = KeyBindings.GetAll(); // pending changes start from the live settings
         SelectTab(0);
-        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(settingsClose.gameObject);
     }
 
-    protected void CloseSettings()
+    void CloseSettings()
     {
         if (!settingsOpen) return;
+        EndCapture();
         settingsOpen = false;
         settingsO.SetActive(false);
-        OnSettingsClosed();
+        if (optionsOnly) { onOptionsClosed?.Invoke(); return; }
+        startO.SetActive(shown == GameState.Start); pauseO.SetActive(shown == GameState.Paused);
+        SelectFirst();
+        if (player != null) player.HoldFire = true; // a click that closed the window must not fire the first shot
     }
 
-    protected void RefreshSettingsVisual()
+    void RefreshSettingsVisual()
     {
         for (int i = 0; i < tabPages.Length; i++)
         {
@@ -186,16 +610,20 @@ public abstract partial class KitUI
             kh.Refresh();
             tabPages[i].SetActive(on);
         }
-        resText.text = GraphicsSettings.Res.x + " x " + GraphicsSettings.Res.y;
-        fpsText.text = GraphicsSettings.Fps < 0 ? Loc.T("Unlimited") : GraphicsSettings.Fps.ToString();
-        vsyncImg.sprite = K(GraphicsSettings.VSync ? "TOGGLE_On" : "TOGGLE_Off");
-        vsyncT.text = Loc.T(GraphicsSettings.VSync ? "On" : "Off");
-        for (int i = 0; i < langKH.Length; i++)
+        foreach (var r in optRefresh) r();
+    }
+
+    // Language changed (or reset): re-apply every translated text.
+    void RefreshLoc()
+    {
+        foreach (var (t, ko) in tr) if (t != null && Loc.Has(ko)) t.text = Loc.T(ko);
+        if (!optionsOnly) // the Title's options window has no HUD or game texts
         {
-            bool on = (int)Loc.Current == i;
-            langKH[i].normal = K(on ? "SMALLBTN_Hover" : "SMALLBTN_Default");
-            langKH[i].textNormal = on ? Color.white : KitText;
-            langKH[i].Refresh();
+        PlaceStageDivider(); // "STAGE" changed width with the language
+        shownNotice = (StageController.Notice)(-1); // Update redraws the notice in the new language
+        if (gm != null && gm.State == GameState.GameOver && lastReason != null) finalReason.text = Loc.T(lastReason);
+        if (debugStageT != null) ShiftDebugStage(0);
         }
+        RefreshSettingsVisual();
     }
 }

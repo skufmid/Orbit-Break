@@ -3,7 +3,7 @@ using UnityEngine;
 
 // The title-screen player. Spawns the game's own Prefabs/Player (same model, suit materials, glow) and drives its Legacy
 // Animation clips itself; PlayerController is not involved at all. Idle is the resting state (slowly looking around); every
-// few seconds one action - Shoot, Reload, Inspect or the self-hit sequence, never the same twice in a row - plays and the
+// few seconds one action - Reload, Inspect or the self-hit sequence, never the same twice in a row - plays and the
 // character returns to Idle. The character stays on its home spot (same ring maths as the game, CylMath).
 public class TitleCharacter : MonoBehaviour
 {
@@ -13,16 +13,15 @@ public class TitleCharacter : MonoBehaviour
     [Tooltip("타이틀이 뜬 뒤 첫 동작까지")] public float FirstActionDelay = 2f;
     [Tooltip("한 동작이 끝난 뒤 가만히 서 있는 시간(초). 이 범위에서 무작위")] public float MinGap = 2f, MaxGap = 4f;
 
-    [Header("Shoot")]
+    [Header("Shoot (self-hit sequence)")]
     [Tooltip("Shoot 클립이 이 비율만큼 재생됐을 때 발사")] [Range(0f, 1f)] public float FireAtClipFraction = 0.3f;
-    [Range(0f, 1f)] public float DoubleShotChance = 0.4f;
 
     [Header("Idle look-around")]
     public float LookYaw = 16f;
     public float TurnTime = 0.32f;
 
     [Header("Title-only motions (Reload, Inspect, SelfHit_*) - assigned by 'Orbit Breaker/Rebuild Title Scene'")]
-    [Tooltip("Assets/Title/Animations 의 Legacy 클립들. 비어 있으면 Shoot만 나옵니다.")] public AnimationClip[] ExtraClips;
+    [Tooltip("Assets/Title/Animations 의 Legacy 클립들. 비어 있으면 Idle만 나옵니다.")] public AnimationClip[] ExtraClips;
     [Tooltip("새 모션(Reload, Inspect, SelfHit_*)의 재생 배속. 1 = 만든 그대로, 클수록 빠름")] [Range(0.5f, 2f)] public float ExtraClipSpeed = 1.3f;
 
     [Header("Self-hit sequence")]
@@ -40,7 +39,7 @@ public class TitleCharacter : MonoBehaviour
     bool busy;                 // an action is running: no look-around
     bool faceRight;            // turn target (default: facing the menu, left)
     float faceT, lookYaw, lookVel, lookTarget, nextLook;
-    enum Act { Shoot, Reload, Inspect, SelfHit }
+    enum Act { Reload, Inspect, SelfHit }
     Act? last;
     Transform flashRoot; Light flashLight; Material flashCoreMat, flashHaloMat;
     Coroutine flashCo;
@@ -89,7 +88,7 @@ public class TitleCharacter : MonoBehaviour
             case Act.Reload: return Has("Reload");
             case Act.Inspect: return Has("Inspect");
             case Act.SelfHit: return Has("SelfHit_Reaction") && Has("SelfHit_Pain") && Has("SelfHit_LookAround");
-            default: return true;
+            default: return false;
         }
     }
 
@@ -137,15 +136,16 @@ public class TitleCharacter : MonoBehaviour
         yield return new WaitForSeconds(FirstActionDelay);
         while (true)
         {
-            var act = Pick();
+            var pick = Pick();
+            if (!pick.HasValue) yield break; // no action clips at all: stay in Idle (look-around keeps running)
+            var act = pick.Value;
             last = act;
             busy = true;
             switch (act)
             {
                 case Act.Reload: yield return ClipAct("Reload"); break;
                 case Act.Inspect: yield return ClipAct("Inspect"); break;
-                case Act.SelfHit: yield return SelfHitSequence(); break;
-                default: yield return ShootShots(); break;
+                default: yield return SelfHitSequence(); break;
             }
             Fade("Idle", 0.25f);
             SetFace(false);
@@ -156,9 +156,9 @@ public class TitleCharacter : MonoBehaviour
         }
     }
 
-    Act Pick()
+    Act? Pick()
     {
-        // Shoot, Reload and Inspect are the weapon-handling moves, so they are a little more likely; the previous action is
+        // Reload and Inspect are the weapon-handling moves, so they are a little more likely; the previous action is
         // never repeated, and a move whose clips are missing is simply left out.
         var pool = new System.Collections.Generic.List<Act>();
         foreach (Act a in System.Enum.GetValues(typeof(Act)))
@@ -166,30 +166,14 @@ public class TitleCharacter : MonoBehaviour
             if (last.HasValue && a == last.Value) continue;
             if (!Available(a)) continue;
             pool.Add(a);
-            if (a == Act.Shoot || a == Act.Reload || a == Act.Inspect) pool.Add(a);
+            if (a == Act.Reload || a == Act.Inspect) pool.Add(a);
         }
-        if (pool.Count == 0) return Act.Shoot; // only Shoot exists (the extra clips are missing): repeat it
+        if (pool.Count == 0) // only one move has its clips: repeat it (or none at all: null)
+            return last.HasValue && Available(last.Value) ? last : (Act?)null;
         return pool[Random.Range(0, pool.Count)];
     }
 
     // ---------- actions ----------
-
-    IEnumerator ShootShots()
-    {
-        SetFace(true); // aim away from the menu, towards the right edge
-        yield return WaitTurn();
-        yield return new WaitForSeconds(0.15f);
-        int shots = Random.value < DoubleShotChance ? 2 : 1;
-        for (int i = 0; i < shots; i++)
-        {
-            Fade("Shoot", 0.06f, true);
-            float len = anim["Shoot"].length;
-            yield return new WaitForSeconds(len * FireAtClipFraction);
-            FireShot();
-            yield return new WaitForSeconds(Mathf.Max(0.35f, len * (1f - FireAtClipFraction)) + (i < shots - 1 ? 0.2f : 0f));
-        }
-        yield return new WaitForSeconds(0.45f); // hold the aim for a beat
-    }
 
     // One full pass of a title-only clip. Its first and last pose are the Idle pose, and it ends 0.25 s early so the
     // Director's fade back to Idle overlaps the end (no freezing on the last frame).
@@ -250,15 +234,6 @@ public class TitleCharacter : MonoBehaviour
         var b = gun.bounds;
         Vector3 f = body.forward; f.y = 0f; f.Normalize();
         return b.center + f * (Mathf.Abs(f.x) * b.extents.x + Mathf.Abs(f.z) * b.extents.z);
-    }
-
-    void FireShot()
-    {
-        float theta = XOff / CylMath.PlayRadius;
-        int dir = faceRight ? 1 : -1;
-        TitleShot.Fire(theta, YOff, dir, MuzzleWorld());
-        if (flashCo != null) StopCoroutine(flashCo);
-        flashCo = StartCoroutine(MuzzleFlash());
     }
 
     // A shot that goes all the way round the tower and ends 0.3 units behind the shooter's back. Returns its flight time.

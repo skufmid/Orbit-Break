@@ -1,0 +1,27 @@
+fileFormatVersion: 2
+guid: 3ec694b0ed1dd1d4ca2498761557c955
+TrueTypeFontImporter:
+  externalObjects: {}
+  serializedVersion: 4
+  fontSize: 16
+  forceTextureCase: -2
+  characterSpacing: 0
+  characterPadding: 1
+  includeFontData: 1
+  fontNames:
+  - S-Core Dream
+  - Malgun Gothic
+  - Apple SD Gothic Neo
+  - Noto Sans CJK KR
+  - NanumGothic
+  - Segoe UI Symbol
+  fallbackFontReferences:
+  - {fileID: 12800000, guid: 9c01d67b2faf6fa4eaf5b1b8ae79f953, type: 3}
+  customCharacters: 
+  fontRenderingMode: 0
+  ascentCalculationMode: 1
+  useLegacyBoundsCalculation: 0
+  shouldRoundAdvanceValue: 1
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

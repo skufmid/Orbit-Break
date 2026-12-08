@@ -503,7 +503,7 @@ public partial class GameUI : MonoBehaviour
         cap.horizontalOverflow = HorizontalWrapMode.Overflow;
         cap.gameObject.AddComponent<KitLetterSpacing>().Em = 0.3f;
         cap.gameObject.AddComponent<KitTextCenter>();
-        stageT = Label(part("StageValue", 374, H / 2, 250, 50), "1 - 1", 25, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleCenter);
+        stageT = Label(part("StageValue", 374, H / 2, 250, 50), "1 - 1", 20, C(0xe0f2fe), FontStyle.Bold, TextAnchor.MiddleCenter);
         stageT.horizontalOverflow = HorizontalWrapMode.Overflow;
         stageT.gameObject.AddComponent<KitLetterSpacing>().Em = 0.06f;
         stageT.gameObject.AddComponent<KitTextCenter>().fitWidth = true; // "2 - 5 BOSS" shrinks to fit
@@ -862,7 +862,7 @@ public partial class GameUI : MonoBehaviour
         var line = Node("Line", rt);
         Layout<HorizontalLayoutGroup>(line.gameObject, 20, 0, 0, TextAnchor.MiddleLeft);
         UseBold(CapLabel(line, "STAGE", 12, C(0x94a3b8), 0.2f));
-        return CapLabel(line, "1 - 1", 26, C(0xf8fafc), 0.06f);
+        return CapLabel(line, "1 - 1", 21, C(0xf8fafc), 0.06f);
     }
 
     // One-line label whose layout box is exactly its cap height, letters centred in it: stacked in a layout, the gaps

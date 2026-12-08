@@ -242,7 +242,7 @@ public static class SoundFX
     public static void WallHit(float theta, float y) => PlayFileAt("OB - wall hit", SoundSettings.Sfx, 0.3f, theta, y); // a player shot stopped by a wall
     public static void PlatformBreak(bool hammer, float theta, float y) => PlayFileAt(hammer ? "OB - enemy hammer break" : "OB - platform break", SoundSettings.Sfx, hammer ? 2f : 0.8f, theta, y);
     public static void KeyAppear(float theta, float y) => PlayFileAt("OB - key appear", SoundSettings.Sfx, 5.5f /* capped: peak -1 dBFS */, theta, y, CueFloor);
-    public static void KeyPicked() => PlayFile("OB - key pickup", SoundSettings.Sfx, 5.2f);
+    public static void KeyPicked() => PlayFile("OB - key pickup", SoundSettings.Sfx, 2.2f);
     public static void DoorOpen(float theta, float y) => PlayFileAt("OB - door open", SoundSettings.Sfx, 5.8f, theta, y, CueFloor); // at the exit door: tells where it is
     public static void Teleport() => PlayFile("OB - teleport", SoundSettings.Sfx, 1.9f);
     public static void DoorLocked() => PlayFile("OB - UI locked", SoundSettings.Ui, 7.6f); // walked up to the exit before the key

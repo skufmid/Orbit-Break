@@ -770,14 +770,19 @@ public partial class GameUI : MonoBehaviour
         // Four equal gaps: title plate -> cause card -> results -> TRY AGAIN -> bottom plate, measured between the visible
         // shapes (the plate/button sprites have transparent margins, in sprite px: TITLE_Plate 42 below its box in 240,
         // BOTTOM_Plate 39 above in 144, BTN 40 above and below in 196 at the 2.45 slice used here).
-        const float CauseH = 84, ResultsH = 94, BtnH = 80, BtnSlice = 2.45f;
+        // cards: 18 above the caption caps (11) and under the text; result cards: 16 gap, then the stage number (21);
+        // the cause card: a wider 22 gap, then the reason (16). Heights are exactly that, so the screen's equal gaps
+        // are measured between the visible cards.
+        const float Cap = KitTextCenter.CapHeight, CardPad = 18, ResultGap = 16, CauseGap = 22;
+        const float ResultsH = 2 * CardPad + 11 * Cap + ResultGap + 21 * Cap, CauseH = 2 * CardPad + 11 * Cap + CauseGap + 16 * Cap;
+        const float BtnH = 80, BtnSlice = 2.45f;
         float btnM = 40f / BtnSlice;
         float gap = (KitPanelSpace(660, out float titleBottom, out _) - CauseH - ResultsH - (BtnH - 2 * btnM)) / 4f;
         cardRt.offsetMin = new Vector2((660 - cw) / 2, cardRt.offsetMin.y); cardRt.offsetMax = new Vector2(-(660 - cw) / 2, -(titleBottom + gap));
         var cause = InfoCard(card, "Cause");
         // card text: every label's box is exactly its cap height and its letters are centred in it (KitTextCenter), and the
         // block is centred in the card, so the space above the caption equals the space below the reason
-        Layout<VerticalLayoutGroup>(cause.gameObject, 10, 18, 16, TextAnchor.MiddleLeft, true);
+        Layout<VerticalLayoutGroup>(cause.gameObject, (int)CauseGap, 18, (int)CardPad, TextAnchor.MiddleLeft, true);
         Size(cause.gameObject, cw, CauseH);
         Caption(cause, "CAUSE OF DEATH");
         // always one line: size 16 with a touch of tracking; a longer reason is scaled down to the card width (fitWidth)

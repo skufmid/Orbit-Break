@@ -575,15 +575,16 @@ public partial class GameUI : MonoBehaviour
         return i;
     }
 
-    // Enemies left, under the battery where the Enemies panel was: one head (LTOP_EnemyAlive, grey LTOP_EnemyDefeated
-    // at 0) and "× N". A 49.6-unit row 10 units under the battery, its left edge level with the battery's; the head's
-    // visible art (95 x 100 of 112 px, from 9, 5) 39.5 units tall (0.8 of the row), the count 6 units after it.
+    // Enemies left, under the battery where the Enemies panel was: one head (HUD_EnemyAlive, grey HUD_EnemyDefeated at
+    // 0: the Ltop heads with a thin #3E9FD0 outline baked in) and "× N". A 49.6-unit row 10 units under the
+    // battery, its left edge level with the battery's; the head's visible art (95 x 100 of 112 px, from 9, 5)
+    // 39.5 units tall (0.8 of the row), the count 6 units after it.
     void BuildEnemyCount(Transform root)
     {
         float cy = HpTop + PanelH * HU + 10 + PanelH * HU / 2, x0 = 16, k = PanelH * HU * 86f / 108f / 100f;
         var rt = Rt("EnemyCount", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
         enemyCount = rt.gameObject;
-        enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 9 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "LTOP_EnemyAlive");
+        enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 9 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "HUD_EnemyAlive");
         enemyCountT = UseBold(Label(Rt("Count", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(x0 + 95 * k + 6, -cy), new Vector2(200, 40)),
             "", 22, C(0xbae6fd), FontStyle.Bold, TextAnchor.MiddleLeft));
         enemyCountT.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -594,7 +595,7 @@ public partial class GameUI : MonoBehaviour
     {
         if (left == shownLeft) return;
         shownLeft = left;
-        enemyHead.sprite = K(left > 0 ? "LTOP_EnemyAlive" : "LTOP_EnemyDefeated");
+        enemyHead.sprite = K(left > 0 ? "HUD_EnemyAlive" : "HUD_EnemyDefeated");
         enemyCountT.text = "× " + left;
     }
 

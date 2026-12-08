@@ -576,7 +576,7 @@ public partial class GameUI : MonoBehaviour
     }
 
     // Enemies left, under the battery where the Enemies panel was: one head (HUD_EnemyAlive, grey HUD_EnemyDefeated at
-    // 0: the Ltop heads with a thin #3E9FD0 outline baked in) and "× N". A 49.6-unit row 10 units under the
+    // 0: the Ltop heads with a thin (2.2 px) #3E9FD0 outline baked in) and "× N". A 49.6-unit row 10 units under the
     // battery, its left edge level with the battery's; the head's visible art (95 x 100 of 112 px, from 9, 5)
     // 39.5 units tall (0.8 of the row), the count 6 units after it.
     void BuildEnemyCount(Transform root)

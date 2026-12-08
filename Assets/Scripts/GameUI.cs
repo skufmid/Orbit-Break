@@ -156,7 +156,7 @@ public partial class GameUI : MonoBehaviour
             string b = n == StageController.Notice.Heart ? sc.BannerText : null; // the heart message keeps the old banner
             if (banner.activeSelf != (b != null)) banner.SetActive(b != null);
             if (b != null && bannerT.text != b) bannerT.text = b;
-            ShowNotice(n);
+            ShowNotice(gm.State == GameState.Playing ? n : StageController.Notice.None); // no notice over menus / end screens
         }
         // damage flash: full for ~0.16s, then fades out
         flashT -= Time.unscaledDeltaTime;

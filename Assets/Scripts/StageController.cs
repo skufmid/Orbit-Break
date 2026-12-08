@@ -30,7 +30,8 @@ public partial class StageController : MonoBehaviour
         : KeyState == KeyStage.Appeared ? Loc.T("Key appeared! Grab it to open the door.") : null;
     // the HUD notice for the same moments (GameUI draws Locked / ExitOpen / KeyAppeared as the notice card, Heart as a banner)
     public enum Notice { None, Heart, Locked, ExitOpen, KeyAppeared }
-    public Notice CurrentNotice => heartTimer > 0f ? Notice.Heart : lockedMsgTimer > 0f ? Notice.Locked : ExitOpen ? Notice.ExitOpen
+    public Notice CurrentNotice => heartTimer > 0f ? Notice.Heart : lockedMsgTimer > 0f ? Notice.Locked
+        : ExitOpen ? (doorWalk || teleportTimer > 0f ? Notice.None : Notice.ExitOpen) // the player reached the door: done
         : KeyState == KeyStage.Appeared ? Notice.KeyAppeared : Notice.None;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
     float lockedMsgTimer;           // > 0: "locked door" banner showing (set when the player walks up to the locked door)

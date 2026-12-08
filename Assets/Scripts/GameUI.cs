@@ -33,7 +33,7 @@ public partial class GameUI : MonoBehaviour
     Image[] hpOn;   // HP cells: the lit cell over its empty one
     GameObject enemyCount; // under the battery: an enemy head and "× N" enemies left
     Image enemyHead;
-    Text enemyCountT;
+    Text enemyCountT, enemyCrossT; // the number and the "×" between the head and it
     int shownLeft = -1;
     int hpPer;
     Button startBtn, resumeBtn;
@@ -577,18 +577,29 @@ public partial class GameUI : MonoBehaviour
 
     // Enemies left, under the battery where the Enemies panel was: one head (HUD_EnemyAlive, grey HUD_EnemyDefeated at
     // 0: the Ltop heads with a thin (2.2 px) #3E9FD0 outline baked in) and "× N". A 49.6-unit row 10 units under the
-    // battery, its left edge level with the battery's; the head's visible art (95 x 100 of 112 px, from 9, 5)
-    // 39.5 units tall (0.8 of the row), the count 6 units after it.
+    // battery, spanning the battery body: the head's outline (from x 7 of 112 px) at the body's left edge, the
+    // count's ink ending at its right edge (before the nub), the "×" midway (equal gaps to the head and the
+    // number). The head's art (100 of 112 px tall, from y 5) is
+    // 39.5 units tall (0.8 of the row).
+    const float HeadK = PanelH * HU * 86f / 108f / 100f; // UI units per head art px
+
     void BuildEnemyCount(Transform root)
     {
-        float cy = HpTop + PanelH * HU + 10 + PanelH * HU / 2, x0 = 16, k = PanelH * HU * 86f / 108f / 100f;
+        float cy = HpTop + PanelH * HU + 10 + PanelH * HU / 2, x0 = 16, k = HeadK;
         var rt = Rt("EnemyCount", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
         enemyCount = rt.gameObject;
-        enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 9 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "HUD_EnemyAlive");
-        enemyCountT = UseBold(Label(Rt("Count", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(x0 + 95 * k + 6, -cy), new Vector2(200, 40)),
-            "", 22, C(0xbae6fd), FontStyle.Bold, TextAnchor.MiddleLeft));
-        enemyCountT.horizontalOverflow = HorizontalWrapMode.Overflow;
-        enemyCountT.gameObject.AddComponent<KitTextCenter>();
+        enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 7 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "HUD_EnemyAlive");
+        enemyCountT = CountLabel(rt, "Count", "", cy);
+        enemyCrossT = CountLabel(rt, "Cross", "×", cy);
+    }
+
+    Text CountLabel(RectTransform parent, string name, string text, float cy)
+    {
+        var t = UseBold(Label(Rt(name, parent, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(0, -cy), new Vector2(200, 40)),
+            text, 22, C(0xbae6fd), FontStyle.Bold, TextAnchor.MiddleCenter));
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.gameObject.AddComponent<KitTextCenter>();
+        return t;
     }
 
     void UpdateEnemyIcons(int left)
@@ -596,7 +607,15 @@ public partial class GameUI : MonoBehaviour
         if (left == shownLeft) return;
         shownLeft = left;
         enemyHead.sprite = K(left > 0 ? "HUD_EnemyAlive" : "HUD_EnemyDefeated");
-        enemyCountT.text = "× " + left;
+        enemyCountT.text = left.ToString();
+        if (InkSpan(enemyCountT, 0f, out float numMin, out float numMax) && InkSpan(enemyCrossT, 0f, out float xMin, out float xMax))
+        {
+            float right = 16 + 126 * BatFU + 0.7f, numLeft = right - (numMax - numMin); // the number's ink ends on the body's right edge (its glyph box runs ~0.7 past the ink)
+            float headRight = 16 + 101 * HeadK;                                    // the head's outline: 101 px wide from x 7
+            float crossLeft = (headRight + numLeft - (xMax - xMin)) / 2;           // equal gaps either side of the ×
+            var n = enemyCountT.rectTransform; n.anchoredPosition = new Vector2(numLeft - numMin, n.anchoredPosition.y);
+            var c = enemyCrossT.rectTransform; c.anchoredPosition = new Vector2(crossLeft - xMin, c.anchoredPosition.y);
+        }
     }
 
     // ---------- notice card (UI_png_v2/key, mockups "Notice - Exit Open / Key Appeared / Locked") ----------

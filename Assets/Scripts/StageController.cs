@@ -28,6 +28,28 @@ public partial class StageController : MonoBehaviour
     public int BossMaxHp => boss != null ? boss.maxHp : king != null ? kingMaxHp : 0;
     public string BannerText => heartTimer > 0f ? Loc.T("The heart broke — restarting the stage") : lockedMsgTimer > 0f ? Loc.T("Defeat all enemies and get the key.") : ExitOpen ? Loc.T("The door is open! Head to the exit.")
         : KeyState == KeyStage.Appeared ? Loc.T("Key appeared! Grab it to open the door.") : null;
+    // The aim cursor (GameCursor): is an enemy or the boss drawn under this screen point? Each one counts as a circle
+    // around its body's middle, as big as it is drawn (its height on screen x 0.6), at least 18 px. Only the side of
+    // the tower facing the camera counts (an enemy behind the tower is hidden).
+    public bool EnemyAtScreen(Camera cam, Vector2 screen)
+    {
+        bool Near(Transform t, float theta, float height)
+        {
+            if (t == null) return false;
+            if (Vector3.Dot(CylMath.Outward(theta), cam.transform.position - t.position) <= 0f) return false; // behind the tower
+            var feet = cam.WorldToScreenPoint(t.position);
+            var mid = cam.WorldToScreenPoint(t.position + Vector3.up * height * 0.5f);
+            var top = cam.WorldToScreenPoint(t.position + Vector3.up * height);
+            if (mid.z <= 0f) return false;
+            float r = Mathf.Max(18f, Vector2.Distance(feet, top) * 0.6f);
+            return ((Vector2)mid - screen).sqrMagnitude < r * r;
+        }
+        foreach (var e in enemies) if (Near(e.t, e.theta, 1.2f)) return true;
+        if (king != null && Near(king.t, king.theta, 1.6f)) return true;
+        if (boss != null && Near(boss.t, boss.theta, 2.4f)) return true;
+        return false;
+    }
+
     // the HUD notice for the same moments (GameUI draws Locked / ExitOpen / KeyAppeared as the notice card, Heart as a banner)
     public enum Notice { None, Heart, Locked, ExitOpen, KeyAppeared }
     public Notice CurrentNotice => heartTimer > 0f ? Notice.Heart : lockedMsgTimer > 0f ? Notice.Locked

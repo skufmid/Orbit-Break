@@ -31,7 +31,7 @@ public partial class GameUI : MonoBehaviour
     GameManager gm; PlayerController player; StageController sc;
 
     Image[] hpOn;   // HP cells: the lit cell over its empty one
-    GameObject enemyCount; // right of the battery: an enemy head and "× N" enemies left
+    GameObject enemyCount; // under the battery: an enemy head and "× N" enemies left
     Image enemyHead;
     Text enemyCountT;
     int shownLeft = -1;
@@ -464,7 +464,7 @@ public partial class GameUI : MonoBehaviour
 
     void BuildHud(Transform root)
     {
-        // top left: the HP battery (UI_png_v2/battery), as tall as the stage plate, and right of it the enemies left
+        // top left: the HP battery (UI_png_v2/battery), as tall as the stage plate, and under it the enemies left
         // health: one cell per EnemyDamage hit points (a hit takes one cell)
         hpPer = Mathf.Max(1, GameTuning.I.EnemyDamage);
         int cells = Mathf.Clamp(Mathf.CeilToInt(GameTuning.I.MaxHp / (float)hpPer), 1, 20);
@@ -572,12 +572,12 @@ public partial class GameUI : MonoBehaviour
     static Image BatPart(RectTransform bat, string name, string sprite, float x, float y, float w, float h) =>
         KitImage(Rt(name, bat, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * BatFU, -y * BatFU), new Vector2(w * BatFU, h * BatFU)), sprite);
 
-    // Enemies left, right of the battery: one head (LTOP_EnemyAlive, grey LTOP_EnemyDefeated at 0) and "× N".
-    // Centred on the battery body; the head's visible art (95 x 100 of 112 px, from 9, 5) as tall as the battery's
-    // inside (86 px); 8 units after the nub, the count 6 units after the head.
+    // Enemies left, under the battery where the Enemies panel was: one head (LTOP_EnemyAlive, grey LTOP_EnemyDefeated
+    // at 0) and "× N". A 49.6-unit row 20 units under the battery, its left edge level with the battery's; the head's
+    // visible art (95 x 100 of 112 px, from 9, 5) as tall as the battery's inside (86 px), the count 6 units after it.
     void BuildEnemyCount(Transform root)
     {
-        float cy = HpTop + 54 * BatFU, x0 = 16 + (291 - 22) * BatFU + 8, k = 86 * BatFU / 100f;
+        float cy = NoticeTop + PanelH * HU / 2, x0 = 16, k = 86 * BatFU / 100f;
         var rt = Rt("EnemyCount", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
         enemyCount = rt.gameObject;
         enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 9 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "LTOP_EnemyAlive");

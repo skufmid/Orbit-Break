@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 // 1-1 control hint (GameUI makes it on its canvas, under the banners and menus): W A S D keycaps and a mouse cap (left click = fire)
 // and a SPACE bar under them (jump) float above the player while stage 1-1 is being played (hidden during the start intro, pause, game over and the exit walk-in).
-// The caps are dark (KEYCAP_Dark; the mouse grey with its left button blue, MOUSE_GrayLeft) and light up blue once pressed (KEYCAP_Blue, MOUSE_LeftBlue: the left button lit);
+// The caps are dark (KEYCAP_Dark; the mouse grey with its left button blue, MOUSE_GrayLeft) and light up blue once pressed (KEYCAP_Blue; the mouse instead turns all grey, MOUSE_Gray);
 // the arrow keys and J / Z / Enter count as the same moves (Space lights only the SPACE bar, W / Up only W). Once all six are blue the hint fades out and stays gone for the rest of the session (a restart reloads Main, these statics stay).
 // It runs after CameraFollow (execution order), so it is placed with this frame's camera and does not trail the running player.
 [DefaultExecutionOrder(100)]
@@ -58,7 +58,8 @@ public class KeyHint : MonoBehaviour
         group.alpha = 0f; group.blocksRaycasts = false; group.interactable = false; // never in the way of a click (fire)
 
         capDark = Resources.Load<Sprite>("UIKit/KEYCAP_Dark"); capBlue = Resources.Load<Sprite>("UIKit/KEYCAP_Blue");
-        mouseDark = Resources.Load<Sprite>("UIKit/MOUSE_GrayLeft"); // grey, only the left button blue (which one to click) mouseBlue = Resources.Load<Sprite>("UIKit/MOUSE_LeftBlue");
+        mouseDark = Resources.Load<Sprite>("UIKit/MOUSE_GrayLeft"); // grey, only the left button blue (which one to click)
+        mouseBlue = Resources.Load<Sprite>("UIKit/MOUSE_Gray"); // clicked: the blue button goes grey too (all grey)
         spaceDark = Resources.Load<Sprite>("UIKit/SPACEBAR_Dark"); spaceBlue = Resources.Load<Sprite>("UIKit/SPACEBAR_Blue");
         var font = Resources.Load<Font>("UIKit/Fonts/Orbitron-Bold");
         // centres from the bottom-left: the SPACE bar, the A S D row above it, W over S, then the mouse (as tall as the W and

@@ -43,6 +43,16 @@ public partial class StageController
         else OrbitFX.Spawn(OrbitFX.EnemyProjectileHit, CylMath.CylToWorld(theta, y), rot);
     }
 
+    // A shot hitting the player: the sparks fly off the character (its body edge facing the shot), back toward the shot.
+    public static void PlayerHitFx(PlayerController player, float shotTheta, string fx, Color? color = null)
+    {
+        var at = player.BodyHitPoint(shotTheta, out int side);
+        float th = player.Theta;
+        var rot = Quaternion.LookRotation((CylMath.Tangent(th) * side + Vector3.up * 0.35f + CylMath.Outward(th) * 0.6f).normalized);
+        if (color.HasValue) OrbitFX.Spawn(fx, at, rot, color.Value);
+        else OrbitFX.Spawn(fx, at, rot);
+    }
+
     // Enemy death: fire explosion (spider / walker / drone / breaker; ranged; king spider), cube shatter (shield types).
     static void EnemyDeathFx(Enemy e)
     {
@@ -119,7 +129,7 @@ public partial class StageController
                 foreach (var p in World.Instance.Platforms)
                     if (!p.broken && prevY >= p.y && s.y <= p.y && CylMath.IsAngleInArc(s.theta, p.thetaStart, p.thetaEnd, p.isFullRing)) { burst = true; s.y = p.y; break; }
                 s.t.position = CylMath.CylToWorld(s.theta, s.y);
-                bool hit = Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY;
+                bool hit = player.ShotTouches(s.theta, CylMath.Arc(GameTuning.I.EnemyShotHitArc) * CylMath.PlayRadius) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY;
                 if (burst || hit)
                 {
                     SpawnExplosion(s.theta, s.y + 0.2f, 0xf97316, 12);
@@ -141,9 +151,9 @@ public partial class StageController
             if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { EnemyShotHitFx(s.theta, s.y, s.dir, GameConstants.Hex(0xa78bfa)); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             if (s.missile && dt > 0f) // nose along the flight, pitched by the homing climb/dive
                 s.t.rotation = Quaternion.LookRotation(CylMath.Tangent(s.theta) * (s.dir * s.speed * CylMath.PlayRadius) + Vector3.up * ((s.y - lastY) / dt), Vector3.up);
-            if (Mathf.Abs(CylMath.AngleDiff(s.theta, player.Theta)) < CylMath.Arc(GameTuning.I.EnemyShotHitArc * s.size) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY * s.size)
+            if (player.ShotTouches(s.theta, CylMath.Arc(GameTuning.I.EnemyShotHitArc * s.size) * CylMath.PlayRadius) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY * s.size)
             {
-                EnemyShotHitFx(s.theta, s.y, s.dir);
+                PlayerHitFx(player, s.theta, OrbitFX.EnemyProjectileHit);
                 Destroy(s.t.gameObject);
                 shots.RemoveAt(i);
                 if (s.damage > 0) player.Damage("Hit by an enemy energy shot.", s.damage);
@@ -154,6 +164,7 @@ public partial class StageController
 
     void UpdateParticles(float dt)
     {
+        UpdateHitFeel(dt);
         for (int i = particles.Count - 1; i >= 0; i--)
         {
             var pt = particles[i];

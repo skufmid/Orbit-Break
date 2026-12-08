@@ -58,6 +58,11 @@ public class GameTuning : ScriptableObject
     [Tooltip("몸 접촉 세로 거리")] public float EnemyContactY = 0.95f;
     [Tooltip("적 탄·미사일·폭탄이 나를 맞히는 가로 폭 (HTML 라디안)")] public float EnemyShotHitArc = 0.12f;
     [Tooltip("적 탄이 나를 맞히는 세로 반폭")] public float EnemyShotHitHalfY = 0.65f;
+    [Tooltip("탄 판정에서 내가 바라보는 쪽(총)만 이만큼 줄임 (월드 단위 ≈ 칸): 총에 맞아도 안 맞고 몸에만 맞음")] public float PlayerGunHitCut = 0.4f;
+    [Tooltip("열쇠를 먹을 때 화면 흔들림 세기 (월드 단위)")] public float KeyShakeAmp = 0.12f;
+    [Tooltip("열쇠를 먹을 때 화면 흔들림 시간 (초, 점점 약해짐)")] public float KeyShakeTime = 0.3f;
+    [Tooltip("돌아온 내 탄이 나를 맞히는 가로 폭 (HTML 라디안)")] public float OwnShotHitArc = 0.14f;
+    [Tooltip("돌아온 내 탄이 나를 맞히는 세로 반폭 (탄 반지름에 더함)")] public float OwnShotHitHalfY = 0.4f;
     [Tooltip("벽이 내 탄을 막는 여유 (칸). 클수록 벽 가장자리 근처에서 먼저 막힌다")] public float WallShotMargin = 0.3f;
     [Tooltip("벽이 적 탄을 막는 여유 (칸)")] public float WallEnemyShotMargin = 0.2f;
 

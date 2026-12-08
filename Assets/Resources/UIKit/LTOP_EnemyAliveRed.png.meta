@@ -1,10 +1,10 @@
 fileFormatVersion: 2
-guid: 5493192cf6b346a5a5dee2e2320413b6
+guid: f46ad5648bd84454911683ac36b1d116
 TextureImporter:
   internalIDToNameTable:
   - first:
-      213: -3391391149995106894
-    second: KEYCAP_Gray_0
+      213: -1475559992292095616
+    second: LTOP_EnemyAlive_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -115,13 +115,13 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: KEYCAP_Gray_0
+      name: LTOP_EnemyAlive_0
       rect:
         serializedVersion: 2
         x: 0
         y: 0
-        width: 144
-        height: 144
+        width: 112
+        height: 112
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}
@@ -130,8 +130,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 2bd532aa7bb5fe0d0800000000000000
-      internalID: -3391391149995106894
+      spriteID: 089c6ae3102c58be0800000000000000
+      internalID: -1475559992292095616
       vertices: []
       indices: 
       edges: []
@@ -140,7 +140,7 @@ TextureImporter:
     customData: 
     physicsShape: []
     bones: []
-    spriteID: e872d3ed34cf44c50800000000000000
+    spriteID: 5e97eb03825dee720800000000000000
     internalID: 0
     vertices: []
     indices: 

@@ -140,6 +140,7 @@ public partial class StageController
             KeyState = KeyStage.Collected;
             OrbitFX.Spawn(OrbitFX.KeyPickup, CylMath.CylToWorld(keyTheta, keyY + 0.7f)); // pillar up + digits curling out from its base
             SoundFX.KeyPicked();
+            CameraFollow.Shake(GameTuning.I.KeyShakeAmp, GameTuning.I.KeyShakeTime); // a light shake with the burst
             GameUI.FlashKey();
             UnlockDoor();
         }

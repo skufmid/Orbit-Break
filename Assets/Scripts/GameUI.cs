@@ -11,14 +11,14 @@ using UnityEngine.UI;
 public partial class GameUI : MonoBehaviour
 {
     const string BestKey = "orbit_breaker_best_stage";
-    const float HudDrop = 30; // every top-edge HUD element (panels, stage plate / boss bar, top-right buttons) sits this much lower
+    const float HudDrop = 30; // every top-edge HUD element (panels, stage plate / boss bar) sits this much lower
 
     // HUD key icons (Assets/Art/UI/Key), set on the Game object in Main.unity: not appeared / appeared / taken.
     public Texture2D KeyLocked, KeyAppeared, KeyCollected;
     static Color C(int rgb, float a = 1f) => GameConstants.Hex(rgb, a);
 
     Font font;      // Orbitron Black: titles, the stage plate, big numbers, menu buttons (the default for Label)
-    Font fontBold;  // Orbitron Bold: captions, messages, Options rows / values / tabs, HUD panel titles, top-right buttons
+    Font fontBold;  // Orbitron Bold: captions, messages, Options rows / values / tabs, HUD panel titles
 
     // switch a label to Orbitron Bold (the lighter face for captions and explanatory text)
     Text UseBold(Text t)
@@ -121,6 +121,8 @@ public partial class GameUI : MonoBehaviour
             return;
         }
         if (gm == null) return;
+        TwinkleEyes();
+        UpdateIconKills(Time.unscaledDeltaTime);
         if (settingsOpen && OptionsUpdate(kb)) { } // capturing a new key: it gets every key this frame (Esc cancels it)
         else if (settingsOpen && ((kb != null && kb.escapeKey.wasPressedThisFrame) || KeyBindings.Pressed(GameAction.Menu, false))) CloseSettings();
         else if (!settingsOpen && KeyBindings.Pressed(GameAction.Menu, false)) TogglePause(); // CANCEL / MENU (Esc, P by default)
@@ -239,50 +241,6 @@ public partial class GameUI : MonoBehaviour
     void Restart()
     {
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
-
-    void ToggleMute()
-    {
-        SoundFX.Muted = !SoundFX.Muted;
-        muteIcon.sprite = K(SoundFX.Muted ? "ICON_sound_off" : "ICON_sound_on"); // the speaker gets an x; the label stays SOUND
-    }
-
-    // ---------- top-right buttons (mockup "Top Right Buttons") ----------
-    // In the button sprite's pixels: the visible button is 362 x 90 px (TOPBTN_Default has 23 px around it,
-    // TOPBTN_Hover 32 px with the corner brackets); TU = UI units per px, so a button is 129 x 32 units.
-    const float TU = 0.3556f;
-    Image muteIcon;
-
-    // slot 0 is the top one; each next slot sits 10 units under it. iconX: the icon's centre from the button's left, in px.
-    void TopButton(Transform root, string name, string label, string icon, float iconX, UnityEngine.Events.UnityAction onClick, int slot, out Image iconImg)
-    {
-        var rt = Rt(name, root, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-16, -12 - HudDrop - slot * (90 * TU + 10)), new Vector2(362 * TU, 90 * TU));
-        var hit = rt.gameObject.AddComponent<Image>(); hit.color = new Color(0, 0, 0, 0); // the clickable area = the visible button
-        var b = rt.gameObject.AddComponent<Button>();
-        rt.gameObject.AddComponent<CursorTarget>(); // box button: the cursor turns into the crosshair over it
-        b.targetGraphic = hit; b.transition = Selectable.Transition.None;
-        b.navigation = new Navigation { mode = Navigation.Mode.None };
-        b.onClick.AddListener(onClick);
-        Func<string, string, float, float, float, float, RectTransform> art = (n, sprite, x, y, w, h) =>
-        {
-            var a = Rt(n, rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x * TU, -y * TU), new Vector2(w * TU, h * TU));
-            KitImage(a, sprite);
-            return a;
-        };
-        art("Art", "TOPBTN_Default", -23, -23, 408, 136);
-        var hover = art("ArtHover", "TOPBTN_Hover", -32, -32, 427, 155).gameObject;
-        hover.SetActive(false);
-        var ic = Rt("Icon", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(iconX * TU, 0), Vector2.one * 64 * TU);
-        iconImg = KitImage(ic, icon);
-        var t = Label(Rt("Label", rt, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(97 * TU, 0), new Vector2(240 * TU, 20)), label, 10, KitText, FontStyle.Bold, TextAnchor.MiddleLeft);
-        UseBold(t);
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.gameObject.AddComponent<KitLetterSpacing>().Em = 0.15f;
-        t.gameObject.AddComponent<KitTextCenter>();
-        var kh = rt.gameObject.AddComponent<KitHover>();
-        kh.arrows = new[] { hover }; kh.text = t; kh.textNormal = KitText; kh.textHover = Color.white;
-        kh.icon = iconImg; kh.iconNormal = C(0x4fb3e6); kh.iconHover = Color.white;
-        kh.Refresh();
     }
 
     // the best stage reached so far, updated with the current one
@@ -476,9 +434,7 @@ public partial class GameUI : MonoBehaviour
 
         BuildStagePlate(root);
 
-        // top right: PAUSE, and SOUND under it (UI_png_v2/RtopBTN), right edges 16 units from the screen edge
-        TopButton(root, "PauseBtn", "PAUSE", "ICON_pause", 48, TogglePause, 0, out _);
-        TopButton(root, "SoundBtn", "SOUND", "ICON_sound_on", 54, ToggleMute, 1, out muteIcon);
+        // no top-right PAUSE / SOUND buttons: pause with Esc / P (CANCEL / MENU), sound volumes in Options
     }
 
     // Stage plate, top centre (UI_png_v2/stage): the plate with its inner frame, "STAGE | 1 - 1", and a line ending in a
@@ -582,22 +538,182 @@ public partial class GameUI : MonoBehaviour
         for (int i = 0; i < n; i++) place(i, RowX + sw / 2 + i * (sw + SlotGap), sw);
     }
 
+    // A head with a glint on each eye (eye spots in the 112 px sprite); the glints twinkle while it is alive.
+    readonly System.Collections.Generic.List<Image> enemyGlints = new System.Collections.Generic.List<Image>();
+    static readonly Vector2[] EyeSpots = { new Vector2(35, 54), new Vector2(76, 54) };
+
+    Image NewEnemyIcon(string name)
+    {
+        var rt = HudPart(enemiesPanel, name, "LTOP_EnemyAliveRed", 0, 0, 112, 112);
+        foreach (var e in EyeSpots)
+        {
+            var g = new GameObject("Glint", typeof(RectTransform), typeof(Image));
+            var grt = (RectTransform)g.transform; grt.SetParent(rt, false);
+            var c = new Vector2(e.x / 112f, 1f - e.y / 112f);
+            grt.anchorMin = c - new Vector2(0.1f, 0.1f); grt.anchorMax = c + new Vector2(0.1f, 0.1f);
+            grt.offsetMin = grt.offsetMax = Vector2.zero;
+            var gi = g.GetComponent<Image>(); gi.sprite = K("LTOP_EyeGlint"); gi.raycastTarget = false; gi.color = new Color(1f, 1f, 1f, 0f);
+            enemyGlints.Add(gi);
+        }
+        return rt.GetComponent<Image>();
+    }
+
+    // kill: this head just went from alive to dead (not a new stage): it plays the kill animation and turns grey at its hit.
+    void SetEnemyIcon(int i, bool alive, bool kill = false)
+    {
+        while (iconAlive.Count <= i) { iconAlive.Add(true); iconBase.Add(Vector2.zero); }
+        iconBase[i] = enemyIcons[i].rectTransform.anchoredPosition;
+        bool was = iconAlive[i];
+        iconAlive[i] = alive;
+        enemyGlints[i * 2].gameObject.SetActive(alive); enemyGlints[i * 2 + 1].gameObject.SetActive(alive);
+        if (kill && was && !alive) { StartIconKill(i, true); return; } // stays red until the hit frame
+        if (!IconKilling(i)) enemyIcons[i].sprite = K(alive ? "LTOP_EnemyAliveRed" : "LTOP_EnemyDefeated");
+    }
+
+    // ---------- HUD kill animation: the head of a killed enemy ----------
+    // 0 .. IconHitTime: punches up to 1.25x and shakes (still red). At the hit: turns grey (LTOP_EnemyDefeated), a white
+    // star bursts from it and grey / dark-red shards break off, fall (gravity) and fade; the head sinks a little and
+    // settles back with its size by IconKillTime. With "× N" (one head for many) the head stays red while any are left.
+    class IconKill { public int i; public float t; public bool grey, hit; public Image flash; }
+    class Shard { public RectTransform rt; public Image img; public Vector2 v; public float spin, t, life; }
+    readonly System.Collections.Generic.List<IconKill> iconKills = new System.Collections.Generic.List<IconKill>();
+    readonly System.Collections.Generic.List<Shard> shards = new System.Collections.Generic.List<Shard>();
+    readonly System.Collections.Generic.List<bool> iconAlive = new System.Collections.Generic.List<bool>();
+    readonly System.Collections.Generic.List<Vector2> iconBase = new System.Collections.Generic.List<Vector2>();
+    const float IconHitTime = 0.1f, IconKillTime = 0.55f, ShardGravity = 520f; // shard speeds in mockup px (x HU)
+
+    bool IconKilling(int i)
+    {
+        foreach (var k in iconKills) if (k.i == i && !k.hit) return true;
+        return false;
+    }
+
+    void StartIconKill(int i, bool grey)
+    {
+        iconKills.RemoveAll(k => { if (k.i == i && k.flash != null) Destroy(k.flash.gameObject); return k.i == i; });
+        enemyIcons[i].sprite = K("LTOP_EnemyAliveRed");
+        iconKills.Add(new IconKill { i = i, grey = grey });
+    }
+
+    void IconHit(IconKill k)
+    {
+        k.hit = true;
+        var icon = enemyIcons[k.i];
+        if (k.grey) icon.sprite = K("LTOP_EnemyDefeated");
+        var rt = icon.rectTransform;
+        float size = rt.sizeDelta.x;
+        // white star burst over the head
+        var f = new GameObject("KillFlash", typeof(RectTransform), typeof(Image));
+        var frt = (RectTransform)f.transform; frt.SetParent(rt, false);
+        frt.anchorMin = frt.anchorMax = new Vector2(0.5f, 0.55f); frt.sizeDelta = Vector2.one * size * 1.3f;
+        k.flash = f.GetComponent<Image>(); k.flash.sprite = K("LTOP_EyeGlint"); k.flash.raycastTarget = false;
+        // shards
+        Vector2 c = iconBase[k.i] + new Vector2(size * 0.5f, -size * 0.5f);
+        for (int n = 0; n < 9; n++)
+        {
+            var g = new GameObject("Shard", typeof(RectTransform), typeof(Image));
+            var srt = (RectTransform)g.transform; srt.SetParent(enemiesPanel, false);
+            srt.anchorMin = srt.anchorMax = new Vector2(0, 1); srt.pivot = new Vector2(0.5f, 0.5f);
+            float px = (4f + UnityEngine.Random.value * 7f) * HU;
+            srt.sizeDelta = new Vector2(px, px * (0.6f + UnityEngine.Random.value * 0.8f));
+            srt.anchoredPosition = c + new Vector2((UnityEngine.Random.value - 0.5f) * size * 0.6f, (UnityEngine.Random.value - 0.5f) * size * 0.5f);
+            srt.localRotation = Quaternion.Euler(0, 0, UnityEngine.Random.value * 360f);
+            var img = g.GetComponent<Image>(); img.raycastTarget = false;
+            img.color = n % 3 == 0 ? C(0x7f1d1d) : UnityEngine.Random.value < 0.5f ? C(0x52525b) : C(0x71717a);
+            shards.Add(new Shard
+            {
+                rt = srt, img = img, life = 0.6f + UnityEngine.Random.value * 0.3f, spin = (UnityEngine.Random.value - 0.5f) * 720f,
+                v = new Vector2((UnityEngine.Random.value - 0.5f) * 140f, 30f + UnityEngine.Random.value * 70f) * HU,
+            });
+        }
+    }
+
+    void UpdateIconKills(float dt)
+    {
+        for (int n = iconKills.Count - 1; n >= 0; n--)
+        {
+            var k = iconKills[n];
+            if (k.i >= enemyIcons.Count) { iconKills.RemoveAt(n); continue; }
+            var rt = enemyIcons[k.i].rectTransform;
+            k.t += dt;
+            if (!k.hit && k.t >= IconHitTime) IconHit(k);
+            float scale; Vector2 off;
+            if (k.t < IconHitTime)
+            {
+                float u = k.t / IconHitTime;
+                scale = 1f + 0.25f * u;
+                off = new Vector2(Mathf.Sin(k.t * 140f) * 4f * HU, 0f); // shake
+            }
+            else
+            {
+                float u = Mathf.Clamp01((k.t - IconHitTime) / (IconKillTime - IconHitTime));
+                scale = 1f + 0.25f * (1f - u) * (1f - u);
+                off = new Vector2(0f, -7f * HU * Mathf.Sin(u * Mathf.PI) * (1f - 0.4f * u)); // sinks a little, settles back
+            }
+            if (k.flash != null)
+            {
+                float u = Mathf.Clamp01((k.t - IconHitTime) / 0.3f);
+                k.flash.color = new Color(1f, 1f, 1f, 1f - u);
+                k.flash.rectTransform.localScale = Vector3.one * (0.4f + 1.2f * u);
+            }
+            float sz = rt.sizeDelta.x;
+            // scale about the head's centre (its pivot is the top-left corner)
+            rt.localScale = Vector3.one * scale;
+            rt.anchoredPosition = iconBase[k.i] + off + new Vector2(-sz * (scale - 1f) * 0.5f, sz * (scale - 1f) * 0.5f);
+            if (k.t >= IconKillTime)
+            {
+                rt.localScale = Vector3.one; rt.anchoredPosition = iconBase[k.i];
+                if (k.flash != null) Destroy(k.flash.gameObject);
+                iconKills.RemoveAt(n);
+            }
+        }
+        for (int n = shards.Count - 1; n >= 0; n--)
+        {
+            var sh = shards[n];
+            sh.t += dt;
+            if (sh.t >= sh.life || sh.rt == null) { if (sh.rt != null) Destroy(sh.rt.gameObject); shards.RemoveAt(n); continue; }
+            sh.v.y -= ShardGravity * HU * dt;
+            sh.rt.anchoredPosition += sh.v * dt;
+            sh.rt.Rotate(0f, 0f, sh.spin * dt);
+            var c = sh.img.color; c.a = Mathf.Clamp01((sh.life - sh.t) / 0.3f); sh.img.color = c;
+        }
+    }
+
+    // Brief sparkles: each eye flashes now and then (staggered per head and eye), growing and turning as it does.
+    void TwinkleEyes()
+    {
+        float t = Time.unscaledTime;
+        for (int i = 0; i < enemyGlints.Count; i++)
+        {
+            var g = enemyGlints[i];
+            if (!g.gameObject.activeInHierarchy) continue;
+            float ph = Mathf.Repeat(t / 2.4f + i * 0.37f, 1f); // one flash every 2.4 s
+            float f = ph < 0.18f ? Mathf.Sin(ph / 0.18f * Mathf.PI) : 0f;
+            g.color = new Color(1f, 1f, 1f, f * 0.9f);
+            g.rectTransform.localScale = Vector3.one * (0.4f + 0.7f * f);
+            g.rectTransform.localRotation = Quaternion.Euler(0f, 0f, ph * 120f);
+        }
+    }
+
     // One head per enemy of the stage: live ones first, then the defeated (grey). The stage's total is the most
     // enemies seen alive at once since it started.
     void UpdateEnemyIcons(int left)
     {
         enemyTotal = Mathf.Max(enemyTotal, left);
         if (enemyTotal == shownTotal && left == shownLeft) return;
+        bool kills = enemyTotal == shownTotal && left < shownLeft; // same stage, fewer alive: heads to knock out
+        int wasLeft = shownLeft;
         shownTotal = enemyTotal; shownLeft = left;
         if (enemyTotal >= EnemyCountFrom) // many enemies: one head and "× enemies left", counting down as they die
         {
-            if (enemyIcons.Count == 0) enemyIcons.Add(HudPart(enemiesPanel, "Enemy0", "LTOP_EnemyAlive", 0, 0, 112, 112).GetComponent<Image>());
+            if (enemyIcons.Count == 0) enemyIcons.Add(NewEnemyIcon("Enemy0"));
             for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i == 0);
             float k = 0.75f, cx = RowX + SlotW / 2;
             var irt = enemyIcons[0].rectTransform;
             irt.anchoredPosition = new Vector2((cx - 56 * k) * HU, -(RowY - 56 * k) * HU);
             irt.sizeDelta = new Vector2(112 * k * HU, 112 * k * HU);
-            enemyIcons[0].sprite = K(left > 0 ? "LTOP_EnemyAlive" : "LTOP_EnemyDefeated");
+            SetEnemyIcon(0, left > 0, kills);
+            if (kills && left > 0) StartIconKill(0, false); // the one head stays red, still punches and sheds shards
             if (enemyCountT == null)
             {
                 enemyCountT = Label(HudPart(enemiesPanel, "Count", null, RowX + SlotW + SlotGap, RowY - 45, 400, 90), "", 18, C(0xbae6fd), FontStyle.Bold, TextAnchor.MiddleLeft);
@@ -608,7 +724,7 @@ public partial class GameUI : MonoBehaviour
             return;
         }
         if (enemyCountT != null) enemyCountT.gameObject.SetActive(false);
-        while (enemyIcons.Count < enemyTotal) enemyIcons.Add(HudPart(enemiesPanel, "Enemy" + enemyIcons.Count, "LTOP_EnemyAlive", 0, 0, 112, 112).GetComponent<Image>());
+        while (enemyIcons.Count < enemyTotal) enemyIcons.Add(NewEnemyIcon("Enemy" + enemyIcons.Count));
         for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i < enemyTotal);
         HudSlots(enemyTotal, (i, cx, sw) =>
         {
@@ -616,7 +732,7 @@ public partial class GameUI : MonoBehaviour
             var rt = enemyIcons[i].rectTransform;
             rt.anchoredPosition = new Vector2((cx - 56 * k) * HU, -(RowY - 56 * k) * HU);
             rt.sizeDelta = new Vector2(112 * k * HU, 112 * k * HU);
-            enemyIcons[i].sprite = K(i < left ? "LTOP_EnemyAlive" : "LTOP_EnemyDefeated");
+            SetEnemyIcon(i, i < left, kills && i < wasLeft);
         });
     }
 
@@ -659,9 +775,9 @@ public partial class GameUI : MonoBehaviour
         string badge, icon, title, msg; Color col;
         switch (n)
         {
-            case StageController.Notice.ExitOpen: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0x3bd68f); title = "EXIT OPEN"; msg = "The door is open! Head to the exit."; break;
-            case StageController.Notice.KeyAppeared: badge = "NOTICE_Badge_Key"; icon = "NOTICE_IconKey"; col = C(0xf2b53a); title = "KEY APPEARED"; msg = "Key appeared! Grab it to open the door."; break;
-            case StageController.Notice.Locked: badge = "NOTICE_Badge_Locked"; icon = "NOTICE_IconLock"; col = C(0xe8404f); title = "LOCKED|notice"; msg = "Defeat all enemies and get the key."; break;
+            case StageController.Notice.ExitOpen: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0x3bd68f); title = "EXIT OPEN"; msg = "Key acquired! Door open"; break;
+            case StageController.Notice.KeyAppeared: badge = "NOTICE_Badge_Key"; icon = "NOTICE_IconKey"; col = C(0xf2b53a); title = "KEY APPEARED"; msg = "Grab the key!"; break;
+            case StageController.Notice.Locked: badge = "NOTICE_Badge_Locked"; icon = "NOTICE_IconLock"; col = C(0xe8404f); title = "LOCKED|notice"; msg = "Defeat all enemies"; break;
             default: notice.SetActive(false); return;
         }
         noticeBadge.sprite = K(badge);

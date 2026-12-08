@@ -24,8 +24,8 @@ public partial class StageController : MonoBehaviour
     public bool GroundBossActive => boss != null && !boss.flying;
     public int BossHp => boss != null ? boss.hp : king != null ? king.hp : 0;
     public int BossMaxHp => boss != null ? boss.maxHp : king != null ? kingMaxHp : 0;
-    public string BannerText => heartTimer > 0f ? Loc.T("The heart broke — restarting the stage") : lockedMsgTimer > 0f ? Loc.T("Defeat all enemies and get the key.") : ExitOpen ? Loc.T("The door is open! Head to the exit.")
-        : KeyState == KeyStage.Appeared ? Loc.T("Key appeared! Grab it to open the door.") : null;
+    public string BannerText => heartTimer > 0f ? Loc.T("The heart broke — restarting the stage") : lockedMsgTimer > 0f ? Loc.T("Defeat all enemies") : ExitOpen ? Loc.T("Key acquired! Door open")
+        : KeyState == KeyStage.Appeared ? Loc.T("Grab the key!") : null;
     // the HUD notice for the same moments (GameUI draws Locked / ExitOpen / KeyAppeared as the notice card, Heart as a banner)
     public enum Notice { None, Heart, Locked, ExitOpen, KeyAppeared }
     public Notice CurrentNotice => heartTimer > 0f ? Notice.Heart : lockedMsgTimer > 0f ? Notice.Locked
@@ -315,6 +315,7 @@ public partial class StageController : MonoBehaviour
                 if (ShieldReflects(e, pr)) continue; // bounced back: the same shot flies on
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
+                EnemyHitFeel(e); // white flash + jelly squash (Options > General)
                 SoundFX.EnemyHit();
                 ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
                 if (e.hp <= 0)
@@ -470,6 +471,7 @@ public partial class StageController : MonoBehaviour
         shots.Clear();
         foreach (var pt in particles) { Destroy(pt.t.gameObject); Destroy(pt.mat); }
         particles.Clear();
+        ClearHitFeel();
         if (OrbitFXKit.OrbitFX.Root != null) foreach (Transform fx in OrbitFXKit.OrbitFX.Root) Destroy(fx.gameObject); // hit sparks, deaths, door / key / teleport / king fx...
         World.Instance.BuildPlatforms(stage);
         PlacePlayerAtStart();

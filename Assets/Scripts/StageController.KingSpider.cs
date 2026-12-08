@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -26,7 +27,7 @@ public partial class StageController
 {
     Enemy king;
     int kingMaxHp;
-    GameObject kingWarn; Material kingWarnMat; float kingWarnT; bool kingWarnSlant; // red ring while a lap charge is coming / running (slanted on the ceiling)
+    GameObject kingWarn; Material kingWarnMat; float kingWarnT, kingWarnKey; // red ring while a lap charge is coming / running (slanted on the ceiling)
     GameObject kingFx; string kingFxName; // looping OrbitFX on the king: purple tell (lap tell, big-shot wind-ups) / red lap charge
 
     void SpawnKingSpider(Platform p, float theta, int dir)
@@ -102,7 +103,7 @@ public partial class StageController
 
     // The slab: same footprint as a platform (CylRadius-0.05 .. +1.35), `thick` deep measured square to the slope (top =
     // underside + thick * sqrt 2 straight up). Submesh 0: the slab; 1: an orange strip along the underside's outer edge.
-    static Mesh SlantSlab(float under, float thick)
+    static Mesh SlantSlab(float under, float thick, System.Func<float, bool> keep = null)
     {
         float rI = CylMath.CylRadius - 0.05f, rO = CylMath.CylRadius + 1.35f, up = thick * 1.41421f;
         int segs = CylMath.Cells * 4;
@@ -120,6 +121,7 @@ public partial class StageController
         for (int s = 0; s < segs; s++)
         {
             float a0 = Mathf.PI * 2f * s / segs, a1 = Mathf.PI * 2f * (s + 1) / segs;
+            if (keep != null && !keep((a0 + a1) * 0.5f)) continue; // a split lap warning: only where it runs on the ceiling
             Vector3 o0 = CylMath.Outward(a0), o1 = CylMath.Outward(a1);
             float uI = SlantUnder(under, rI), uO = SlantUnder(under, rO);
             Vector3 dn0 = (o0 - Vector3.up).normalized, dn1 = (o1 - Vector3.up).normalized; // underside faces down and out
@@ -151,8 +153,10 @@ public partial class StageController
     float KingCeilObstacleDip(World world, Enemy e, PlayerController player, float halfArc)
     {
         float y = (GameTuning.I.KingCeilTier - 1) * GameConstants.TierSpacing, dip = 0f;
+        bool lap = e.kingAttack >= 1 && e.kingAttack <= 3; // a ceiling lap keeps the tier chosen when it began: 0 never dips, 1 dips under every one
+        if (lap && e.kingLapTier == 0) return 0f;
         foreach (var p in world.Platforms)
-            if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingStays(e, p, player, halfArc))
+            if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f && Overlaps(p, e.theta, halfArc) && (lap || !KingStays(e, p, player, halfArc)))
                 dip = Mathf.Max(dip, (e.ceil.y - e.ceil.thickness) - (p.y - p.thickness));
         return dip;
     }
@@ -187,8 +191,14 @@ public partial class StageController
     }
 
     // Floor level: top of an unbreakable tier-1 platform overlapping its body here (it runs over it), else 0.
+    // A floor lap (tell and run) keeps the tier chosen when it began: 0 never hops (runs under them), 1 hops onto every one.
     float KingObstacleTop(World world, Enemy e, PlayerController player, float halfArc)
     {
+        bool lap = e.kingAttack >= 1 && e.kingAttack <= 3;
+        if (lap && e.kingLapTier == 0) return 0f;
+        foreach (var p in world.Platforms)
+            if (lap && !p.broken && !p.breakable && Mathf.Abs(p.y - GameConstants.TierSpacing) < 0.1f && Overlaps(p, e.theta, halfArc)) return p.y;
+        if (lap) return 0f;
         foreach (var p in world.Platforms)
             if (!p.broken && !p.breakable && Mathf.Abs(p.y - GameConstants.TierSpacing) < 0.1f && Overlaps(p, e.theta, halfArc) && !KingStays(e, p, player, halfArc)) return p.y;
         return 0f;
@@ -198,6 +208,13 @@ public partial class StageController
     // span at the height its body has without the hop (e.g. on the floor under a tier-1 platform, or standing ON the tier-3
     // platform it would otherwise dip under, out of reach). It then goes straight under / over p (platforms never block it;
     // only the hop moves its body). Any state: following, lap, big shots.
+    // Lap tier, fixed when the lap begins. Floor lap: the player standing on the floor = 0 (no hops); anything else (on a
+    // tier-1 platform, jumping, in between) = 1 (hops onto every unbreakable tier-1 platform). Ceiling lap, the mirror image:
+    // the player standing on a tier-3 platform = 0 (stays at the ceiling); anything else = 1 (dips under every unbreakable
+    // tier-3 platform). An unclear case always counts as 1.
+    static int KingLapTierFor(PlayerController player, bool up) =>
+        player.OnGround && Mathf.Abs(player.Y - (up ? (GameTuning.I.KingCeilTier - 1) * GameConstants.TierSpacing : 0f)) < 0.1f ? 0 : 1;
+
     bool KingStays(Enemy e, Platform p, PlayerController player, float halfArc) =>
         Overlaps(p, player.Theta, halfArc) && Mathf.Abs(player.Y - e.lift) < GameTuning.I.EnemyContactY * e.hitScale;
 
@@ -225,6 +242,7 @@ public partial class StageController
         if (e.kingAttack != 3 && Mathf.Abs(e.lift - target) <= 0.001f && KingShotsOnLevel(e, false) >= g.KingShotsChargeCount)
         {
             KingShotsOnLevel(e, true);
+            e.kingLapTier = KingLapTierFor(player, e.kingUp);
             e.kingAttack = 3; e.chargeLeft = Mathf.PI * 2f; e.dir = toward; e.stored = 1;
             e.anim["Walk"].speed = g.WalkerAnimSpeed * g.KingLapAnimSpeed;
             e.anim.CrossFade("Walk", 0.05f);
@@ -317,6 +335,7 @@ public partial class StageController
                 e.stored ^= 1; // alternates lap charge / big shots
                 e.kingUp = e.ceil != null && player.Y >= g.KingHangLapMinTier * GameConstants.TierSpacing - 0.1f; // where it attacks from
                 e.kingAttack = e.stored == 1 ? 1 : 5;
+                e.kingLapTier = KingLapTierFor(player, e.kingUp); // its level, or over / under the platforms next to it (the red warning shows which)
             }
         }
 
@@ -334,7 +353,7 @@ public partial class StageController
             if (e.kingAttack == 3 && e.lift > 0f && e.ceil != null) e.kingHop = Mathf.Min(e.kingHop, KingGapArc(world, e)); // lap: leap across gaps
         }
 
-        if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp ? e.ceil : null); // ceiling lap: the whole slanted slab glows red
+        if (e.kingAttack >= 1 && e.kingAttack <= 3) KingLapWarn(dt, e.kingUp ? e.ceil : null, e.kingLapTier); // the red warning along the path it runs: slanted ceiling / floor, split onto the platforms it takes
         e.y = e.kingHop + e.lift; // hit box (and contact) follows the body, lowered too while it hangs under a tier-3 platform
         float k = hang > 0f ? e.lift / hang : 0f, ceilingFeet = e.ceil != null ? e.ceil.y - e.ceil.thickness : 0f;
         float feet = Mathf.Lerp(Mathf.Max(e.kingHop, 0f), ceilingFeet + Mathf.Min(e.kingHop, 0f), k); // floor hop up / ceiling hop down
@@ -369,25 +388,21 @@ public partial class StageController
 
     // ceil: null = floor lap (flat ring just above the floor); else the slanted ceiling slab, covered on every face
     // (top, underside, inner and outer edges) by a copy of its mesh puffed out along the face normals.
-    void KingLapWarn(float dt, Platform ceil)
+    void KingLapWarn(float dt, Platform ceil, int tier)
     {
         var g = GameTuning.I;
-        bool slant = ceil != null;
-        if (kingWarn != null && slant != kingWarnSlant) { Destroy(kingWarn); kingWarn = null; }
+        bool slant = ceil != null, split = tier == 1;
+        float rideY = (slant ? GameTuning.I.KingCeilTier - 1 : 1) * GameConstants.TierSpacing;
+        float key = (slant ? -1f : 1f) * (split ? 2f + KingLapSplitKey(rideY) : 1f); // split: rebuilt when the platforms it takes change
+        if (kingWarn != null && key != kingWarnKey) { Destroy(kingWarn); kingWarn = null; }
         if (kingWarn == null)
         {
             if (kingWarnMat == null) { kingWarnMat = Build.UnlitTransparent(GameConstants.Hex(0xef4444, 0f)); kingWarnT = 0f; } // a new warning (not a ceiling/floor swap) fades in again
-            var mesh = slant ? SlantSlab(ceil.y - ceil.thickness, ceil.thickness) : Build.Annulus(CylMath.CylRadius, CylMath.CylRadius + 1.3f, 96);
-            if (slant)
-            {
-                var vs = mesh.vertices; var ns = mesh.normals;
-                for (int i = 0; i < vs.Length; i++) vs[i] += ns[i] * 0.03f; // just off the slab: no z-fighting; one material = submesh 0 only (no orange strip)
-                mesh.vertices = vs; mesh.RecalculateBounds();
-            }
+            var mesh = slant ? KingCeilWarnMesh(ceil, split ? KingLapRiders(rideY) : null) : split ? KingLapSplitMesh(g.KingLapWarnHeight) : Build.Annulus(CylMath.CylRadius, CylMath.CylRadius + 1.3f, 96);
             kingWarn = Build.MeshObject("KingLapWarn", entityRoot, mesh, kingWarnMat);
-            kingWarnSlant = slant;
+            kingWarnKey = key;
         }
-        kingWarn.transform.position = new Vector3(0f, slant ? 0f : g.KingLapWarnHeight, 0f); // floor lap: just above the floor
+        kingWarn.transform.position = new Vector3(0f, slant || split ? 0f : g.KingLapWarnHeight, 0f); // whole floor ring: just above the floor (others: heights baked in the mesh)
         kingWarnT += dt;
         float pulse = 0.75f + 0.25f * Mathf.Sin(kingWarnT * Mathf.PI * 2f * g.KingLapWarnPulse);
         var c = kingWarnMat.color; c.a = g.KingLapWarnAlpha * Mathf.Clamp01(kingWarnT / g.KingLapWarnFadeIn) * pulse;
@@ -400,6 +415,101 @@ public partial class StageController
         float away = CylMath.AngleDiff(player.Theta, bossTheta);
         player.Push(Mathf.Abs(away) > 0.001f ? (away > 0f ? 1 : -1) : bossDir, GameTuning.I.BossKnockCells, GameTuning.I.BossKnockTime);
         player.DropThrough();
+    }
+
+    // The unbreakable platforms at height y a tier-1 lap takes: tier 1 for a floor lap (it runs over them, KingObstacleTop),
+    // tier 3 for a ceiling lap (it hangs under them, KingCeilObstacleDip).
+    static List<Platform> KingLapRiders(float y)
+    {
+        var rides = new List<Platform>();
+        foreach (var p in World.Instance.Platforms) if (!p.broken && !p.breakable && Mathf.Abs(p.y - y) < 0.1f) rides.Add(p);
+        return rides;
+    }
+
+    static float KingLapSplitKey(float y)
+    {
+        float k = 1f;
+        foreach (var p in KingLapRiders(y)) k += 3f + p.thetaStart * 7f + p.thetaEnd * 13f + (p.isFullRing ? 50f : 0f);
+        return k;
+    }
+
+    static bool UnderAny(List<Platform> rides, float theta)
+    {
+        foreach (var p in rides) if (CylMath.IsAngleInArc(theta, p.thetaStart, p.thetaEnd, p.isFullRing)) return true;
+        return false;
+    }
+
+    // The ring split at the riders' ends: each piece [a, b] and whether it is over a rider.
+    static List<(float a, float b, bool on)> KingLapPieces(List<Platform> rides)
+    {
+        var cuts = new List<float> { 0f, Mathf.PI * 2f };
+        foreach (var p in rides) if (!p.isFullRing) { cuts.Add(Mathf.Repeat(p.thetaStart, Mathf.PI * 2f)); cuts.Add(Mathf.Repeat(p.thetaEnd, Mathf.PI * 2f)); }
+        cuts.Sort();
+        var pieces = new List<(float a, float b, bool on)>();
+        for (int i = 0; i + 1 < cuts.Count; i++)
+            if (cuts[i + 1] - cuts[i] > 1e-4f) pieces.Add((cuts[i], cuts[i + 1], UnderAny(rides, (cuts[i] + cuts[i + 1]) * 0.5f)));
+        return pieces;
+    }
+
+    // A strip of quads from angle a to b between the edges p0(theta) and p1(theta), wound to face n(theta).
+    static void WarnStrip(List<Vector3> v, List<int> tris, float a, float b, System.Func<float, Vector3> p0, System.Func<float, Vector3> p1, System.Func<float, Vector3> n)
+    {
+        int segs = Mathf.Max(1, Mathf.CeilToInt((b - a) / (Mathf.PI * 2f / 96f)));
+        for (int k = 0; k < segs; k++)
+        {
+            float t0 = Mathf.Lerp(a, b, k / (float)segs), t1 = Mathf.Lerp(a, b, (k + 1) / (float)segs);
+            Vector3 A = p0(t0), B = p1(t0), C = p1(t1), D = p0(t1);
+            int i = v.Count;
+            v.Add(A); v.Add(B); v.Add(C); v.Add(D);
+            if (Vector3.Dot(Vector3.Cross(B - A, C - A), n((t0 + t1) * 0.5f)) < 0f) tris.AddRange(new[] { i, i + 2, i + 1, i, i + 3, i + 2 });
+            else tris.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+        }
+    }
+
+    static Mesh WarnMesh(List<Vector3> v, List<int> tris)
+    {
+        var m = new Mesh { indexFormat = IndexFormat.UInt32 };
+        m.SetVertices(v); m.SetTriangles(tris, 0);
+        m.RecalculateNormals(); m.RecalculateBounds();
+        return m;
+    }
+
+    // Tier-1 floor lap: red on top of the platforms it rides, and on the floor everywhere else (where it runs on the floor).
+    Mesh KingLapSplitMesh(float lift)
+    {
+        float r0 = CylMath.CylRadius, r1 = r0 + 1.3f;
+        var v = new List<Vector3>(); var tris = new List<int>();
+        foreach (var (a, b, on) in KingLapPieces(KingLapRiders(GameConstants.TierSpacing)))
+        {
+            float y = (on ? GameConstants.TierSpacing : 0f) + lift;
+            WarnStrip(v, tris, a, b, t => CylMath.CylToWorld(t, y, r0), t => CylMath.CylToWorld(t, y, r1), t => Vector3.up);
+        }
+        return WarnMesh(v, tris);
+    }
+
+    // Ceiling lap: the whole slanted slab (rides == null), or split (tier 1): the slab only where it hangs from the ceiling,
+    // and the underside and outer face of each tier-3 platform it dips under (where it runs instead).
+    static Mesh KingCeilWarnMesh(Platform ceil, List<Platform> rides)
+    {
+        var slab = SlantSlab(ceil.y - ceil.thickness, ceil.thickness, rides == null ? null : t => !UnderAny(rides, t));
+        var vs = slab.vertices; var ns = slab.normals;
+        var v = new List<Vector3>(); var tris = new List<int>();
+        for (int i = 0; i < vs.Length; i++) v.Add(vs[i] + ns[i] * 0.03f); // just off the slab: no z-fighting
+        tris.AddRange(slab.GetTriangles(0)); // one material = submesh 0 only (no orange strip)
+        Object.Destroy(slab);
+        if (rides != null)
+        {
+            float rI = CylMath.CylRadius - 0.05f, rO = CylMath.CylRadius + 1.35f;
+            foreach (var p in rides)
+                foreach (var (a, b, on) in KingLapPieces(new List<Platform> { p }))
+                {
+                    if (!on) continue;
+                    float under = p.y - p.thickness - 0.03f, top = p.y;
+                    WarnStrip(v, tris, a, b, t => CylMath.CylToWorld(t, under, rI), t => CylMath.CylToWorld(t, under, rO), t => Vector3.down);
+                    WarnStrip(v, tris, a, b, t => CylMath.CylToWorld(t, under, rO + 0.03f), t => CylMath.CylToWorld(t, top, rO + 0.03f), t => CylMath.Outward(t));
+                }
+        }
+        return WarnMesh(v, tris);
     }
 
     void KingLapWarnOff()

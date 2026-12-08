@@ -8,12 +8,15 @@ using UnityEngine.UI;
 // with the game like the HUD. Lives across scenes (title and game):
 //   arrow (CURSOR_Pointer)           the default
 //   blue crosshair (CURSOR_Aim)      over a box button marked CursorTarget (menu / window buttons, tabs, RESET,
-//                                    OFF / ON, the top-right buttons, the title menu): not option rows, arrows or bars
+//                                    OFF / ON, the title menu): not option rows, arrows or bars
 //   red crosshair (CURSOR_AimEnemy)  over one with the left mouse button held
+// The crosshair slowly grows a little while hovering and springs down (overshooting) when clicked.
 public class GameCursor : MonoBehaviour
 {
-    const float Scale = 0.34f; // UI units per sprite px: the crosshair (68 px visible) is about 23 units across
+    const float Scale = 0.34f;    // UI units per sprite px: the arrow
+    const float AimScale = 0.55f; // the crosshairs, larger: 68 px visible = about 37 units across
     static GameCursor instance;
+    public static bool Hidden; // not drawn (e.g. the frame a screenshot is taken for the Options backdrop)
 
     RectTransform canvasRt, rt;
     Image img;
@@ -21,6 +24,11 @@ public class GameCursor : MonoBehaviour
     PointerEventData probe;
     EventSystem probeOwner; // each scene has its own EventSystem
     readonly List<RaycastResult> hits = new List<RaycastResult>();
+    float size = 1f, sizeVel, hoverTime; // the crosshair's scale: a spring toward the target below
+
+    const float HoverGrow = 0.14f, HoverGrowTime = 1.2f; // hovering: grows by 14 % over 1.2 s
+    const float PressSize = 0.8f;                        // held: snaps down to 80 %, overshooting (springy)
+    const float Stiffness = 650f, Damping = 15f;         // underdamped: about 25 % overshoot
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -78,14 +86,21 @@ public class GameCursor : MonoBehaviour
     {
         var mouse = Mouse.current;
         if (mouse == null || pointer == null) { img.enabled = false; return; }
+        if (Hidden || (GameManager.Instance != null && GameManager.Instance.State == GameState.Playing)) { img.enabled = false; return; } // in play: no cursor at all
         Vector2 screen = mouse.position.ReadValue();
 
         Sprite s = pointer;
         if (OverClickable(screen)) s = mouse.leftButton.isPressed ? press : hover;
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 1f / 30f); // menus run paused (timeScale 0)
+        hoverTime = s == pointer ? 0f : hoverTime + dt;
+        float target = s == pointer ? 1f : s == press ? PressSize : 1f + HoverGrow * Mathf.SmoothStep(0f, 1f, hoverTime / HoverGrowTime);
+        if (s == pointer) { size = 1f; sizeVel = 0f; }
+        else { sizeVel += (Stiffness * (target - size) - Damping * sizeVel) * dt; size += sizeVel * dt; }
+        rt.localScale = new Vector3(size, size, 1f);
         if (img.sprite != s)
         {
             img.sprite = s;
-            rt.sizeDelta = new Vector2(s.rect.width, s.rect.height) * Scale;
+            rt.sizeDelta = new Vector2(s.rect.width, s.rect.height) * (s == pointer ? Scale : AimScale);
             // the click point: the arrow's tip (12, 13 px from its top-left), the crosshair's centre
             rt.pivot = s == pointer ? new Vector2(12f / s.rect.width, 1f - 13f / s.rect.height) : new Vector2(0.5f, 0.5f);
         }

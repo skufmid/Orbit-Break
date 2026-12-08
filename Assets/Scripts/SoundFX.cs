@@ -19,18 +19,61 @@ public static class SoundFX
 
     public static void Shoot() => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f));
     // Player gun: a random one of the five recorded shots, never the one just played. PlayOneShot lets rapid shots overlap.
+    // Played 2D (spatialBlend 0: no distance or position), at once on the trigger frame.
     public static void PlayerShot()
     {
         if (Muted) return;
-        if (guns == null)
-        {
-            guns = new AudioClip[5];
-            for (int i = 0; i < 5; i++) guns[i] = Resources.Load<AudioClip>($"Audio/OB - GUN{i + 1}");
-        }
+        LoadGuns();
         int n = Random.Range(0, lastGun < 0 ? guns.Length : guns.Length - 1);
         if (lastGun >= 0 && n >= lastGun) n++; // skip the last one
         lastGun = n;
         if (guns[n] != null) Source().PlayOneShot(guns[n], GameTuning.I.GunVolume * SoundSettings.Sfx / 100f);
+    }
+
+    // Loads the five gun clips up front (not on the first shot) and trims each one's quiet lead-in: the recordings have a
+    // ~75 ms soft lead-in (clicks at a quarter of the blast's level or less) before the blast, heard as a late shot. Each is
+    // cut to start GunLeadIn before its first 2 ms window whose RMS reaches GunOnset of the loudest window (at most
+    // GunMaxTrim cut; about 66-72 ms on the five recordings). The asset files are left as they are.
+    const float GunOnset = 0.5f, GunLeadIn = 0.008f, GunMaxTrim = 0.15f;
+    public static void LoadGuns()
+    {
+        if (guns != null) return;
+        guns = new AudioClip[5];
+        for (int i = 0; i < 5; i++)
+        {
+            var c = Resources.Load<AudioClip>($"Audio/OB - GUN{i + 1}");
+            guns[i] = c != null ? TrimLeadIn(c) : null;
+        }
+    }
+
+    static AudioClip TrimLeadIn(AudioClip c)
+    {
+        if (c.loadState != AudioDataLoadState.Loaded && !c.LoadAudioData()) return c;
+        int ch = c.channels;
+        var data = new float[c.samples * ch];
+        if (!c.GetData(data, 0)) return c;
+        int w = Mathf.Max(1, Mathf.RoundToInt(0.002f * c.frequency)), wins = c.samples / w; // 2 ms windows
+        var ms = new float[wins]; // mean square per window
+        float loud = 0f;
+        for (int k = 0; k < wins; k++)
+        {
+            float sum = 0f;
+            for (int i = k * w * ch, e = (k + 1) * w * ch; i < e; i++) sum += data[i] * data[i];
+            ms[k] = sum / (w * ch);
+            loud = Mathf.Max(loud, ms[k]);
+        }
+        if (loud <= 0f) return c;
+        int onWin = 0;
+        while (onWin < wins && ms[onWin] < loud * GunOnset * GunOnset) onWin++; // RMS >= GunOnset of the loudest
+        int cut = Mathf.Clamp(onWin * w - Mathf.RoundToInt(GunLeadIn * c.frequency), 0, Mathf.RoundToInt(GunMaxTrim * c.frequency));
+        if (cut <= 0) return c;
+        var outData = new float[(c.samples - cut) * ch];
+        System.Array.Copy(data, cut * ch, outData, 0, outData.Length);
+        int fade = Mathf.Min(Mathf.RoundToInt(0.001f * c.frequency), c.samples - cut); // 1 ms fade-in: no click at the cut
+        for (int k = 0; k < fade; k++) for (int j = 0; j < ch; j++) outData[k * ch + j] *= k / (float)fade;
+        var t = AudioClip.Create(c.name, c.samples - cut, ch, c.frequency, false);
+        t.SetData(outData, 0);
+        return t;
     }
 
     // Called every frame by GameManager. The first call (start screen) plays OB - Intro once, then OB - Main theme loops,
@@ -40,6 +83,7 @@ public static class SoundFX
     {
         if (bgm == null)
         {
+            LoadGuns(); // ready before the first shot
             var main = Resources.Load<AudioClip>("Audio/OB - Main theme");
             if (main == null) return;
             var intro = Resources.Load<AudioClip>("Audio/OB - Intro");

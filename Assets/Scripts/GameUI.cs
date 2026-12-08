@@ -33,6 +33,8 @@ public partial class GameUI : MonoBehaviour
     Image[] hpOn;   // HP cells: the lit cell over its empty one
     RectTransform enemiesPanel;
     readonly System.Collections.Generic.List<Image> enemyIcons = new System.Collections.Generic.List<Image>();
+    Text enemyCountT; // "× N" next to one head when the stage has EnemyCountFrom or more enemies
+    const int EnemyCountFrom = 6;
     int enemyTotal, shownTotal = -1, shownLeft = -1;
     int hpPer;
     Button startBtn, resumeBtn;
@@ -587,6 +589,25 @@ public partial class GameUI : MonoBehaviour
         enemyTotal = Mathf.Max(enemyTotal, left);
         if (enemyTotal == shownTotal && left == shownLeft) return;
         shownTotal = enemyTotal; shownLeft = left;
+        if (enemyTotal >= EnemyCountFrom) // many enemies: one head and "× enemies left", counting down as they die
+        {
+            if (enemyIcons.Count == 0) enemyIcons.Add(HudPart(enemiesPanel, "Enemy0", "LTOP_EnemyAlive", 0, 0, 112, 112).GetComponent<Image>());
+            for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i == 0);
+            float k = 0.75f, cx = RowX + SlotW / 2;
+            var irt = enemyIcons[0].rectTransform;
+            irt.anchoredPosition = new Vector2((cx - 56 * k) * HU, -(RowY - 56 * k) * HU);
+            irt.sizeDelta = new Vector2(112 * k * HU, 112 * k * HU);
+            enemyIcons[0].sprite = K(left > 0 ? "LTOP_EnemyAlive" : "LTOP_EnemyDefeated");
+            if (enemyCountT == null)
+            {
+                enemyCountT = Label(HudPart(enemiesPanel, "Count", null, RowX + SlotW + SlotGap, RowY - 45, 400, 90), "", 18, C(0xbae6fd), FontStyle.Bold, TextAnchor.MiddleLeft);
+                enemyCountT.horizontalOverflow = HorizontalWrapMode.Overflow;
+            }
+            enemyCountT.gameObject.SetActive(true);
+            enemyCountT.text = "× " + left;
+            return;
+        }
+        if (enemyCountT != null) enemyCountT.gameObject.SetActive(false);
         while (enemyIcons.Count < enemyTotal) enemyIcons.Add(HudPart(enemiesPanel, "Enemy" + enemyIcons.Count, "LTOP_EnemyAlive", 0, 0, 112, 112).GetComponent<Image>());
         for (int i = 0; i < enemyIcons.Count; i++) enemyIcons[i].gameObject.SetActive(i < enemyTotal);
         HudSlots(enemyTotal, (i, cx, sw) =>

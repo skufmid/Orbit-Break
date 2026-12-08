@@ -35,7 +35,7 @@ public partial class GameUI
     int captureFrame;
     GameObject captureBlock;            // swallows clicks on the window while a key is being captured
     readonly List<KeySlot> keySlots = new List<KeySlot>();
-    class KeySlot { public GameAction action; public OptRow row; public RectTransform rt; public Image img, icon; public Text text, tag; }
+    class KeySlot { public GameAction action; public OptRow row; public RectTransform rt; public Image img, icon; public Text text, tag; public bool active; }
 
     float optScale, optTitleBottom;     // mockup px -> UI units, and the title plate's visible bottom (from the panel top)
 
@@ -328,17 +328,19 @@ public partial class GameUI
         });
     }
 
-    // Key slot: KEYCAP art 9-sliced (box 64 px of 144, 40 px margins), right edge at x 926, 30 px high; it shows the
-    // action's first input: an arrow / mouse icon (mouse buttons add LMB/RMB/MMB to its left) or the key's name.
+    // Key slot (UI_png_v2/Tutorial art), right edge at x 926, about 30 px high; it shows the action's first input:
+    //   a letter or digit, or an arrow icon: the square key (TUT_Key)
+    //   SPACE, ESC, ENTER, ... and "PRESS A KEY": the wide key (TUT_Space), 9-sliced to the text
+    //   the left mouse button: the mouse with its left button lit (TUT_MouseLeft); right / middle: TUT_Mouse + RMB / MMB
+    // The selected row's (or the capturing) key uses the Active art.
     void KeySlotFor(OptRow row, GameAction a)
     {
         var slot = new KeySlot { action = a, row = row };
         slot.rt = In(row, "Key", 926 - 16, row.cy, 10, 10);
-        slot.img = KitImage(slot.rt, "KEYCAP_Default");
-        slot.img.type = Image.Type.Sliced;
-        var ic = Rt("Icon", slot.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 1.5f * optScale), Vector2.one * 26 * optScale);
+        slot.img = KitImage(slot.rt, "TUT_Key");
+        var ic = Rt("Icon", slot.rt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.one * 10);
         slot.icon = KitImage(ic, "ICON_key_left");
-        slot.text = UseBold(OptText(slot.rt, "", 9, C(0xe2eef8), TextAnchor.MiddleCenter, 0.12f));
+        slot.text = UseBold(OptText(slot.rt, "", 9, C(0x7dd3fc), TextAnchor.MiddleCenter, 0.12f));
         slot.tag = UseBold(OptText(In(row, "Tag", 860, row.cy, 40, 12), "", 9, C(0x7f97ad), TextAnchor.MiddleRight, 0.15f));
         keySlots.Add(slot);
         optRefresh.Add(() => DrawKeySlot(slot));
@@ -346,22 +348,55 @@ public partial class GameUI
 
     void DrawKeySlot(KeySlot s)
     {
-        float wPx;
-        bool wait = capturing == s.action;
+        bool wait = capturing == s.action, on = s.active || wait;
+        int code = optKeys[(int)s.action][0];
         string icon = null, text = null, tag = null;
         if (wait) text = Loc.T("PRESS A KEY");
-        else KeyBindings.Describe(optKeys[(int)s.action][0], out icon, out text, out tag);
-        wPx = icon != null ? (tag != null ? 53 : 32) : text.Length <= 1 ? 32 : Mathf.Max(54, 14 + text.Length * 8.5f);
-        float visH = Mathf.Min(30f, s.row.frameH - 4f) * optScale, visW = wPx * optScale, m = 64f / visH;
-        s.img.pixelsPerUnitMultiplier = m;
-        s.rt.sizeDelta = new Vector2(visW + 80f / m, visH + 80f / m);
+        else KeyBindings.Describe(code, out icon, out text, out tag);
+        bool mouse = !wait && code < 0;
+        bool square = !mouse && (icon != null || (text != null && text.Length <= 2));
+        float visH = Mathf.Min(30f, s.row.frameH - 4f); // the key's visible height, mockup px
+        float wPx, k;                                    // visible width (mockup px); art px -> mockup px
+        Vector2 artPx;                                   // the sprite's full size, art px
+        string sprite;
+        if (mouse)
+        {
+            bool left = code == KeyBindings.MouseLeft;
+            sprite = left ? "TUT_MouseLeft" : "TUT_Mouse";
+            if (left) tag = null; // the lit left button says it
+            float h = Mathf.Min(visH * 1.15f, s.row.frameH); k = h / 136f; wPx = 92 * k; artPx = new Vector2(132, 176);
+            s.img.type = Image.Type.Simple;
+        }
+        else if (square)
+        {
+            sprite = on ? "TUT_KeyActive" : "TUT_Key";
+            k = visH / (on ? 91f : 90f); wPx = visH; artPx = on ? new Vector2(139, 139) : new Vector2(128, 128);
+            s.img.type = Image.Type.Simple;
+        }
+        else
+        {
+            sprite = on ? "TUT_SpaceActive" : "TUT_Space";
+            k = visH / (on ? 99f : 98f); wPx = Mathf.Max(54, 22 + text.Length * 8.5f);
+            float margin = on ? 48 : 38; // art px around the visible key, both sides together
+            artPx = new Vector2(wPx / k + margin, on ? 147 : 136);
+            s.img.type = Image.Type.Sliced; s.img.pixelsPerUnitMultiplier = 1f / (k * optScale);
+        }
+        s.img.sprite = K(sprite);
+        s.rt.sizeDelta = artPx * k * optScale;
         var p = s.rt.anchoredPosition; p.x = MX(926 - wPx / 2) - MX(623); s.rt.anchoredPosition = p;
-        s.icon.gameObject.SetActive(icon != null);
-        if (icon != null) s.icon.sprite = K(icon);
-        s.text.gameObject.SetActive(icon == null);
+
+        bool showIcon = icon != null && !mouse;
+        s.icon.gameObject.SetActive(showIcon);
+        if (showIcon)
+        {
+            s.icon.sprite = K(icon); s.icon.color = on ? Color.white : C(0x7dd3fc);
+            s.icon.rectTransform.sizeDelta = Vector2.one * visH * 0.75f * optScale;
+        }
+        s.text.gameObject.SetActive(!showIcon && !mouse);
         s.text.text = text ?? "";
+        s.text.color = on ? Color.white : C(0x7dd3fc);
         s.tag.text = tag ?? "";
-        var tp = s.tag.rectTransform.parent as RectTransform; // the tag ends 6 px left of the keycap
+        var tp = s.tag.rectTransform.parent as RectTransform; // the tag ends 6 px left of the key
         var q = tp.anchoredPosition; q.x = MX(926 - wPx - 6 - 20) - MX(623); tp.anchoredPosition = q;
     }
 
@@ -483,8 +518,11 @@ public partial class GameUI
     bool OptionsUpdate(Keyboard kb)
     {
         var sel = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-        foreach (var s in keySlots)
-            s.img.sprite = K(capturing == s.action || (sel != null && sel == s.row.rt.gameObject) ? "KEYCAP_Hover" : "KEYCAP_Default");
+        foreach (var s in keySlots) // the selected row's key turns Active
+        {
+            bool act = capturing == s.action || (sel != null && sel == s.row.rt.gameObject);
+            if (act != s.active) { s.active = act; DrawKeySlot(s); }
+        }
         if (capturing != null)
         {
             if (Time.frameCount > captureFrame)

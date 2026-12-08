@@ -28,6 +28,7 @@ public class UiKitImport : AssetPostprocessor
         else if (n == "LTOP_Panel") ti.spriteBorder = new Vector4(60, 60, 180, 60); // HP / Enemies panel: corners and the top-right notch kept
         else if (n == "BOSS_Fill") ti.spriteBorder = new Vector4(90, 0, 90, 0);   // boss HP fill: slanted ends kept, middle stretched
         else if (n == "BOSS_Trail") ti.spriteBorder = new Vector4(30, 0, 30, 0);
+        else if (n.StartsWith("TUT_Space")) ti.spriteBorder = new Vector4(60, 40, 60, 40); // wide key: corners kept, stretched to its text
         else if (n.StartsWith("KEYCAP_")) ti.spriteBorder = new Vector4(56, 56, 56, 56); // corners only: keycaps stretch wide (ESC, mouse)
         else if (n.StartsWith("BTN_")) ti.spriteBorder = new Vector4(70, 50, 240, 50); // right border keeps the top-right notch unstretched (menus draw it Simple, so they ignore this)
         else ti.spriteBorder = Vector4.zero;

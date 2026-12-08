@@ -12,13 +12,13 @@ public static class KeyBindings
     public static readonly int Count = System.Enum.GetValues(typeof(GameAction)).Length;
     const string PrefKey = "orbit_keys_";
 
-    // first entry = the one Options shows
+    // first entry = the one Options shows (A / D / SPACE / S, as on the controls art); the others work too
     static readonly int[][] Defaults =
     {
-        new[] { (int)Key.LeftArrow, (int)Key.A },
-        new[] { (int)Key.RightArrow, (int)Key.D },
-        new[] { (int)Key.UpArrow, (int)Key.W, (int)Key.Space },
-        new[] { (int)Key.DownArrow, (int)Key.S },
+        new[] { (int)Key.A, (int)Key.LeftArrow },
+        new[] { (int)Key.D, (int)Key.RightArrow },
+        new[] { (int)Key.Space, (int)Key.W, (int)Key.UpArrow },
+        new[] { (int)Key.S, (int)Key.DownArrow },
         new[] { MouseLeft, (int)Key.J, (int)Key.Z, (int)Key.Enter },
         new[] { (int)Key.Escape, (int)Key.P },
     };

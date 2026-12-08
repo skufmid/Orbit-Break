@@ -576,11 +576,11 @@ public partial class GameUI : MonoBehaviour
     }
 
     // Enemies left, under the battery where the Enemies panel was: one head (LTOP_EnemyAlive, grey LTOP_EnemyDefeated
-    // at 0) and "× N". A 49.6-unit row 20 units under the battery, its left edge level with the battery's; the head's
+    // at 0) and "× N". A 49.6-unit row 10 units under the battery, its left edge level with the battery's; the head's
     // visible art (95 x 100 of 112 px, from 9, 5) 39.5 units tall (0.8 of the row), the count 6 units after it.
     void BuildEnemyCount(Transform root)
     {
-        float cy = NoticeTop + PanelH * HU / 2, x0 = 16, k = PanelH * HU * 86f / 108f / 100f;
+        float cy = HpTop + PanelH * HU + 10 + PanelH * HU / 2, x0 = 16, k = PanelH * HU * 86f / 108f / 100f;
         var rt = Rt("EnemyCount", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), Vector2.zero, Vector2.zero);
         enemyCount = rt.gameObject;
         enemyHead = KitImage(Rt("Head", rt, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(x0 - 9 * k, -(cy - 55 * k)), new Vector2(112 * k, 112 * k)), "LTOP_EnemyAlive");

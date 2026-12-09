@@ -293,7 +293,6 @@ MonoBehaviour:
   MinGap: 2
   MaxGap: 4
   FireAtClipFraction: 0.3
-  DoubleShotChance: 0.4
   LookYaw: 16
   TurnTime: 0.32
   ExtraClips:

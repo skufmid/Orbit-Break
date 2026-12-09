@@ -3,7 +3,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; public float homing, strongHome, vy; } // vy: straight-line climb/dive (units/s), aimed boss missiles // strongHome: seconds left of strong height tracking (boss missiles) // homing: vertical units/s toward the player's chest // size scales the hit box; damage 0 = EnemyDamage
+    class Shot { public float theta, y, speed, life; public int dir; public bool missile, bomb; public Transform t; public float size = 1f; public int damage; public float homing, strongHome, vy; public int fly; } // fly: its sound in flight (SoundFX.MoveFly) // vy: straight-line climb/dive (units/s), aimed boss missiles // strongHome: seconds left of strong height tracking (boss missiles) // homing: vertical units/s toward the player's chest // size scales the hit box; damage 0 = EnemyDamage
     class Particle { public Transform t; public Material mat; public Vector3 v; public float life; }
 
     // ---------- OrbitFX particle effects (Assets/OrbitFX, prefabs in Resources/OrbitFX) ----------
@@ -61,6 +61,11 @@ public partial class StageController
             : e.shooter ? OrbitFX.DeathRanged
             : OrbitFX.DeathSpider;
         OrbitFX.Spawn(fx, CylMath.CylToWorld(e.theta, e.y), FacingOut(e.theta), e.spider && !e.kingSpider ? 0.8f : 1f);
+        if (e.kingSpider) SoundFX.BossDie(true);
+        else if (e.shield || e.absorb || e.charger || e.pusher) SoundFX.ShieldDie(e.theta, e.y);
+        else if (e.shooter) SoundFX.ShooterDie(e.theta, e.y);
+        else if (e.breaker) SoundFX.BreakerDie(e.theta, e.y);
+        else if (!e.drone) SoundFX.SpiderDie(e.theta, e.y); // spiders and walkers (same model)
     }
 
     // Ground boss (CubeGolem) death: green data cubes rise while the body dissolves into digits. Flying boss: a big fire burst.
@@ -148,6 +153,7 @@ public partial class StageController
             s.life -= dt;
             if (s.life <= 0f) { Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             s.t.position = CylMath.CylToWorld(s.theta, s.y);
+            SoundFX.MoveFly(s.fly, s.theta, s.y); // a shot gone from the list stops its sound (not moved any more)
             if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { EnemyShotHitFx(s.theta, s.y, s.dir, GameConstants.Hex(0xa78bfa)); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             if (s.missile && dt > 0f) // nose along the flight, pitched by the homing climb/dive
                 s.t.rotation = Quaternion.LookRotation(CylMath.Tangent(s.theta) * (s.dir * s.speed * CylMath.PlayRadius) + Vector3.up * ((s.y - lastY) / dt), Vector3.up);

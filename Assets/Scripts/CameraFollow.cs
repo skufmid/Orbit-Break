@@ -12,6 +12,7 @@ public class CameraFollow : MonoBehaviour
     float introT = -1f;   // >= 0: stage-start intro running (seconds in)
     float introTheta, introY; // where the intro looks (exit door / boss)
     bool introAppeared;   // the player's materialise has started
+    bool introSound;      // SoundFX.StageArrive played (GameTuning.StageStartLead before the materialise)
     float shakeT, shakeTime, shakeAmp; // screen shake: time left, its length, strength (world units)
 
     // A short screen shake (the view jitters sideways / up-down, fading out over `time`); a stronger one in progress wins.
@@ -34,11 +35,12 @@ public class CameraFollow : MonoBehaviour
         if (instance == null || p == null || StageController.Instance == null) return;
         var d = OrbitFXKit.OrbitFXDissolve.On(p.gameObject);
         d.Restore(); // a teleport's dissolve-out may still hold the materials
-        if (!StageController.Instance.IntroTarget(out instance.introTheta, out instance.introY)) { Appear(p); return; }
+        if (!StageController.Instance.IntroTarget(out instance.introTheta, out instance.introY)) { SoundFX.StageArrive(); Appear(p); return; }
         d.SetAmount(1f); // not there yet
         Snap();
         instance.introT = 0f;
         instance.introAppeared = false;
+        instance.introSound = false;
     }
 
     // The player materialises at its start: the teleport flash and the dissolve run backwards (IntroAppearTime).
@@ -57,6 +59,7 @@ public class CameraFollow : MonoBehaviour
         introT += Time.unscaledDeltaTime;
         bool skip = introT > 0.1f && KeyBindings.Pressed(GameAction.Fire); // the fire input skips the intro
         float arrive = g.IntroHoldTime + g.IntroPanTime;
+        if (!skip && !introSound && introT >= arrive - g.StageStartLead) { introSound = true; SoundFX.StageArrive(); }
         if (skip) OrbitFXKit.OrbitFXDissolve.On(p.gameObject).Restore();
         else if (!introAppeared && introT >= arrive) { introAppeared = true; Appear(p); }
         if (skip || introT >= arrive + g.IntroAppearTime) { introT = -1f; p.HoldFire = skip; Snap(); return; }

@@ -16,6 +16,7 @@ public partial class StageController
         // spider (state 0 walk, 1 climb, 2 hang, 3 drop; lift = height above baseY), absorb shield (state 0 idle, 1 spin,
         // 2 release; stored = shots held), charge shield (state 0 watch, 1 wind-up, 2 charge; chargeLeft = rad left)
         public bool spider, kingSpider, absorb, charger, pusher, back, both, kingUp; public float kingHop, kingSwitchT; /* king: wants the ceiling level; obstacle hop: > 0 riding a tier-1 platform, < 0 hanging under a tier-3 one */ public float hitScale = 1f; public int state, stored, kingLapTier /* floor lap: 0 = stays on the floor, 1 = runs over tier-1 platforms */; public float baseY, lift, stateTimer, spinAngle, cooldown, chargeLeft, clingCooldown /* spider: > 0 = just landed, can't cling yet */; public Animation anim;
+        public string stepClip; public float stepPhase = -1f; public int kingMove; // footsteps (FootLanded); king: 0 on a level, 1 climbing, 3 dropping
         public Platform ceil; public float hopTell; public int hopDir; public int kingAttack, shotsLeft; // king attack: 0 none, 1 getting down, 2 lap tell, 3 lap charge, 4 big shots // spider: platform it clings under; king spider: crouch before a tier hop (dir +1 up / -1 down)
     }
 
@@ -47,7 +48,11 @@ public partial class StageController
         if (e.both)
         {
             foreach (int d in new[] { 1, -1 })
-                AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + d * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = d, speed = CylMath.Rad(g.BothBoltSpeed), life = (CylMath.Cells + g.BothBoltRangeExtra) / g.BothBoltSpeed, t = Build.Spawn("EnemyBolt", entityRoot) });
+            {
+                float th = CylMath.WrapAngle(e.theta + d * CylMath.Arc(0.15f));
+                AddShot(new Shot { theta = th, y = e.y + 0.85f, dir = d, speed = CylMath.Rad(g.BothBoltSpeed), life = (CylMath.Cells + g.BothBoltRangeExtra) / g.BothBoltSpeed, t = Build.Spawn("EnemyBolt", entityRoot),
+                    fly = SoundFX.ShooterBolt(th, e.y + 0.85f, d > 0) }); // one start sound for the pair
+            }
             return;
         }
         int dir = CylMath.AngleDiff(PlayerController.Instance.Theta, e.theta) >= 0f ? 1 : -1;
@@ -56,7 +61,8 @@ public partial class StageController
         else dir = e.dir; // a walking shooter fires the way it aimed at the start of its stop
         float speed = e.back ? g.BackBoltSpeed : e.world2 ? g.Shooter2BoltSpeed : g.Shooter1BoltSpeed;
         var t = Build.Spawn("EnemyBolt", entityRoot);
-        AddShot(new Shot { theta = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f)), y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(speed), life = e.back ? g.BackBoltRangeCells / speed : g.EnemyBoltLife, t = t });
+        float bth = CylMath.WrapAngle(e.theta + dir * CylMath.Arc(0.15f));
+        AddShot(new Shot { theta = bth, y = e.y + 0.85f, dir = dir, speed = CylMath.Rad(speed), life = e.back ? g.BackBoltRangeCells / speed : g.EnemyBoltLife, t = t, fly = SoundFX.ShooterBolt(bth, e.y + 0.85f, true) });
     }
 
     // Fire clip (Wraith model): one-way shooters throw their panels forward (Attack2_PanelBarrage), the two-way one crouches
@@ -123,7 +129,7 @@ public partial class StageController
         bool landed = world.ResolveVertical(e.theta, ref e.y, ref e.vy, prevY, dt, null, out var plat);
         if (landed)
         {
-            if (e.airborne) { e.airborne = false; e.airSpeed = 0f; e.jumpCooldown = GameTuning.I.ChaserJumpCooldown; }
+            if (e.airborne) { e.airborne = false; e.airSpeed = 0f; e.jumpCooldown = GameTuning.I.ChaserJumpCooldown; SoundFX.SpiderDrop(e.theta, e.y); }
             e.plat = plat;
         }
         else e.airborne = true;
@@ -136,6 +142,7 @@ public partial class StageController
     static void Jump(Enemy e, float airSpeed)
     {
         e.vy = GameTuning.I.JumpVel; e.airSpeed = airSpeed; e.airborne = true;
+        SoundFX.SpiderLeap(e.theta, e.y);
     }
 
     static Platform PlatformAt(World world, float theta, float y)
@@ -205,7 +212,35 @@ public partial class StageController
             }
         }
 
-        if (TouchesPlayer(e.theta, e.y, player))
-            player.Damage("You ran out of health colliding with an enemy.");
+        if (TouchesPlayer(e.theta, e.y, player)) ContactHit(e, player);
+    }
+
+    // Contact damage. When it lands, a spider-bodied enemy (walker, spider) bites and a shield soldier strikes with its shield.
+    static void ContactHit(Enemy e, PlayerController player)
+    {
+        int hp = player.Hp;
+        player.Damage("You ran out of health colliding with an enemy.");
+        if (player.Hp >= hp) return; // still invulnerable
+        if (e.shield || e.absorb) SoundFX.ShieldAttack(e.theta, e.y);
+        else if (!e.shooter) SoundFX.SpiderBite(e.theta, e.y);
+    }
+
+    // True when the playhead of `clip` crossed a foot contact (`steps`: fractions of the loop), `lead` seconds early, since
+    // the last call. lastClip / phase: the clip and playhead seen last time (none: no step on that first frame).
+    static bool FootLanded(Animation anim, string clip, float[] steps, float lead, ref string lastClip, ref float phase)
+    {
+        var s = steps != null && anim != null && anim.IsPlaying(clip) ? anim[clip] : null;
+        if (s == null) { lastClip = null; return false; }
+        float now = Mathf.Repeat(s.normalizedTime, 1f), was = phase;
+        bool same = lastClip == clip;
+        lastClip = clip; phase = now;
+        if (!same || was == now) return false;
+        float shift = lead * Mathf.Abs(s.speed) / Mathf.Max(s.length, 0.01f);
+        foreach (float st in steps)
+        {
+            float c = Mathf.Repeat(st - shift, 1f);
+            if (was < now ? c > was && c <= now : c > was || c <= now) return true; // was > now: the loop wrapped
+        }
+        return false;
     }
 }

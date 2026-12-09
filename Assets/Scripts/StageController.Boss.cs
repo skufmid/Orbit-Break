@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class StageController
 {
-    class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t, head; public Animation anim; public Material core; public Color coreIdle; public float stepLeft, turnCd, dashFrom, dashTo; public int stepFoot, lastDir, hitsSince; }
+    class Boss { public float theta, y, vy, speed, stateTimer, attackElapsed, walkPhase, hoverY, chargeLeft; public bool onGround = true, attacking, flying, charging, nextCharge = true; public int dir = -1, hp, maxHp, attackFired; public Transform t, head; public Animation anim; public Material core; public Color coreIdle; public float stepLeft, turnCd, dashFrom, dashTo; public int stepFoot, lastDir, hitsSince; public string stepClip; public float stepPhase = -1f; }
 
     // Looks: Prefabs/Boss (CubeGolem model: Walk, Attack3_Stomp = charge tell, Run = charge, Attack1_Punch = missiles; its eye material
     // M_GolemEye glows red while attacking; the FBX's own materials otherwise)
@@ -80,7 +80,6 @@ public partial class StageController
                 {
                     b.attackFired = 1;
                     b.chargeLeft = ChargeDistance(b, player);
-                    SoundFX.Jump(b.theta, b.y);
                 }
                 float stepC = Mathf.Min(g.BossChargeSpeed * dt, b.chargeLeft);
                 float next = CylMath.WrapAngle(b.theta + b.dir * CylMath.Rad(stepC));
@@ -104,8 +103,8 @@ public partial class StageController
                 if (b.head != null) { var hp = b.head.position; fth = Mathf.Atan2(hp.x, -hp.z); fy = hp.y; } // from the face (animated head bone)
                 // the player more than BossMissileBackRange cells away: the middle missile goes round the other way (from behind)
                 bool back = b.attackFired == (n + 1) / 2 && Mathf.Abs(CylMath.AngleDiff(player.Theta, b.theta)) * CylMath.PlayRadius > g.BossMissileBackRange;
-                FireBossMissile(fth, fy, back ? -b.dir : b.dir, player);
-                SoundFX.Shoot(fth, fy);
+                FireBossMissile(fth, fy, back ? -b.dir : b.dir, player, b.attackFired - 1);
+                SoundFX.BossMissileLaunch(b.attackFired - 1, fth, fy);
             }
             if (b.attackElapsed >= g.BossMissileTell + (n - 1) * g.BossMissileGap + g.BossMissileRecover) EndBossAttack(b);
         }
@@ -122,6 +121,9 @@ public partial class StageController
         b.lastDir = b.dir;
         b.t.SetPositionAndRotation(CylMath.CylToWorld(b.theta, b.y), CylMath.Facing(b.theta, b.dir));
         b.anim.CrossFade(clip, 0.15f);
+        // Footsteps on the Walk / Run feet (not while it skids on Idle after a charge, nor in the stomp tell).
+        if (FootLanded(b.anim, clip, clip == "Walk" ? BossWalkSteps : clip == "Run" ? BossRunSteps : null, 0f, ref b.stepClip, ref b.stepPhase))
+            SoundFX.BossStep(b.theta, b.y);
         b.core.color = b.attacking ? GameConstants.Hex(0xf43f5e) : b.coreIdle;
         BossChargeWarn(b, player, world, dt);
 
@@ -312,9 +314,13 @@ public partial class StageController
         AddShot(new Shot { theta = CylMath.WrapAngle(theta), y = y - 0.3f, dir = 1, speed = GameTuning.I.BombSpeed, life = 10f, bomb = true, t = t });
     }
 
+    // CubeGolem feet (30 fps clips): Walk (1.33 s loop) down at 0.27 s and 0.93 s, Run (0.73 s loop) at 0.13 s and 0.50 s.
+    static readonly float[] BossWalkSteps = { 0.2025f, 0.6975f }, BossRunSteps = { 0.177f, 0.682f };
+
     // Flies in a straight line at the player's chest as they are at launch, going round the ring in `dir` (the player above the
     // boss: nearly straight up; the back missile: the long way round). BossMissileSpeed along that line, for BossMissileLife s.
-    void FireBossMissile(float theta, float y, int dir, PlayerController player)
+    // n: its place in the volley (0, 1, 2): picks its flying sound.
+    void FireBossMissile(float theta, float y, int dir, PlayerController player, int n)
     {
         var g = GameTuning.I;
         var t = Build.Spawn("BossMissile", entityRoot);
@@ -322,6 +328,6 @@ public partial class StageController
         float across = Mathf.Repeat(CylMath.AngleDiff(player.Theta, theta) * dir, Mathf.PI * 2f) * CylMath.PlayRadius; // cells to go in `dir`
         float up = player.Y + 0.65f - y, len = Mathf.Sqrt(across * across + up * up);
         float h = len > 0.01f ? across / len : 1f, v = len > 0.01f ? up / len : 0f;
-        AddShot(new Shot { theta = theta, y = y, dir = dir, speed = CylMath.Rad(g.BossMissileSpeed * h), vy = g.BossMissileSpeed * v, life = g.BossMissileLife, missile = true, t = t });
+        AddShot(new Shot { theta = theta, y = y, dir = dir, speed = CylMath.Rad(g.BossMissileSpeed * h), vy = g.BossMissileSpeed * v, life = g.BossMissileLife, missile = true, t = t, fly = SoundFX.BossMissileLoop(n, theta, y) });
     }
 }

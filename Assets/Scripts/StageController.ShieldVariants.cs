@@ -33,7 +33,7 @@ public partial class StageController
         StartShieldThrust(e, GameTuning.I.ReflectPoseTime, GameTuning.I.ReflectPush);
         e.turnTimer = GameTuning.I.ShieldTurnFlash; // the shield flashes (UpdateShieldSoldier)
         ShotHitFx(pr.Theta, pr.Y, -pr.Dir, 0, GameConstants.Hex(0x93c5fd));
-        SoundFX.EnemyHit(e.theta, e.y);
+        SoundFX.ShieldBlock(e.theta, e.y);
         return true;
     }
 
@@ -46,7 +46,7 @@ public partial class StageController
         if (e.state == 0)
         {
             if (Mathf.Abs(toPlayer) > 0.01f) e.shieldSide = toPlayer > 0f ? 1 : -1; // faces the player
-            if (sameTier && e.cooldown <= 0f && Mathf.Abs(toPlayer) <= CylMath.Rad(g.ChargeRange)) { e.state = 1; e.stateTimer = g.ChargeTellTime; e.thrustT = 0f; } // the wind-up cuts a block thrust short
+            if (sameTier && e.cooldown <= 0f && Mathf.Abs(toPlayer) <= CylMath.Rad(g.ChargeRange)) { e.state = 1; e.stateTimer = g.ChargeTellTime; e.thrustT = 0f; SoundFX.ShieldCharge(e.theta, e.y); } // the wind-up cuts a block thrust short; the sound holds the tell, then the dash
         }
         else if (e.state == 1 && (e.stateTimer -= dt) <= 0f) { e.state = 2; e.chargeLeft = CylMath.Rad(g.ChargeDistance); }
         else if (e.state == 2)
@@ -63,7 +63,7 @@ public partial class StageController
         {
             player.Push(Mathf.Abs(toPlayer) > 0.001f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide, g.ChargePushCells, g.ChargePushTime);
             SpawnExplosion(player.Theta, player.Y + 0.8f, 0xfbbf24, 10);
-            SoundFX.EnemyHit(e.theta, e.y);
+            SoundFX.ShieldAttack(e.theta, e.y);
         }
 
         PlaceShieldSoldier(e);
@@ -83,27 +83,34 @@ public partial class StageController
         enemies.Add(e);
     }
 
+    // ShieldBot Walk (1.33 s loop at 30 fps): right foot down at 0.23 s, left at 0.87 s.
+    static readonly float[] ShieldWalkSteps = { 0.175f, 0.65f };
+
     void UpdatePushShield(Enemy e, PlayerController player, World world, float dt)
     {
         var g = GameTuning.I;
         float toPlayer = CylMath.AngleDiff(player.Theta, e.theta);
         bool sameTier = Mathf.Abs(player.Y - e.y) < 1f;
+        int side = e.shieldSide;
         if (sameTier && Mathf.Abs(toPlayer) > 0.01f) e.shieldSide = toPlayer > 0f ? 1 : -1; // heads for the player on its tier
 
         float next = CylMath.WrapAngle(e.theta + e.shieldSide * CylMath.Rad(g.PushWalkSpeed) * dt);
         bool blocked = world.WallBlocks(next, e.y) || (!e.plat.isFullRing && !CylMath.IsAngleInArc(next, e.plat.thetaStart, e.plat.thetaEnd, false));
         if (!blocked) e.theta = next;
         else if (!sameTier) e.shieldSide = -e.shieldSide; // patrol: turn at the platform end / a wall (chasing: wait there)
+        if (e.shieldSide != side) SoundFX.ShieldTurn(e.theta, e.y);
         e.dir = e.shieldSide;
         string clip = blocked ? "Idle" : "Walk"; // walks while it moves, stands (Idle) waiting at a platform end / wall
         if (!e.anim.IsPlaying(clip)) e.anim.CrossFade(clip, 0.2f);
+        if (FootLanded(e.anim, clip, clip == "Walk" ? ShieldWalkSteps : null, SoundFX.ShieldStepLead, ref e.stepClip, ref e.stepPhase))
+            SoundFX.ShieldStep(e.theta, e.y);
 
         if (TouchesPlayer(e.theta, e.y, player) && !player.BeingPushed)
         {
             player.Push(Mathf.Abs(toPlayer) > 0.001f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide, g.PushCells, g.PushTime); // no damage
             StartShieldThrust(e, g.BlockPoseTime, g.BlockPush);
             SpawnExplosion(player.Theta, player.Y + 0.8f, 0x38bdf8, 10);
-            SoundFX.EnemyHit(e.theta, e.y);
+            SoundFX.ShieldAttack(e.theta, e.y);
         }
 
         PlaceShieldSoldier(e);

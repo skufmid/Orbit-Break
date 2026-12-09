@@ -31,8 +31,15 @@ public partial class StageController
 
     void UpdateSpider(Enemy e, PlayerController player, World world, float dt)
     {
-        if (SpiderDodge(e, world, dt, GameTuning.I.SpiderClingMinTiers, GameTuning.I.SpiderClingMaxTiers)) { if (e.lift < 0.5f && TouchesPlayer(e.theta, e.baseY, player)) player.Damage("You ran out of health colliding with an enemy."); }
+        int was = e.state;
+        if (SpiderDodge(e, world, dt, GameTuning.I.SpiderClingMinTiers, GameTuning.I.SpiderClingMaxTiers)) { if (e.lift < 0.5f && TouchesPlayer(e.theta, e.baseY, player)) ContactHit(e, player); }
         else UpdateWalker(e, player, world, dt); // patrol, falls with a smashed platform, contact damage
+        if (e.state != was) // dodge: up to the platform above, hanging under it, letting go
+        {
+            if (e.state == 1) SoundFX.SpiderLeap(e.theta, e.baseY);
+            else if (e.state == 2) SoundFX.SpiderCling(e.theta, e.baseY + e.lift);
+            else if (e.state == 3) SoundFX.SpiderDrop(e.theta, e.baseY + e.lift);
+        }
     }
 
     // Nearest standing platform minTiers..maxTiers above y at theta (null: nothing to cling to).

@@ -17,7 +17,7 @@ public static class SoundFX
     const float EnemyHitCutoff = 2500f, PlayerHitCutoff = 1500f; // Hz: enemy hits lose only the harsh top; mine sound duller
     static AudioClip[] guns;
     static int lastGun = -1;
-    static AudioClip shoot, jump, enemyHit, waveClear, push, bomb;
+    static AudioClip shoot, push, bomb;
     static readonly Dictionary<string, AudioClip[]> files = new Dictionary<string, AudioClip[]>();
     static readonly Dictionary<string, int> lastFile = new Dictionary<string, int>();
     static int uiFrame = -1;
@@ -27,11 +27,12 @@ public static class SoundFX
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        src = bgm = bgmIntro = null; pool = hitPool = null; poolNext = hitNext = 0; playerHitSrc = null; loopShot[0] = loopShot[1] = null; guns = null; lastGun = -1; shoot = jump = enemyHit = waveClear = push = bomb = null;
+        src = bgm = bgmIntro = null; pool = hitPool = null; poolNext = hitNext = 0; playerHitSrc = null; loopShot[0] = loopShot[1] = null; guns = null; lastGun = -1; shoot = push = bomb = null;
         files.Clear(); lastFile.Clear(); uiFrame = -1; shotLoops = null; shotLoopOn[0] = shotLoopOn[1] = false; doorCue = null; doorCueFading = false;
+        flies.Clear(); flyIds = 0; fliesPaused = false; soundEnd.Clear(); stageLeave = stageArrive = null;
     }
 
-    public static void Shoot(float theta, float y) => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f), 7.4f, theta, y); // boss missile / bomb drop, laser drone
+    public static void Shoot(float theta, float y) => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f), 7.4f, theta, y); // flying boss bomb drop, laser drone
     // Player gun: a random one of the five recorded shots, never the one just played. PlayOneShot lets rapid shots overlap.
     // Played 2D (spatialBlend 0: no distance or position), at once on the trigger frame.
     public static void PlayerShot()
@@ -167,10 +168,10 @@ public static class SoundFX
         go.AddComponent<AudioLowPassFilter>().cutoffFrequency = cutoff; // resonance (Q) left at its default 1
         return s;
     }
-    static void PlayFileAt(string name, int volume, float gainDb, float theta, float y, float floor = 0f, bool enemyHit = false)
+    static void PlayFileAt(string name, int volume, float gainDb, float theta, float y, float floor = 0f, bool enemyHit = false, int pick = -1)
     {
         var s = At(theta, y, floor, out float scale, enemyHit);
-        PlayFile(name, volume, gainDb, scale, s);
+        PlayFile(name, volume, gainDb, scale, s, pick);
     }
 
     // The player's shots in flight: OB - GUN_flying loop on up to two sources, each following one of the two nearest shots
@@ -181,6 +182,7 @@ public static class SoundFX
     static readonly PlayerProjectile[] loopShot = new PlayerProjectile[2];
     public static void UpdateShotLoop(List<PlayerProjectile> shots)
     {
+        UpdateFlies(shots != null);
         if (shotLoops == null)
         {
             var clip = Resources.Load<AudioClip>("Audio/OB - GUN_flying loop");
@@ -230,11 +232,16 @@ public static class SoundFX
     // gainDb: per-event balance on top of the slider, measured (loudest 400 ms RMS) so that at the default sliders the
     // gunshot sits near -21 dBFS, hits -21/-22, big moments -18..-20, jump/landing/footsteps/loop quieter, BGM ~6 dB under.
     public static void EnemyDamage(float theta, float y) => PlayFileAt("OB - Enemy damage hit", SoundSettings.Sfx, 0.8f, theta, y, 0f, true); // a shot hurts an enemy or the boss
-    // low-passed (PlayerHitCutoff); +2.4 dB on Player Hit makes up what the filter takes (Self Shot Hit loses ~0.1 dB)
-    public static void PlayerHit(bool ownShot)
+    // A hit I survive: the impact, low-passed (PlayerHitCutoff; +2.4 dB on Player Hit makes up what the filter takes, Self
+    // Shot Hit loses ~0.1 dB), with my grunt (OB - Player Hurt, unfiltered, ~4 dB under the impact). Spikes: the grunt alone.
+    public static void PlayerHit(bool ownShot, bool spikes = false)
     {
-        if (playerHitSrc == null) playerHitSrc = LowPassSource(PlayerHitCutoff);
-        PlayFile(ownShot ? "OB - Self Shot Hit" : "OB - Player Hit", SoundSettings.Sfx, ownShot ? 0f : 1.4f + 2.4f, 1f, playerHitSrc);
+        if (!spikes)
+        {
+            if (playerHitSrc == null) playerHitSrc = LowPassSource(PlayerHitCutoff);
+            PlayFile(ownShot ? "OB - Self Shot Hit" : "OB - Player Hit", SoundSettings.Sfx, ownShot ? 0f : 1.4f + 2.4f, 1f, playerHitSrc);
+        }
+        PlayFile("OB - Player Hurt", SoundSettings.Sfx, -0.6f);
     }
     public static void PlayerDie() => PlayFile("OB - player die", SoundSettings.Sfx, 3.7f);
     public static void PlayerJump() => PlayFile("OB - player jump", SoundSettings.Sfx, -3.4f);
@@ -270,6 +277,43 @@ public static class SoundFX
         doorCue.Stop(); doorCue.volume = 1f; doorCueFading = false;
     }
     public static void Teleport() => PlayFile("OB - teleport", SoundSettings.Sfx, 1.9f);
+
+    // OB - stage start holds two sweeps: "슈유유웅" (up to StageStartSplit) and "싀위우웅" (from it). The game has less time
+    // between them (black screen -> green materialise: StageFadeTime + IntroHoldTime + IntroPanTime = 2.05 s, the file 3.15 s),
+    // so it is cut in two at load (StageStartFade fades at the cut; the asset is left as it is; a new recording needs a new
+    // split point): StageLeave as the screen goes black after the door, StageArrive as the player materialises (CameraFollow,
+    // GameTuning.StageStartLead early). 1.5 dB under OB - teleport (both -22 LUFS).
+    const float StageStartSplit = 3.15f, StageStartFade = 0.02f, StageStartDb = 0.4f;
+    static AudioClip stageLeave, stageArrive;
+    public static void StageLeave() { if (LoadStageStart()) Source().PlayOneShot(stageLeave, SoundSettings.Sfx / 100f * Db(StageStartDb)); }
+    public static void StageArrive() { if (LoadStageStart()) Source().PlayOneShot(stageArrive, SoundSettings.Sfx / 100f * Db(StageStartDb)); }
+    static bool LoadStageStart()
+    {
+        if (Muted) return false;
+        if (stageLeave != null) return true;
+        var c = Resources.Load<AudioClip>("Audio/OB - stage start");
+        if (c == null || (c.loadState != AudioDataLoadState.Loaded && !c.LoadAudioData())) return false;
+        int ch = c.channels, cut = Mathf.Clamp(Mathf.RoundToInt(StageStartSplit * c.frequency), 1, c.samples - 1), fade = Mathf.RoundToInt(StageStartFade * c.frequency);
+        var data = new float[c.samples * ch];
+        if (!c.GetData(data, 0)) return false;
+        stageLeave = ClipPart(c.name + " leave", data, 0, cut, ch, c.frequency, 0, fade);
+        stageArrive = ClipPart(c.name + " arrive", data, cut, c.samples - cut, ch, c.frequency, fade, 0);
+        return true;
+    }
+    static AudioClip ClipPart(string name, float[] data, int from, int len, int ch, int freq, int fadeIn, int fadeOut)
+    {
+        var d = new float[len * ch];
+        System.Array.Copy(data, from * ch, d, 0, d.Length);
+        for (int k = 0; k < len && k < Mathf.Max(fadeIn, fadeOut); k++)
+            for (int j = 0; j < ch; j++)
+            {
+                if (k < fadeIn) d[k * ch + j] *= k / (float)fadeIn;
+                if (k < fadeOut) d[(len - 1 - k) * ch + j] *= k / (float)fadeOut;
+            }
+        var clip = AudioClip.Create(name, len, ch, freq, false);
+        clip.SetData(d, 0);
+        return clip;
+    }
     public static void DoorLocked() => PlayFile("OB - UI locked", SoundSettings.Ui, 7.6f); // walked up to the exit before the key
     public static void GameOver() => PlayFile("OB - UI game over", SoundSettings.Ui, 6f);
     public static void UiHover() => PlayFile("OB - UI hover", SoundSettings.Ui, 0f);
@@ -285,10 +329,17 @@ public static class SoundFX
         PlayFile(name, SoundSettings.Ui, gainDb);
     }
 
-    // Plays "<name>", "<name> 2", "<name> 3"... (as many as exist), one at random, never the same one twice in a row.
-    static void PlayFile(string name, int volume, float gainDb, float scale = 1f, AudioSource on = null)
+    // Plays "<name>", "<name> 2", "<name> 3"... (as many as exist), one at random, never the same one twice in a row;
+    // pick >= 0: that one (wraps round), e.g. the n-th missile of a volley.
+    static void PlayFile(string name, int volume, float gainDb, float scale = 1f, AudioSource on = null, int pick = -1)
     {
         if (Muted) return;
+        var set = Set(name);
+        if (set.Length == 0) return;
+        (on != null ? on : Source()).PlayOneShot(set[Pick(name, set, pick)], volume / 100f * Db(gainDb) * scale);
+    }
+    static AudioClip[] Set(string name)
+    {
         if (!files.TryGetValue(name, out var set))
         {
             var list = new List<AudioClip>();
@@ -297,7 +348,11 @@ public static class SoundFX
             if (list.Count == 0) Debug.LogWarning($"[SoundFX] Missing clip Resources/Audio/{name}");
             files[name] = set = list.ToArray();
         }
-        if (set.Length == 0) return;
+        return set;
+    }
+    static int Pick(string name, AudioClip[] set, int pick)
+    {
+        if (pick >= 0) return pick % set.Length;
         int last = lastFile.TryGetValue(name, out var l) ? l : -1, n = 0;
         if (set.Length > 1)
         {
@@ -305,14 +360,188 @@ public static class SoundFX
             if (last >= 0 && n >= last) n++; // skip the last one
         }
         lastFile[name] = n;
-        (on != null ? on : Source()).PlayOneShot(set[n], volume / 100f * Db(gainDb) * scale);
+        return n;
     }
 
-    public static void Jump(float theta, float y) => Play(ref jump, () => Tone(220, 520, 0.14f, Wave.Triangle, 0.11f), 8.1f, theta, y); // the boss's charge jump
-    public static void EnemyHit(float theta, float y) => Play(ref enemyHit, () => Tone(480, 140, 0.18f, Wave.Square, 0.13f), 4f, theta, y); // shield reflect / shove
+    // ---------- Enemies and bosses (Resources/Audio/OB - <enemy> ...) ----------
+    // The files are mastered to set loudness (events -20 LUFS; shield block -22; boss hits -18; boss tells -19; spider
+    // moves -24; shield steps and turns -26; flying loops -30/-32): EnemyDb on top lines a -20 LUFS event up with the
+    // recorded hits above. All at the enemy's spot (PlayFileAt) except the boss deaths and the king's lap run (2D).
+    const float EnemyDb = 1f;
+    static void EnemyAt(string name, float theta, float y, float extraDb = 0f, float floor = 0f, int pick = -1) =>
+        PlayFileAt(name, SoundSettings.Sfx, EnemyDb + extraDb, theta, y, floor, false, pick);
+    public static void SpiderDie(float theta, float y) => EnemyAt("OB - spider die", theta, y); // spiders and walkers
+    public static void ShooterDie(float theta, float y) => EnemyAt("OB - shooter die", theta, y);
+    public static void ShieldDie(float theta, float y) => EnemyAt("OB - shield die", theta, y); // every shield soldier
+    public static void BreakerDie(float theta, float y) => EnemyAt("OB - breaker die", theta, y);
+    public static void SpiderBite(float theta, float y) => EnemyAt("OB - spider bite", theta, y); // a spider / walker body hurts me (with Player Hit)
+    public static void SpiderLeap(float theta, float y) => EnemyAt("OB - spider leap", theta, y); // up to a ceiling / a walker's jump
+    public static void SpiderCling(float theta, float y) => EnemyAt("OB - spider cling", theta, y); // hanging under it
+    public static void SpiderDrop(float theta, float y) => EnemyAt("OB - spider drop", theta, y); // lets go / a walker lands
+    public static void ShieldBlock(float theta, float y) => EnemyAt("OB - shield block", theta, y); // my shot stopped or bounced back
+    public static void ShieldTurn(float theta, float y) => EnemyAt("OB - shield turn", theta, y); // the shield flips side
+    public static void ShieldAttack(float theta, float y) => EnemyAt("OB - shield attack", theta, y); // shove / contact hit
+    public static void ShieldCharge(float theta, float y) => EnemyAt("OB - shield charge", theta, y); // wind-up start: 0.42 s tell, then the dash
+    // The step's thud comes ShieldStepLead into the file (a joint whine first): played that long before the foot lands.
+    // 3 dB down: a bit under my own footsteps at the default sliders.
+    public const float ShieldStepLead = 0.11f;
+    public static void ShieldStep(float theta, float y) => EnemyAt("OB - shield step", theta, y, -4f);
+    public static void BossStep(float theta, float y) => EnemyAt("OB - boss step", theta, y);
+    public static void BossDamage(float theta, float y) => EnemyAt("OB - boss damage hit", theta, y); // a shot hurts the ground boss / king spider
+    // Boss death (ground boss / king spider): its own cry and the shared crack, 2D and 1 dB over the other enemy sounds.
+    public static void BossDie(bool king)
+    {
+        PlayFile(king ? "OB - king spider die" : "OB - boss die", SoundSettings.Sfx, EnemyDb + 1f);
+        PlayFile("OB - boss crack", SoundSettings.Sfx, EnemyDb + 1f);
+    }
+    // Missile n of a volley takes launch n and loop n (three of each: a volley never stacks the same pitch).
+    public static void BossMissileLaunch(int n, float theta, float y) => EnemyAt("OB - boss missile launch", theta, y, 0f, 0f, n);
+    public static int BossMissileLoop(int n, float theta, float y) => StartFly(null, false, "OB - boss missile loop", n, theta, y, 0.5f);
+    public static void KingLapTell(float theta, float y) => EnemyAt("OB - king spider lap tell", theta, y, 0f, CueFloor);
+    public static void KingLapCharge() => PlayFile("OB - king spider lap charge", SoundSettings.Sfx, EnemyDb); // the lap (2 s; its pan sweep is in the file)
+    public static void KingClimb(float theta, float y) => EnemyAt("OB - king spider climb up", theta, y);
+    public static void KingCling(float theta, float y) => EnemyAt("OB - king spider cling", theta, y);
+    public static void KingDrop(float theta, float y) => EnemyAt("OB - king spider drop", theta, y);
+    // Big shot n of three: start n, then loop n.
+    public static int KingBigShot(int n, float theta, float y) => StartFly("OB - king spider big shot", true, "OB - king spider big shot loop", n, theta, y, 0f);
+    // withStart false: the two-way shooter's second bolt (one start for the pair; its loop still waits for the start's end).
+    // GameTuning.ShooterBoltDb on both start and loop (one gain keeps the hand-over seamless): small fry, under the other sounds.
+    public static int ShooterBolt(float theta, float y, bool withStart) => StartFly("OB - shooter bolt start", withStart, "OB - shooter bolt loop", -1, theta, y, 0f, GameTuning.I.ShooterBoltDb);
+
+    // Enemy shots in flight (shooter bolts, boss missiles, king spider big shots): a start sound and a seamless loop on two
+    // sources that follow the shot (distance fade and pan as PlayFileAt, every frame). The loop starts sample-accurately
+    // where the start's sound ends (the start files cross into their loop at the end) or, with no start, at once fading in
+    // over fadeIn. StageController moves each shot's sound every frame (MoveFly); one not moved for a frame (the shot hit,
+    // ran out or was cleared) fades out over FlyFadeOut. Paused while the game is not playing; FlyMax at once (the
+    // farthest one makes way).
+    const float FlyFadeOut = 0.04f, FlyLead = 0.03f; // FlyLead: scheduling margin (s) so start and loop line up exactly
+    const int FlyMax = 10;
+    class Fly { public int id, touched; public AudioSource start, loop; public float theta, y, fadeIn, db, outT = -1f; public double loopAt, pausedAt; }
+    static readonly List<Fly> flies = new List<Fly>();
+    static readonly Dictionary<AudioClip, float> soundEnd = new Dictionary<AudioClip, float>();
+    static int flyIds;
+    static bool fliesPaused;
+
+    static int StartFly(string startName, bool playStart, string loopName, int pick, float theta, float y, float fadeIn, float db = 0f) // db: on top of EnemyDb
+    {
+        var loops = Set(loopName);
+        if (loops.Length == 0) return 0;
+        int n = Pick(loopName, loops, pick);
+        var f = FreeFly(theta, y);
+        double at = AudioSettings.dspTime + FlyLead;
+        f.start.clip = null;
+        var starts = startName != null ? Set(startName) : null;
+        if (starts != null && starts.Length > 0)
+        {
+            var sc = starts[n % starts.Length];
+            sc.LoadAudioData();
+            if (playStart) { f.start.clip = sc; f.start.PlayScheduled(at); }
+            at += SoundEnd(sc);
+        }
+        loops[n].LoadAudioData();
+        f.loop.clip = loops[n];
+        f.loop.PlayScheduled(at);
+        f.id = ++flyIds; f.touched = Time.frameCount; f.theta = theta; f.y = y; f.fadeIn = fadeIn; f.db = db; f.outT = -1f; f.loopAt = at;
+        SetFlyVolume(f);
+        return f.id;
+    }
+    public static void MoveFly(int id, float theta, float y)
+    {
+        if (id == 0) return;
+        foreach (var f in flies)
+            if (f.id == id) { if (f.outT < 0f) { f.theta = theta; f.y = y; f.touched = Time.frameCount; } return; }
+    }
+    public static void StopFlies() // the stage is going away (retry, title)
+    {
+        foreach (var f in flies) { if (f.start != null) f.start.Stop(); if (f.loop != null) f.loop.Stop(); f.id = 0; }
+    }
+
+    static Fly FreeFly(float theta, float y)
+    {
+        Fly free = null, far = null;
+        float farDist = -1f;
+        foreach (var f in flies)
+        {
+            if (f.id == 0) { free = f; break; }
+            float d = f.outT >= 0f ? float.MaxValue : PosDist(f.theta, f.y, out _); // one fading out goes first
+            if (d > farDist) { farDist = d; far = f; }
+        }
+        if (free == null && flies.Count < FlyMax)
+        {
+            var go = Source().gameObject;
+            free = new Fly { start = NewSource(go), loop = NewSource(go) };
+            free.loop.loop = true;
+            flies.Add(free);
+        }
+        if (free == null) { free = far; free.start.Stop(); free.loop.Stop(); }
+        return free;
+    }
+
+    static void UpdateFlies(bool playing)
+    {
+        double now = AudioSettings.dspTime;
+        if (!playing)
+        {
+            if (!fliesPaused)
+                foreach (var f in flies)
+                    if (f.id != 0)
+                    {
+                        f.pausedAt = now;
+                        f.start.Pause();
+                        if (now < f.loopAt) f.loop.Stop(); else f.loop.Pause(); // a loop still waiting is scheduled again on resume
+                    }
+            fliesPaused = true;
+            return;
+        }
+        if (fliesPaused)
+        {
+            fliesPaused = false;
+            foreach (var f in flies)
+                if (f.id != 0)
+                {
+                    bool waiting = f.pausedAt < f.loopAt;
+                    f.loopAt += now - f.pausedAt;
+                    f.start.UnPause();
+                    if (waiting) f.loop.PlayScheduled(f.loopAt); else f.loop.UnPause();
+                    f.touched = Time.frameCount;
+                }
+        }
+        foreach (var f in flies)
+        {
+            if (f.id == 0) continue;
+            if (f.outT < 0f && f.touched < Time.frameCount - 1) f.outT = FlyFadeOut; // its shot is gone
+            if (f.outT >= 0f && (f.outT -= Time.unscaledDeltaTime) <= 0f) { f.start.Stop(); f.loop.Stop(); f.id = 0; continue; }
+            SetFlyVolume(f);
+        }
+    }
+    static void SetFlyVolume(Fly f)
+    {
+        float fade = PosFade(PosDist(f.theta, f.y, out float pan));
+        float k = Muted ? 0f : SoundSettings.Sfx / 100f * Db(EnemyDb + f.db) * fade;
+        if (f.outT >= 0f) k *= f.outT / FlyFadeOut;
+        f.start.volume = k;
+        f.loop.volume = f.fadeIn > 0f ? k * Mathf.Clamp01((float)(AudioSettings.dspTime - f.loopAt) / f.fadeIn) : k;
+        f.start.panStereo = f.loop.panStereo = pan;
+    }
+
+    // Seconds to the clip's last sample over -60 dBFS: a start file may end in silence after it has crossed into its loop
+    // (-60 dB, not 0: the Vorbis import leaves a faint smear a couple of ms past the real end).
+    static float SoundEnd(AudioClip c)
+    {
+        if (soundEnd.TryGetValue(c, out float t)) return t;
+        t = c.length;
+        var data = new float[c.samples * c.channels];
+        if (c.GetData(data, 0))
+        {
+            int i = data.Length - 1;
+            while (i > 0 && Mathf.Abs(data[i]) < 1e-3f) i--;
+            t = (i / c.channels + 1) / (float)c.frequency;
+        }
+        return soundEnd[c] = t;
+    }
+
     public static void Push() => Play(ref push, () => Tone(95, 70, 0.09f, Wave.Square, 0.05f), 5.4f);  // mirror scraping along
     public static void Bomb(float theta, float y) => Play(ref bomb, () => Tone(140, 40, 0.28f, Wave.Saw, 0.14f), 11.2f, theta, y);  // boss bomb hits a floor
-    public static void WaveClear() => Play(ref waveClear, () => Arp(new[] { 392f, 493.88f, 587.33f, 783.99f }, 0.08f, 1.02f, 0.18f, 0.11f), 11.5f);
 
     static float Db(float db) => Mathf.Pow(10f, db / 20f);
 
@@ -351,13 +580,6 @@ public static class SoundFX
     {
         var d = new float[Mathf.CeilToInt(dur * Rate)];
         AddTone(d, 0, f0, f1, dur, w, gain);
-        return d;
-    }
-
-    static float[] Arp(float[] notes, float step, float endMul, float dur, float gain)
-    {
-        var d = new float[Mathf.CeilToInt((step * (notes.Length - 1) + dur) * Rate)];
-        for (int i = 0; i < notes.Length; i++) AddTone(d, Mathf.RoundToInt(i * step * Rate), notes[i], notes[i] * endMul, dur, Wave.Triangle, gain);
         return d;
     }
 

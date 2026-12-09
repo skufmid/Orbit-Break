@@ -82,7 +82,6 @@ public partial class StageController : MonoBehaviour
     {
         if (heartTimer > 0f) return;
         SpawnExplosion(h.theta, h.y, 0xec4899, 26);
-        SoundFX.WaveClear();
         Destroy(h.t.gameObject);
         h.t = null;
         heartTimer = GameTuning.I.HeartRestartDelay;
@@ -312,17 +311,19 @@ public partial class StageController : MonoBehaviour
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
             {
                 if (e.kingSpider && e.kingAttack == 3) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // lap charge: can't be hurt, the shot shatters
-                if (e.charger && e.state == 2) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // dashing: can't be hurt, the shot shatters (the slide after it can be hit)
+                if (e.charger && e.state == 2) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); SoundFX.ShieldBlock(e.theta, e.y); return true; } // dashing: can't be hurt, the shot shatters (the slide after it can be hit)
                 if (ShieldBlocks(e, pr))
                 {
                     if (!e.charger || e.state == 0) StartShieldThrust(e, GameTuning.I.BlockPoseTime, GameTuning.I.BlockPush); // not over a charger's wind-up / charge
-                    ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true;
+                    ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd));
+                    SoundFX.ShieldBlock(e.theta, e.y);
+                    return true;
                 }
                 if (ShieldReflects(e, pr)) continue; // bounced back: the same shot flies on
                 pr.HitTargets.Add(e);
                 e.hp -= dmg;
                 EnemyHitFeel(e); // white flash + jelly squash (Options > General)
-                SoundFX.EnemyDamage(e.theta, e.y);
+                if (e.kingSpider) SoundFX.BossDamage(e.theta, e.y); else SoundFX.EnemyDamage(e.theta, e.y);
                 ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
                 if (e.hp <= 0)
                 {
@@ -343,7 +344,7 @@ public partial class StageController : MonoBehaviour
             if (BossDashing(boss)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // dashing: can't be hurt, the shot shatters (the slide after it can be hit)
             pr.HitTargets.Add(boss);
             boss.hp -= dmg;
-            SoundFX.EnemyDamage(boss.theta, boss.y);
+            SoundFX.BossDamage(boss.theta, boss.y);
             ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
             if (boss.hp > 0) BossHitCounted(boss); // more than BossHitsToSkip hits while open: its next attack at once
             if (boss.hp <= 0)
@@ -354,7 +355,7 @@ public partial class StageController : MonoBehaviour
                 boss = null;
                 ClearAllShots();
                 AddScore(GameTuning.I.ScoreBoss);
-                SoundFX.WaveClear();
+                SoundFX.BossDie(false);
             }
         }
         return false;
@@ -366,6 +367,8 @@ public partial class StageController : MonoBehaviour
     }
 
     // ---------- Update (updateGame steps 3, 3.5, 5, 6, 7) ----------
+
+    void OnDestroy() => SoundFX.StopFlies(); // enemy shots' flying sounds go with the stage (retry, title)
 
     void Update()
     {
@@ -406,7 +409,7 @@ public partial class StageController : MonoBehaviour
         UpdateParticles(dt);
         UpdateSmashedPlatforms(dt);
         UpdateBreakConditions(player, dt);
-        if (world.SpikeAt(player.Theta, player.Y) != null) player.Damage("Impaled by spikes.", GameTuning.I.SpikeDamage); // invuln frames as any hit
+        if (world.SpikeAt(player.Theta, player.Y) != null) player.Damage("Impaled by spikes.", GameTuning.I.SpikeDamage, false, true); // invuln frames as any hit
 
         // 7. Key, exit door
         if (exitDoor != null)
@@ -441,14 +444,13 @@ public partial class StageController : MonoBehaviour
         if (gm.Stage >= GameTuning.I.FinalStage) // the last stage: the run ends here (SUCCESS screen), no next stage
         {
             gm.Score += GameTuning.I.ScoreStageClear;
-            SoundFX.WaveClear();
             gm.Win();
             player.SetFrozen(false);
             return;
         }
         gm.Score += GameTuning.I.ScoreStageClear;
         if (player.Hp < GameTuning.I.MaxHp) player.Heal(GameTuning.I.StageClearHeal);
-        SoundFX.WaveClear();
+        SoundFX.StageLeave(); // "슈유유웅" as the screen goes black; "싀위우웅" comes with the new stage's materialise
         if (exitDoor != null) SpawnExplosion(exitTheta, exitY + 1.0f, 0x10b981, 22);
 
         FadeToStage(() =>

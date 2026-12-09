@@ -123,7 +123,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("방패병 보이는 크기 배수 (판정은 그대로)")] public float ShieldSoldierScale = 1.3f;
     [Tooltip("방패 보이는 크기 배수 (방패병 배수에 더해, 판정은 방향만)")] public float ShieldScale = 2f;
     [Tooltip("Smart: 내 탄이 이 시간(초) 안에 닿을 쪽으로 방패를 돌린다")] public float ShieldSmartTurnLead = 2f;
-    [Tooltip("방패가 돌 때 노랗게 번쩍이는 시간 (초)")] public float ShieldTurnFlash = 0.25f;
+    [Tooltip("반사 방패병이 내 탄을 되받아칠 때 방패가 노랗게 번쩍이는 시간 (초). 방향을 바꿀 때는 번쩍이지 않음")] public float ShieldTurnFlash = 0.25f;
     public int ScoreShield = 200;
 
     [Header("지면 파괴병")]
@@ -140,7 +140,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("그 불빛의 밝기 (0 = 끔). 스테이지를 다시 만들 때 적용")] public float TowerFlowIntensity = 0.06f;
     [Tooltip("발판·바닥·천장 바깥 면 회로선 불빛의 밝기 (0 = 끔, 속도는 TowerFlowSpeed). 스테이지를 다시 만들 때 적용")] public float PlatformFlowIntensity = 0.05f;
     [Tooltip("천장 두께 (윗면은 층 선, 여기서 아래로). 점프하면 아랫면에 머리가 닿음")] public float CeilingThickness = 0.45f;
-    [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 4f;
+    [Tooltip("부서진 플랫폼이 다시 생기기까지 (초)")] public float PlatformRespawnTime = 3f;
     [Tooltip("노란 플랫폼: 플레이어가 한 번이라도 밟으면 이만큼(초) 뒤 부서짐 (그동안 깜박임, 내려가거나 다시 밟아도 그대로 셈)")] public float YellowStandTime = 1f;
     [Tooltip("움직이는 플랫폼 테두리 색 (16진수 RGB, 보통 플랫폼은 하늘색)")] public int MovingPlatformRim = 0x2dd4bf;
     public int ScoreBreaker = 200;
@@ -231,7 +231,12 @@ public class GameTuning : ScriptableObject
     [Tooltip("돌진 예고: 멈춰서 발 구르기 (초)")] public float BossChargeTell = 0.7f;
     [Tooltip("돌진 속도 (칸/초)")] public float BossChargeSpeed = 16f;
     [Tooltip("돌진이 예고 끝 때 플레이어 자리를 지나 더 가는 거리 (칸). 벽에 닿으면 바로 멈춤")] public float BossChargeOvershoot = 3f;
-    [Tooltip("돌진 거리 배율: (플레이어 자리까지 + 지나가는 거리) × 이 값, 최대 반 바퀴. 1 = 예전 거리")] public float BossChargeDistanceScale = 2f;
+    [Tooltip("돌진 거리 배율: (플레이어 자리까지 + 지나가는 거리) × 이 값, 최대 BossChargeMaxCells. 1 = 처음 거리 (2에서 3으로 1.5배)")] public float BossChargeDistanceScale = 3f;
+    [Tooltip("돌진 최대 거리 (칸, 미끄러짐 제외). 예전 반 바퀴(18칸)에서 1.5배")] public float BossChargeMaxCells = 27f;
+    [Tooltip("돌진 거리 (바퀴 수, 미끄러짐 제외). 1.5 = 한 바퀴 반, 벽에 닿으면 멈춤. 0이면 위의 배율·최대 거리 규칙(플레이어 자리까지 + 지나가는 거리)")] public float BossChargeLaps = 1.5f;
+    [Tooltip("플레이어가 이 층 이상(발 높이 기준)에 있으면 돌진 차례라도 미사일을 쏜다 (돌진은 다음 차례로 미룸)")] public int BossMissileOnlyTier = 3;
+    [Tooltip("걷는 중·돌진 뒤 미끄러지거나 서 있는 중에 이 횟수를 넘게 맞으면(기본 5번째 타) 그걸 끊고 바로 다음 공격을 시작")] public int BossHitsToSkip = 4;
+    [Tooltip("보스가 플레이어 쪽으로 몸을 돌리는 최소 간격 (초). 바로 위층에 서 있을 때 좌우로 계속 뒤집히는 것 방지")] public float BossTurnInterval = 1f;
     [Tooltip("돌진 끝에 관성으로 더 미끄러지는 거리 (칸). 0 = 바로 멈춤. 벽에 닿으면 바로 멈춤")] public float BossChargeSlide = 7f;
     [Tooltip("미끄러지는 시간 (초). 돌진 속도로 시작해 앞쪽에서 대부분 줄고 끝으로 갈수록 기어가듯 느려져 0이 됨")] public float BossChargeSlideTime = 2f;
     [Tooltip("돌진이 멈춘 뒤 제자리에 가만히 서 있는 시간 (초). 이동·방향 전환·공격 없음")] public float BossChargeRecover = 1f;
@@ -244,6 +249,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("(지금 안 씀: 미사일은 쏠 때 플레이어를 향해 직선으로 날아감) 미사일 약한 유도: 플레이어 높이로 위아래 따라가는 속도 (유닛/초, 0 = 직진)")] public float BossMissileHoming = 1.2f;
     [Tooltip("(지금 안 씀) 발사 직후 강한 유도 시간 (초): 이 동안 플레이어 높이를 빠르게 따라가고, 그 뒤엔 위의 약한 유도")] public float BossMissileStrongTime = 1.5f;
     [Tooltip("(지금 안 씀) 강한 유도 세기 (1/초): 매초 높이 차이를 1 − e^(−값)만큼 줄임. 3이면 0.5초에 78%, 1.5초에 99%")] public float BossMissileStrongRate = 3f;
+    [Tooltip("보스 미사일이 나를 맞히는 판정 크기 배율 (적 탄 판정 EnemyShotHitArc·EnemyShotHitHalfY에 곱함). 1이면 일반 적 탄과 같음; 작을수록 3연발 사이·위로 피하기 쉬움")] public float BossMissileHitScale = 0.6f;
     [Tooltip("칸/초")] public float BossMissileSpeed = 8f;
     [Tooltip("날아가는 시간 (초). 거리 = 속도 × 이 시간 (예전 4.2초에서 20% 늘림)")] public float BossMissileLife = 5.04f;
     [Tooltip("플레이어가 보스에서 이 거리(칸)보다 멀면 가운데 미사일 한 발은 반대쪽으로 쏴서 원통을 돌아 뒤에서 온다")] public float BossMissileBackRange = 10f;
@@ -293,6 +299,8 @@ public class GameTuning : ScriptableObject
     [Tooltip("들어가는 가로 폭 (HTML 라디안)")] public float ExitEnterArc = 0.22f;
     [Tooltip("들어가는 세로 거리")] public float ExitEnterY = 1.15f;
     [Tooltip("열린 문에서 이 가로 폭(HTML 라디안) 안에 땅을 딛고 들어오면 조작이 잠기고 문 정중앙까지 스스로 걸어간다")] public float ExitAutoArc = 0.35f;
+    [Tooltip("열린 문에서 이 가로 거리(칸) 안에 처음 오면 door open + key appear 소리가 같이 한 번 난다 (맵당 한 번, 하트 재시작 뒤엔 다시). 스스로 걸어 들어가는 폭(ExitAutoArc, 약 2.4칸)보다 커야 그 전에 들린다")] public float DoorNearCells = 5f;
+    [Tooltip("위 소리의 세로 거리 (문 바닥에서 발까지). 한 층(2)보다 작으면 위·아래층에서는 안 난다")] public float DoorNearY = 1.5f;
     [Tooltip("문 정중앙에서 엘리베이터 안(원기둥 쪽)으로 걸어 들어가는 거리 (순간이동 0.9초 동안). 0.5쯤부터 포드 안 초록 유리 뒤로 들어가 흐려 보임")] public float ExitWalkInDepth = 0.3f;
     [Tooltip("잠긴 문에 닿았을 때 '모든 적을 처치하고 열쇠를 얻어야 합니다.' 배너 시간 (초)")] public float LockedDoorMsgTime = 2f;
     [Tooltip("출구 엘리베이터(보이는 것만)를 걷는 원에서 원기둥 쪽으로 넣는 거리. 1.1이면 36칸에서 뒤쪽이 원기둥에 묻히고 앞면이 캐릭터 뒤 0.37. 판정 위치는 그대로")] public float DoorInset = 1.1f;

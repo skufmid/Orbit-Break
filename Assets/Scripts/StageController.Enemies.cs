@@ -7,7 +7,7 @@ public partial class StageController
         public bool shooter, drone, world2, chaser, airborne, stationary; public float airSpeed, jumpCooldown; public float theta, y, vy, speed, shootTimer, walkPhase; public int dir, hp; public Platform plat; public Transform t, legL, legR;
         // laser drone: state 0 = move/ready, 1 = warning line, 2 = beam active; direction and origin locked at warning start
         public int laserState, laserDir; public bool laserVertical; public float laserLen, laserTimer, laserCooldown, laserTheta, laserY; public Transform beam, hull;
-        // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a flip
+        // shield soldier: shieldSide = theta side the shield covers (+1/-1); turnTimer > 0 = amber flash after a reflect (reflect soldier)
         public bool shield, smart, shieldHold; public int shieldSide; public float turnTimer; public Transform shieldT; public Material shieldMat; public Color shieldColor; public Transform shieldBone, spineBone, armBone; public float thrustT, thrustTime, thrustPush;
         // platform breaker: breakTargets = the normal platforms it may smash (level editor), breakTarget = the one being smashed
         public bool breaker, breakOwn /* smashing its own platform (the player is on it) */; public System.Collections.Generic.List<Platform> breakTargets; public Platform breakTarget; public int breakPhase; public float breakTimer, breakCooldown; // phase 0 rush to edge, 1 wind-up, 2 swing

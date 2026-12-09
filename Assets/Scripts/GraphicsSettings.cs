@@ -77,9 +77,16 @@ public static class GraphicsSettings
     {
         PlayerPrefs.DeleteKey(ResKey); PlayerPrefs.DeleteKey(FpsKey); PlayerPrefs.DeleteKey(VsyncKey); PlayerPrefs.Save();
         Fps = -1; VSync = true;
-        var d = Screen.mainWindowDisplayInfo;
-        Res = new Vector2Int(d.width, d.height);
+        ApplyRate();
+        // The display's size. The web build has no display info (it threw or gave 0 x 0, so YES did nothing): there the
+        // canvas keeps its size, which the browser decides anyway.
+        var r = Vector2Int.zero;
+        if (Application.platform != RuntimePlatform.WebGLPlayer)
+            try { var d = Screen.mainWindowDisplayInfo; r = new Vector2Int(d.width, d.height); } catch (System.Exception) { }
+        if (r.x < 320 || r.y < 240) r = new Vector2Int(Screen.currentResolution.width, Screen.currentResolution.height);
+        if (r.x < 320 || r.y < 240 || Application.platform == RuntimePlatform.WebGLPlayer) r = new Vector2Int(Screen.width, Screen.height);
+        Res = r;
         if (!Resolutions.Contains(Res)) { Resolutions.Add(Res); SortRes(); }
-        ApplyRes(); ApplyRate();
+        if (Application.platform != RuntimePlatform.WebGLPlayer) ApplyRes();
     }
 }

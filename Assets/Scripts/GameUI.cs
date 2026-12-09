@@ -37,7 +37,7 @@ public partial class GameUI : MonoBehaviour
     int shownLeft = -1;
     int hpPer;
     Button startBtn, resumeBtn;
-    Text stageT, bossTitle, bannerT, noticeTitle, noticeMsg, finalReason, finalStage, finalBest;
+    Text stageT, bossTitle, bannerT, noticeTitle, finalReason, finalStage, finalBest;
     GameObject banner, notice, bossHud, startO, pauseO, overO, successO, stagePlate;
     Text successStage, successBest;
     RectTransform bossFill, bossTrail, bossShine, bossHighlight, bossEdge, bossHead;
@@ -117,12 +117,22 @@ public partial class GameUI : MonoBehaviour
         if (optionsOnly)
         {
             if (settingsOpen && !OptionsUpdate(kb) && ((kb != null && kb.escapeKey.wasPressedThisFrame) || KeyBindings.Pressed(GameAction.Menu, false))) CloseSettings();
+            if (settingsOpen) KeepMenuSelection(kb);
             return;
         }
         if (gm == null) return;
+        TitleFlow.TryAutoStart(); // RESTART / TRY AGAIN hand-off: into play before the start card could show
         if (settingsOpen && OptionsUpdate(kb)) { } // capturing a new key: it gets every key this frame (Esc cancels it)
         else if (settingsOpen && ((kb != null && kb.escapeKey.wasPressedThisFrame) || KeyBindings.Pressed(GameAction.Menu, false))) CloseSettings();
         else if (!settingsOpen && KeyBindings.Pressed(GameAction.Menu, false)) TogglePause(); // CANCEL / MENU (Esc, P by default)
+        // The editor's fullscreen Game view takes Esc for itself (it leaves fullscreen and the game never gets the key), so
+        // the window changing size mid-play (leaving or entering fullscreen, a resize) opens the pause menu as Esc would.
+        var screen = new Vector2Int(Screen.width, Screen.height);
+        if (screen != lastScreen)
+        {
+            if (lastScreen != Vector2Int.zero && gm.State == GameState.Playing && !settingsOpen) gm.State = GameState.Paused;
+            lastScreen = screen;
+        }
 
         if (gm.State != shown)
         {
@@ -133,6 +143,7 @@ public partial class GameUI : MonoBehaviour
             successO.SetActive(shown == GameState.Cleared);
             if (!settingsOpen) SelectFirst();
         }
+        if (gm.State != GameState.Playing || settingsOpen) KeepMenuSelection(kb);
         // a selected button must not react to Space/Enter while playing (Space is jump)
         if (gm.State == GameState.Playing && EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null)
             EventSystem.current.SetSelectedGameObject(null);
@@ -196,6 +207,35 @@ public partial class GameUI : MonoBehaviour
 
     // ---------- actions ----------
 
+    Vector2Int lastScreen; // window size last frame (zero before the first)
+    GameObject lastSelected;
+
+    // The mouse leaving a menu button deselects it (KitHover), and a click on the background does too; with nothing
+    // selected the arrow keys / Enter did nothing. Now the first such key brings the selection back: the button last
+    // selected if it is still on screen in this menu, else the menu's first keyboard-reachable button.
+    void KeepMenuSelection(Keyboard kb)
+    {
+        var es = EventSystem.current;
+        if (es == null || !es.sendNavigationEvents) return; // Options > Controls is capturing a new key: arrows are candidates
+        var cur = es.currentSelectedGameObject;
+        if (cur != null) { lastSelected = cur; return; }
+        var pad = Gamepad.current;
+        bool key = (kb != null && (kb.upArrowKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame
+                || kb.rightArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame
+                || kb.dKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame))
+            || (pad != null && (pad.dpad.up.wasPressedThisFrame || pad.dpad.down.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame
+                || pad.dpad.right.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame));
+        if (!key) return;
+        GameObject menu = settingsOpen ? settingsO : optionsOnly ? null
+            : shown == GameState.Start ? startO : shown == GameState.Paused ? pauseO : shown == GameState.GameOver ? overO : shown == GameState.Cleared ? successO : null;
+        if (menu == null || !menu.activeInHierarchy) return;
+        GameObject pick = lastSelected != null && lastSelected.activeInHierarchy && lastSelected.transform.IsChildOf(menu.transform) ? lastSelected : null;
+        if (pick == null)
+            foreach (var s in menu.GetComponentsInChildren<Selectable>())
+                if (s.IsInteractable() && s.navigation.mode != Navigation.Mode.None) { pick = s.gameObject; break; }
+        if (pick != null) es.SetSelectedGameObject(pick);
+    }
+
     void TogglePause()
     {
         if (gm.State == GameState.Playing) gm.State = GameState.Paused;
@@ -211,6 +251,7 @@ public partial class GameUI : MonoBehaviour
         if (gm.State != GameState.Start) return;
         SoundFX.UiConfirm();
         if (DebugOn && debugStage != 1) StageController.Instance.JumpToStage(debugStage);
+        GameManager.ResetRunTime(); // Main's own start card: a new run (from the picked stage, when testing)
         gm.State = GameState.Playing;
         CameraFollow.PlayIntro();
     }
@@ -230,8 +271,13 @@ public partial class GameUI : MonoBehaviour
         EventSystem.current.SetSelectedGameObject(b != null ? b.gameObject : null);
     }
 
+    // A web page cannot close its tab: Application.Quit only stopped the game (a frozen frame until reload), so the web build
+    // has no EXIT button (MAIN MENU goes to the title).
+    public static bool CanQuit => Application.platform != RuntimePlatform.WebGLPlayer;
+
     void ExitGame()
     {
+        if (!CanQuit) { MainMenu(); return; }
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -239,10 +285,16 @@ public partial class GameUI : MonoBehaviour
 #endif
     }
 
-    void Restart()
-    {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-    }
+    // TRY AGAIN (game over): a death always sends the run back to the start: Main again, straight into play at 1-1, full HP;
+    // no start card, so no stage picker. The total clock keeps running (failed runs count), the one-go clock starts over.
+    // TRY AGAIN after the final clear (SUCCESS): a whole new run, both clocks from 0.
+    void Restart() => TitleFlow.LoadMainAndStart(1, true);
+    void RestartFromFirst() => TitleFlow.LoadMainAndStart(1);
+
+    void ReloadScene() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+
+    // GAME OVER stands out from the other (sky-blue) panels: its title in red (no glow).
+    void GameOverTitle(GameObject panel) => panel.transform.Find("Panel/TitlePlate").GetComponentInChildren<Text>().color = C(0xff4d5e);
 
     // the best stage reached so far, updated with the current one
     int SaveBest()
@@ -255,15 +307,16 @@ public partial class GameUI : MonoBehaviour
     void OnWon()
     {
         int best = SaveBest();
-        successStage.text = StageText(gm.Stage);
-        successBest.text = StageText(best);
+        // the two clear times (the stage cleared and the best stage are the final one anyway)
+        successStage.text = GameManager.FormatTime(GameManager.CleanRunTime);
+        successBest.text = GameManager.FormatTime(GameManager.RunTime);
     }
 
     // MAIN MENU: back to the Title scene when the build has it, else Main's own start screen.
     void MainMenu()
     {
         if (Application.CanStreamedLevelBeLoaded(TitleFlow.TitleScene)) SceneManager.LoadScene(TitleFlow.TitleScene);
-        else Restart();
+        else ReloadScene(); // Main's own start screen
     }
 
     void OnGameOver(string reason)
@@ -595,14 +648,11 @@ public partial class GameUI : MonoBehaviour
         noticeBadge = KitImage(NoticePart("Badge", 129, 139, 128 * NB, 136 * NB), "NOTICE_Badge_Exit");
         noticeIcon = KitImage(NoticePart("Icon", 129, 139, 72 * NB, 72 * NB), "NOTICE_IconExit");
         Panel(NoticePart("Divider", 184.5f, 139, 1, 62 * NU), C(0x214a64), 0);
-        noticeTitle = UseBold(Label(NoticePart("Title", 210 + 300, 116.5f, 600 * NU, 12), "", 8, Color.white, FontStyle.Bold, TextAnchor.MiddleLeft));
+        // the title alone, one short line on the card's middle (the longer message line under it was dropped)
+        noticeTitle = UseBold(Label(NoticePart("Title", 210 + 385, 139, 770 * NU, 16), "", 12, Color.white, FontStyle.Bold, TextAnchor.MiddleLeft));
         noticeTitle.horizontalOverflow = HorizontalWrapMode.Overflow;
-        noticeTitle.gameObject.AddComponent<KitLetterSpacing>().Em = 0.3f;
-        noticeTitle.gameObject.AddComponent<KitTextCenter>();
-        noticeMsg = UseBold(Label(NoticePart("Message", 210 + 385, 152.5f, 770 * NU, 14), "", 11, C(0xf1f5f9), FontStyle.Bold, TextAnchor.MiddleLeft));
-        noticeMsg.horizontalOverflow = HorizontalWrapMode.Overflow;
-        noticeMsg.gameObject.AddComponent<KitLetterSpacing>().Em = 0.04f;
-        noticeMsg.gameObject.AddComponent<KitTextCenter>().fitWidth = true; // a long (Korean) line shrinks to the card
+        noticeTitle.gameObject.AddComponent<KitLetterSpacing>().Em = 0.25f;
+        noticeTitle.gameObject.AddComponent<KitTextCenter>().fitWidth = true;
     }
 
     // Locked / ExitOpen / KeyAppeared: the card with that badge, icon, colour and text; anything else hides it.
@@ -610,18 +660,19 @@ public partial class GameUI : MonoBehaviour
     {
         if (n == shownNotice) return;
         shownNotice = n;
-        string badge, icon, title, msg; Color col;
+        string badge, icon, title; Color col;
         switch (n)
         {
-            case StageController.Notice.ExitOpen: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0x3bd68f); title = "EXIT OPEN"; msg = "Key acquired! Door open"; break;
-            case StageController.Notice.KeyAppeared: badge = "NOTICE_Badge_Key"; icon = "NOTICE_IconKey"; col = C(0xf2b53a); title = "KEY APPEARED"; msg = "Grab the key!"; break;
-            case StageController.Notice.Locked: badge = "NOTICE_Badge_Locked"; icon = "NOTICE_IconLock"; col = C(0xe8404f); title = "LOCKED|notice"; msg = "Defeat all enemies"; break;
+            case StageController.Notice.ExitOpen: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0x3bd68f); title = "EXIT OPEN"; break;
+            case StageController.Notice.KeyAppeared: badge = "NOTICE_Badge_Key"; icon = "NOTICE_IconKey"; col = C(0xf2b53a); title = "KEY APPEARED"; break;
+            case StageController.Notice.Locked: badge = "NOTICE_Badge_Locked"; icon = "NOTICE_IconLock"; col = C(0xe8404f); title = "LOCKED|notice"; break;
+            case StageController.Notice.Cleared: badge = "NOTICE_Badge_Exit"; icon = "NOTICE_IconExit"; col = C(0xf2b53a); title = "CLEAR|notice"; break; // last boss down: the door ends the run
             default: notice.SetActive(false); return;
         }
         noticeBadge.sprite = K(badge);
         noticeIcon.sprite = K(icon); noticeIcon.color = col;
         noticeTitle.text = Loc.T(title); noticeTitle.color = col;
-        noticeMsg.text = Loc.T(msg);
+        if (n == StageController.Notice.Cleared) noticeTitle.text += "   " + GameManager.FormatTime(GameManager.RunTime); // the run's clear time (stopped at the kill)
         notice.SetActive(true);
     }
 
@@ -777,14 +828,15 @@ public partial class GameUI : MonoBehaviour
         // pause
         card = KitPanel(root, "PauseOverlay", out pauseO, "PAUSE", 660, out cw);
         resumeBtn = KitBtn(card, "ResumeBtn", "RESUME", TogglePause, 360, 77);
-        KitBtn(card, "RestartBtn", "RESTART", Restart, 360, 77);
         KitBtn(card, "OptionsBtn", "OPTIONS", OpenSettings, 360, 77);
         KitBtn(card, "MainMenuBtn", "MAIN MENU", MainMenu, 360, 77); // back to the title
-        KitBtn(card, "ExitBtn", "EXIT|menu", ExitGame, 360, 77);
+        KitBtn(card, "ExitBtn", "EXIT|menu", ExitGame, 360, 77).gameObject.SetActive(CanQuit); // web: no EXIT
         {
-            // six equal gaps between the visible shapes: title plate, the five buttons, bottom plate.
+            // equal gaps between the visible shapes: title plate, the buttons (RESUME, OPTIONS, MAIN MENU, EXIT; no EXIT on
+            // the web; no RESTART at all), bottom plate.
             // The buttons are BTN_Default drawn whole at 77 high: 40 transparent px above and below the box, of 196.
-            float free = KitPanelSpace(660, out float tb, out _), m = 77 * 40f / 196f, g = (free - 5 * (77 - 2 * m)) / 6f;
+            int n = CanQuit ? 4 : 3;
+            float free = KitPanelSpace(660, out float tb, out _), m = 77 * 40f / 196f, g = (free - n * (77 - 2 * m)) / (n + 1f);
             var crt = (RectTransform)card;
             crt.offsetMax = new Vector2(crt.offsetMax.x, -(tb + g - m));
             card.GetComponent<VerticalLayoutGroup>().spacing = g - 2 * m;
@@ -792,6 +844,7 @@ public partial class GameUI : MonoBehaviour
 
         // game over
         card = KitPanel(root, "GameOverOverlay", out overO, "GAME OVER", 660, out cw);
+        GameOverTitle(overO);
         // cards are 500 wide (as in the mockup), centred in the panel; content starts just under the title plate
         var cardRt = (RectTransform)card;
         cw = 500;
@@ -859,13 +912,14 @@ public partial class GameUI : MonoBehaviour
         Func<float, float> X = px => (px - 561.5f) * k, Y = py => tb + (py - 203f) * k;
 
         // cards: 261 x 95 px at x 292 / 570, y 265
-        successStage = Result(At("ClearedCard", panel, X(292 + 130.5f), Y(312.5f), 261 * k, 95 * k), "STAGE CLEARED");
-        successBest = Result(At("BestCard", panel, X(570 + 130.5f), Y(312.5f), 261 * k, 95 * k), "BEST STAGE");
+        // left: the one-go time (failed tries of a stage left out), right: the total, every retry included
+        successStage = Result(At("CleanTimeCard", panel, X(292 + 130.5f), Y(312.5f), 261 * k, 95 * k), "ONE-GO TIME", "TIME");
+        successBest = Result(At("TotalTimeCard", panel, X(570 + 130.5f), Y(312.5f), 261 * k, 95 * k), "TOTAL TIME", "TIME");
 
         // buttons: visible 366 x 50 px at x 379, y 408 / 474 (the kit button, 9-sliced, notch kept)
         float visW = 366 * k, visH = 50 * k, m = 118f / visH; // BTN box 118 px high, 39 px margins
         string[] names = { "TRY AGAIN", "MAIN MENU" };
-        UnityEngine.Events.UnityAction[] acts = { Restart, MainMenu };
+        UnityEngine.Events.UnityAction[] acts = { RestartFromFirst, MainMenu };
         float[] ys = { 433, 499 };
         for (int i = 0; i < 2; i++)
         {
@@ -881,14 +935,14 @@ public partial class GameUI : MonoBehaviour
     }
 
     // "STAGE   1 - 1" box; returns the value label.
-    Text Result(Transform row, string title)
+    Text Result(Transform row, string title, string unit = "STAGE")
     {
         var rt = InfoCard(row, "Result");
         Layout<VerticalLayoutGroup>(rt.gameObject, 16, 18, 18, TextAnchor.MiddleLeft, true); // text block centred, like the cause card
         Caption(rt, title);
         var line = Node("Line", rt);
         Layout<HorizontalLayoutGroup>(line.gameObject, 20, 0, 0, TextAnchor.LowerLeft); // cap-height boxes, bottoms aligned: STAGE sits on the number's baseline
-        UseBold(CapLabel(line, "STAGE", 12, C(0x94a3b8), 0.2f));
+        UseBold(CapLabel(line, unit, 12, C(0x94a3b8), 0.2f));
         return CapLabel(line, "1 - 1", 21, C(0xf8fafc), 0.06f);
     }
 

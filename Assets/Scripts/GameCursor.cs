@@ -4,7 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// The mouse cursor (UI_png_v2/mouse), drawn as a UI image over everything instead of the system cursor, so it scales
+// The mouse cursor (UI_png_v2/mouse), drawn as a UI image over everything instead of the system cursor (always hidden; in play no cursor at all), so it scales
 // with the game like the HUD. Lives across scenes (title and game):
 //   arrow (CURSOR_Pointer)           the default
 //   blue crosshair (CURSOR_Aim)      over a box button marked CursorTarget (menu / window buttons, tabs, RESET,
@@ -86,7 +86,11 @@ public class GameCursor : MonoBehaviour
     {
         var mouse = Mouse.current;
         if (mouse == null || pointer == null) { img.enabled = false; return; }
-        if (Hidden || (GameManager.Instance != null && GameManager.Instance.State == GameState.Playing)) { img.enabled = false; return; } // in play: no cursor at all
+        // The system cursor never shows: hidden every frame (the editor's Game view and a focus change can bring it back;
+        // Awake / OnApplicationFocus alone missed that). The game's own cursor shows only in menus (pause / Esc settings,
+        // start, game over, success, the title): in play there is no cursor at all.
+        if (Cursor.visible) Cursor.visible = false;
+        if (Hidden || (GameManager.Instance != null && GameManager.Instance.State == GameState.Playing)) { img.enabled = false; return; }
         Vector2 screen = mouse.position.ReadValue();
 
         Sprite s = pointer;

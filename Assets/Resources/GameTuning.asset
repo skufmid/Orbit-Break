@@ -83,7 +83,7 @@ MonoBehaviour:
   BreakerTellTime: 0.8
   BreakerSwingTime: 0.15
   BreakerCooldown: 3
-  PlatformRespawnTime: 4
+  PlatformRespawnTime: 3
   ScoreBreaker: 200
   BossBaseHp: 30
   BossHpPerWorld: 10

@@ -27,7 +27,7 @@ public partial class StageController
     }
 
     // Look: Prefabs/ShieldSoldierIdle / ShieldSoldierSmart / ShieldAbsorb / ShieldCharge / ShieldPush (ShieldBot model, shield held in
-    // front in its Idle clip). The code turns the soldier to face its shield side and flashes the shield amber.
+    // front in its Idle clip). The code turns the soldier to face its shield side; the reflect soldier flashes its shield amber when it sends a shot back.
     void BuildShieldSoldierMesh(Enemy e, string prefab)
     {
         e.t = Build.Spawn(prefab, entityRoot);
@@ -45,6 +45,17 @@ public partial class StageController
         anim.Play("Idle");
         anim["Idle"].time = Random.value * anim["Idle"].length; // desync soldiers
         PlaceShieldSoldier(e);
+    }
+
+    // Idle soldier -> Smart (behaviour and the Smart prefab's look), e.g. falling off its broken platform. Its side, HP and
+    // position stay; the old model goes (and its cached hit-flash renderers with it).
+    void BecomeSmart(Enemy e)
+    {
+        e.smart = true;
+        e.thrustT = 0f;
+        hitFeels.Remove(e);
+        Destroy(e.t.gameObject);
+        BuildShieldSoldierMesh(e, "ShieldSoldierSmart");
     }
 
     // Faces the shield side (the shield is in front of the model), so e.dir only matters for Smart's own bookkeeping.
@@ -113,14 +124,18 @@ public partial class StageController
             // Once shots were due from both sides, hold until the open side is clear, so blocking the first one never turns it.
             if (m && pl) e.shieldHold = true; else if (!(e.shieldSide < 0 ? pl : m)) e.shieldHold = false;
             int want = e.shieldHold ? e.shieldSide : m ? -1 : pl ? 1 : Mathf.Abs(toPlayer) > 0.01f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide;
-            if (want != e.shieldSide) { e.shieldSide = want; e.turnTimer = GameTuning.I.ShieldTurnFlash; }
+            e.shieldSide = want; // turning has no flash
             e.dir = e.shieldSide; // faces its shield
-            e.turnTimer -= dt;
         }
+
+        // Falls when nothing holds it (its yellow platform broke, 2-2); a plain (Idle) soldier turns Smart the moment it drops.
+        if (World.Instance.ResolveVertical(e.theta, ref e.y, ref e.vy, e.y, dt, null, out var landedOn)) { if (landedOn != null) e.plat = landedOn; }
+        else if (!e.smart) BecomeSmart(e);
 
         PlaceShieldSoldier(e);
         ShieldThrust(e, dt);
-        // Turning tell: the shield flashes amber right after it flips.
+        // Reflect soldier: the shield flashes amber for ShieldTurnFlash after it sends a shot back (ShieldReflects).
+        if (e.turnTimer > 0f) e.turnTimer -= dt;
         e.shieldMat.color = e.turnTimer > 0f ? GameConstants.Hex(0xfbbf24) : e.shieldColor;
 
         if (TouchesPlayer(e.theta, e.y, player))

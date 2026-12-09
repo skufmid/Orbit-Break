@@ -30,6 +30,26 @@ public class GameManager : MonoBehaviour
         return new StageInfo { world = world, sub = sub, label = $"{world}-{sub}", isBoss = sub == N };
     }
 
+    // Clear time: play time of the whole run, from 1-1 to the final boss's death (GameTuning.FinalStage, 2-5). Static so it
+    // carries over a TRY AGAIN (Main reloaded at the same stage: the retries count); a run from 1-1 starts it at 0.
+    // Counts while Playing only (not paused, not on a menu or the game-over screen), in real time (hit-stop doesn't slow it).
+    // Two clocks: RunTime counts everything, retries included; CleanRunTime only what led to the clear, as if done in one
+    // go: the time of the run that reached the end (a game over sends the run back to 1-1: RetryRun starts it over).
+    public static float RunTime;
+    public static bool RunTimeStopped;
+    static float cleanTime, stageTime;
+    public static float CleanRunTime => cleanTime + stageTime;
+    public static void ResetRunTime() { RunTime = 0f; RunTimeStopped = false; cleanTime = stageTime = 0f; }
+    public static void CommitStageTime() { cleanTime += stageTime; stageTime = 0f; }
+    public static void RetryRun() { cleanTime = stageTime = 0f; RunTimeStopped = false; } // a death: back to 1-1, the one-go clock from 0
+    public static string FormatTime(float t)
+    {
+        int cs = Mathf.FloorToInt(t * 100f), h = cs / 360000, m = cs / 6000 % 60, s = cs / 100 % 60, c = cs % 100;
+        return h > 0 ? $"{h}:{m:00}:{s:00}.{c:00}" : $"{m:00}:{s:00}.{c:00}";
+    }
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetStatics() => ResetRunTime(); // domain reload may be off
+
     public static float Dt => Mathf.Min(GameConstants.MaxDt, Time.deltaTime);
     public static bool IsPlaying => Instance != null && Instance.State == GameState.Playing && !CameraFollow.IntroActive; // the stage-start camera intro freezes the game
 
@@ -51,6 +71,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        if (State == GameState.Playing && !RunTimeStopped) { float d = Mathf.Min(Time.unscaledDeltaTime, 0.25f); RunTime += d; stageTime += d; }
         SoundFX.UpdateBgm(State);
         SoundFX.UpdateShotLoop(State == GameState.Playing ? PlayerProjectile.All : null);
     }

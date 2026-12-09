@@ -25,11 +25,23 @@ public static class Build
     public static Material UnlitTransparent(Color color) =>
         new Material(Load(ref unlitTransparentBase, "UnlitTransparent")) { color = color };
 
+    // Built from the primitive's mesh, not GameObject.CreatePrimitive: that also adds a collider, and the web build strips
+    // unused engine classes, so SphereCollider (never used: gameplay uses cylinder maths, not physics) is missing there and
+    // every sphere logged "Can't add component because class 'SphereCollider' doesn't exist!".
+    static readonly System.Collections.Generic.Dictionary<PrimitiveType, Mesh> primMeshes = new System.Collections.Generic.Dictionary<PrimitiveType, Mesh>();
+
+    static Mesh PrimMesh(PrimitiveType type)
+    {
+        if (primMeshes.TryGetValue(type, out var m) && m != null) return m;
+        m = Resources.GetBuiltinResource<Mesh>(type + ".fbx"); // Sphere.fbx, Cube.fbx, Cylinder.fbx, Capsule.fbx, Plane.fbx, Quad.fbx
+        primMeshes[type] = m;
+        return m;
+    }
+
     public static GameObject Prim(PrimitiveType type, Transform parent, Vector3 localPos, Vector3 scale, Material mat, string name = null)
     {
-        var go = GameObject.CreatePrimitive(type);
-        Object.Destroy(go.GetComponent<Collider>()); // gameplay uses cylinder maths, not physics
-        if (name != null) go.name = name;
+        var go = new GameObject(name ?? type.ToString(), typeof(MeshFilter), typeof(MeshRenderer));
+        go.GetComponent<MeshFilter>().sharedMesh = PrimMesh(type);
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
         go.transform.localScale = scale;

@@ -27,9 +27,11 @@ public partial class StageController : MonoBehaviour
     public string BannerText => heartTimer > 0f ? Loc.T("The heart broke — restarting the stage") : lockedMsgTimer > 0f ? Loc.T("Defeat all enemies") : ExitOpen ? Loc.T("Key acquired! Door open")
         : KeyState == KeyStage.Appeared ? Loc.T("Grab the key!") : null;
     // the HUD notice for the same moments (GameUI draws Locked / ExitOpen / KeyAppeared as the notice card, Heart as a banner)
-    public enum Notice { None, Heart, Locked, ExitOpen, KeyAppeared }
+    // Cleared: the last stage's boss is down (its door ends the run with the SUCCESS screen)
+    public enum Notice { None, Heart, Locked, ExitOpen, KeyAppeared, Cleared }
     public Notice CurrentNotice => heartTimer > 0f ? Notice.Heart : lockedMsgTimer > 0f ? Notice.Locked
-        : ExitOpen ? (doorWalk || teleportTimer > 0f ? Notice.None : Notice.ExitOpen) // the player reached the door: done
+        : ExitOpen ? (doorWalk || teleportTimer > 0f || stageFading ? Notice.None // the player reached the door: done (also through the fade to the next stage)
+            : IsBossStage && CurrentStage >= GameTuning.I.FinalStage ? Notice.Cleared : Notice.ExitOpen)
         : KeyState == KeyStage.Appeared ? Notice.KeyAppeared : Notice.None;
     float heartTimer;               // > 0: a heart broke, the stage restarts when it runs out
     float lockedMsgTimer;           // > 0: "locked door" banner showing (set when the player walks up to the locked door)
@@ -115,7 +117,7 @@ public partial class StageController : MonoBehaviour
         keyItem = null;
         KeyState = KeyStage.Hidden;
         lastKillSet = false;
-        ExitOpen = false; doorWalk = false;
+        ExitOpen = false; doorWalk = false; doorNearDone = false;
         lockedMsgTimer = 0f; atLockedDoor = false;
 
         if (IsBossStage) return;
@@ -146,8 +148,11 @@ public partial class StageController : MonoBehaviour
 
     // Boss dead: an open (green) door rises out of the floor under where it died - the nearest ground cell clear of walls,
     // spikes and low platforms - with the unlock slide-out and fx; walking up to it takes the player on to the next world.
+    // Every boss (ground, flying, king spider) also refills the player's HP here.
     void BossExit(float theta)
     {
+        if (PlayerController.Instance != null) PlayerController.Instance.Heal(GameTuning.I.MaxHp); // a boss down: HP back to full
+        if (CurrentStage >= GameTuning.I.FinalStage) { GameManager.RunTimeStopped = true; GameManager.CommitStageTime(); } // the last boss: both clocks stop here
         var world = World.Instance;
         const float doorH = 2.4f; // pod height
         int c0 = Mathf.RoundToInt(CylMath.WrapAngle(theta) * CylMath.PlayRadius);
@@ -173,6 +178,7 @@ public partial class StageController : MonoBehaviour
         riders.Clear();
         king = null;
         KingLapWarnOff();
+        BossChargeWarnOff();
         if (boss != null) { Destroy(boss.t.gameObject); boss = null; }
 
         var info = GameManager.GetStageInfo(wave);
@@ -306,7 +312,7 @@ public partial class StageController : MonoBehaviour
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
             {
                 if (e.kingSpider && e.kingAttack == 3) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // lap charge: can't be hurt, the shot shatters
-                if (e.charger && e.state == 2) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // charging: can't be hurt, the shot shatters
+                if (e.charger && e.state == 2) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // dashing: can't be hurt, the shot shatters (the slide after it can be hit)
                 if (ShieldBlocks(e, pr))
                 {
                     if (!e.charger || e.state == 0) StartShieldThrust(e, GameTuning.I.BlockPoseTime, GameTuning.I.BlockPush); // not over a charger's wind-up / charge
@@ -334,13 +340,15 @@ public partial class StageController : MonoBehaviour
         if (boss != null && !pr.HitTargets.Contains(boss) && (!boss.flying || pr.VDir != 0) // a flying boss is hurt only by mirror-reflected vertical shots
             && Mathf.Abs(CylMath.AngleDiff(pr.Theta, boss.theta)) < CylMath.Arc(GameTuning.I.BossHitArc) && pr.Y >= boss.y - GameTuning.I.BossHitBottom && pr.Y <= boss.y + GameTuning.I.BossHitTop)
         {
-            if (BossDashing(boss)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // charging: can't be hurt, the shot shatters
+            if (BossDashing(boss)) { ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, GameConstants.Hex(0x93c5fd)); return true; } // dashing: can't be hurt, the shot shatters (the slide after it can be hit)
             pr.HitTargets.Add(boss);
             boss.hp -= dmg;
             SoundFX.EnemyDamage(boss.theta, boss.y);
             ShotHitFx(pr.Theta, pr.Y, pr.Dir, pr.VDir, ShotColor);
+            if (boss.hp > 0) BossHitCounted(boss); // more than BossHitsToSkip hits while open: its next attack at once
             if (boss.hp <= 0)
             {
+                BossChargeWarnOff();
                 BossExit(boss.theta);
                 BossDeathFx(boss); // destroys (or dissolves, then destroys) the body
                 boss = null;
@@ -410,6 +418,7 @@ public partial class StageController : MonoBehaviour
                 lockedMsgTimer = 0f;
                 DoorRise(dt);
                 { var c = doorPortalColor; c.a += 0.3f * Mathf.Sin(Time.time * 6f); doorPortal.color = c; }
+                DoorNearCue(player); // first time near the open door: door open + key appear, once per map
                 if (doorWalk) DoorWalkUpdate(player, dt);
                 else if (player.OnGround && Mathf.Abs(CylMath.AngleDiff(player.Theta, exitTheta)) < CylMath.Arc(GameTuning.I.ExitAutoArc) && Mathf.Abs(player.Y - exitY) < GameTuning.I.ExitEnterY)
                 { doorWalk = true; player.SetFrozen(true); } // walks itself in from here (DoorWalkUpdate)
@@ -444,6 +453,7 @@ public partial class StageController : MonoBehaviour
 
         FadeToStage(() =>
         {
+            GameManager.CommitStageTime(); // this stage counts toward the one-go clear time
             gm.Stage += 1; // in the dark, so the HUD's stage number changes with the stage
             RebuildStage();
             player.SetFrozen(false); // it reappears in the new stage's intro

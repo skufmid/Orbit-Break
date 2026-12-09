@@ -151,7 +151,8 @@ public partial class StageController
             if (World.Instance.InWall(s.theta, s.y, GameTuning.I.WallEnemyShotMargin)) { EnemyShotHitFx(s.theta, s.y, s.dir, GameConstants.Hex(0xa78bfa)); Destroy(s.t.gameObject); shots.RemoveAt(i); continue; }
             if (s.missile && dt > 0f) // nose along the flight, pitched by the homing climb/dive
                 s.t.rotation = Quaternion.LookRotation(CylMath.Tangent(s.theta) * (s.dir * s.speed * CylMath.PlayRadius) + Vector3.up * ((s.y - lastY) / dt), Vector3.up);
-            if (player.ShotTouches(s.theta, CylMath.Arc(GameTuning.I.EnemyShotHitArc * s.size) * CylMath.PlayRadius) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY * s.size)
+            float hs = s.size * (s.missile ? GameTuning.I.BossMissileHitScale : 1f); // boss missiles: a tighter box, so a jump between / over them clears
+            if (player.ShotTouches(s.theta, CylMath.Arc(GameTuning.I.EnemyShotHitArc * hs) * CylMath.PlayRadius) && Mathf.Abs(s.y - (player.Y + 0.65f)) < GameTuning.I.EnemyShotHitHalfY * hs)
             {
                 PlayerHitFx(player, s.theta, OrbitFX.EnemyProjectileHit);
                 Destroy(s.t.gameObject);

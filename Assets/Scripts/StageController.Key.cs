@@ -53,7 +53,9 @@ public partial class StageController
     void UnlockDoor()
     {
         ExitOpen = true; // the colours and the slide-out follow in DoorRise
-        SoundFX.DoorOpen(exitTheta, exitY);
+        // door open at the door (it tells where the door is); a player already near it gets the near cue here instead
+        // (door open + key appear), so door open never plays twice at once
+        if (!DoorNearCue(PlayerController.Instance)) SoundFX.DoorOpen(exitTheta, exitY);
         var an = Build.Child(exitDoor, "Model").GetComponent<Animation>();
         an["Open"].layer = 1; an.Play("Open"); // pod door slides round to the back
         OrbitFX.Spawn(OrbitFX.DoorActivate, exitDoor.position, exitDoor.rotation);
@@ -72,6 +74,21 @@ public partial class StageController
         foreach (var (m, open, locked) in doorMats) m.color = Color.Lerp(locked, open, k);
         doorPortalColor = doorPortal.color; // the pulse rides on the fading colour
         exitDoor.position = CylMath.CylToWorld(exitTheta, exitY, CylMath.PlayRadius - g.DoorInset + g.DoorRise * k);
+    }
+
+    // The first time the player comes near the open door (DoorNearCells across, DoorNearY up or down; checked every frame
+    // while it is open, and at the moment it opens): door open + key appear together at the door. Once per map: BuildExit
+    // clears the flag, so a new stage or a heart restart plays it again. Returns whether it played.
+    bool doorNearDone;
+
+    bool DoorNearCue(PlayerController p)
+    {
+        if (doorNearDone || p == null) return false;
+        var g = GameTuning.I;
+        if (Mathf.Abs(CylMath.AngleDiff(p.Theta, exitTheta)) >= CylMath.Rad(g.DoorNearCells) || Mathf.Abs(p.Y - exitY) >= g.DoorNearY) return false;
+        doorNearDone = true;
+        SoundFX.DoorNear(exitTheta, exitY);
+        return true;
     }
 
     // ---------- Entering the open door: the player dissolves into digits, then the next stage ----------
@@ -96,6 +113,7 @@ public partial class StageController
     void StartTeleport(PlayerController player)
     {
         teleportTimer = TeleportTime;
+        SoundFX.FadeDoorCue(); // the near-door cue makes way for the teleport sound
         SoundFX.Teleport();
         player.SetFrozen(true);
         OrbitFX.Spawn(OrbitFX.DoorTeleport, CylMath.CylToWorld(player.Theta, player.Y), FacingOut(player.Theta));

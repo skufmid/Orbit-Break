@@ -31,6 +31,7 @@ public partial class StageController
         pr.Reflect();
         pr.HitTargets.Add(e); // leaving through its body must not count as a hit on its back
         StartShieldThrust(e, GameTuning.I.ReflectPoseTime, GameTuning.I.ReflectPush);
+        e.turnTimer = GameTuning.I.ShieldTurnFlash; // the shield flashes (UpdateShieldSoldier)
         ShotHitFx(pr.Theta, pr.Y, -pr.Dir, 0, GameConstants.Hex(0x93c5fd));
         SoundFX.EnemyHit(e.theta, e.y);
         return true;

@@ -69,8 +69,38 @@ MonoBehaviour:
     moveSpeed: 2
     movePhase: 0
   - tier: 2
+    start: 26
+    length: 3
+    breakable: 1
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 2
+    start: 32
+    length: 3
+    breakable: 1
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 2
     start: 47
     length: 5
+    breakable: 1
+    ceiling: 0
+    moving: 0
+    moveAxis: 0
+    moveCells: 4
+    moveSpeed: 2
+    movePhase: 0
+  - tier: 3
+    start: 3
+    length: 3
     breakable: 1
     ceiling: 0
     moving: 0
@@ -100,7 +130,7 @@ MonoBehaviour:
     movePhase: 0
   enemies:
   - type: 6
-    cell: 26
+    cell: 27
     tier: 0
     dir: 1
     shieldSide: -1

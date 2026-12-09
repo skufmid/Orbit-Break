@@ -481,8 +481,12 @@ public partial class GameUI
         rkh.textNormal = KitText; rkh.textHover = Color.white; rkh.selectOnHover = true;
 
         var box = At("ResetConfirm", page, 0, MY(cy + 70), 560 * optScale, 100 * optScale);
-        box.gameObject.AddComponent<Canvas>().overrideSorting = true; // over the rows below it
-        box.gameObject.GetComponent<Canvas>().sortingOrder = 5;
+        // over the rows below it: 5 above the window's own canvas. A fixed 5 put it under the title's Options canvas (100),
+        // so it showed but every click (YES / NO) went to the window behind it.
+        var host = page.GetComponentInParent<Canvas>();
+        var boxCanvas = box.gameObject.AddComponent<Canvas>();
+        boxCanvas.overrideSorting = true;
+        boxCanvas.sortingOrder = (host != null ? host.rootCanvas.sortingOrder : 0) + 5;
         box.gameObject.AddComponent<GraphicRaycaster>();
         Panel(box, C(0x0a1a2a, 0.97f), 8, true, C(0xf43f5e, 0.4f));
         Layout<VerticalLayoutGroup>(box.gameObject, 8, 14, 10, TextAnchor.MiddleCenter, true);
@@ -491,7 +495,12 @@ public partial class GameUI
         Layout<HorizontalLayoutGroup>(yn.gameObject, 10, 0, 0, TextAnchor.MiddleCenter);
         Size(yn.gameObject, -1, 34);
         var go = box.gameObject;
-        SmallBtn(yn, "ResetYes", "Yes", () => { onYes(); go.SetActive(false); RefreshSettingsVisual(); }, 100, 34, 13);
+        SmallBtn(yn, "ResetYes", "Yes", () =>
+        {
+            go.SetActive(false); // closes even if the reset itself fails
+            try { onYes(); } catch (Exception ex) { Debug.LogException(ex); }
+            RefreshSettingsVisual();
+        }, 100, 34, 13);
         SmallBtn(yn, "ResetNo", "No", () => go.SetActive(false), 100, 34, 13);
         confirms.Add(go);
         go.SetActive(false);

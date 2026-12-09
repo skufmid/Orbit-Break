@@ -28,7 +28,7 @@ public static class SoundFX
     static void ResetStatics()
     {
         src = bgm = bgmIntro = null; pool = hitPool = null; poolNext = hitNext = 0; playerHitSrc = null; loopShot[0] = loopShot[1] = null; guns = null; lastGun = -1; shoot = jump = enemyHit = waveClear = push = bomb = null;
-        files.Clear(); lastFile.Clear(); uiFrame = -1; shotLoops = null; shotLoopOn[0] = shotLoopOn[1] = false;
+        files.Clear(); lastFile.Clear(); uiFrame = -1; shotLoops = null; shotLoopOn[0] = shotLoopOn[1] = false; doorCue = null; doorCueFading = false;
     }
 
     public static void Shoot(float theta, float y) => Play(ref shoot, () => Tone(320, 110, 0.22f, Wave.Saw, 0.12f), 7.4f, theta, y); // boss missile / bomb drop, laser drone
@@ -95,6 +95,7 @@ public static class SoundFX
     // object, so stages and a retry (scene reload) never restart them. Quieter (BgmDuck) while paused or on game over; silent when muted.
     public static void UpdateBgm(GameState state)
     {
+        UpdateDoorCue();
         if (bgm == null)
         {
             LoadGuns(); // ready before the first shot
@@ -244,6 +245,30 @@ public static class SoundFX
     public static void KeyAppear(float theta, float y) => PlayFileAt("OB - key appear", SoundSettings.Sfx, 5.5f /* capped: peak -1 dBFS */, theta, y, CueFloor);
     public static void KeyPicked() => PlayFile("OB - key pickup", SoundSettings.Sfx, 2.2f);
     public static void DoorOpen(float theta, float y) => PlayFileAt("OB - door open", SoundSettings.Sfx, 5.8f, theta, y, CueFloor); // at the exit door: tells where it is
+    // first time near the open door, once per map (StageController.DoorNearCue): both at their own levels, at the door
+    // (together peak -1 dBFS, loudest 400 ms -19 dBFS at the default SFX slider: no trim needed)
+    // On a source of its own, so stepping into the elevator (FadeDoorCue, from StartTeleport) can fade it out under the
+    // teleport sound instead of the two overlapping.
+    public static void DoorNear(float theta, float y)
+    {
+        if (doorCue == null) doorCue = NewSource(Source().gameObject);
+        doorCue.Stop(); doorCue.volume = 1f; doorCueFading = false;
+        float scale = Mathf.Max(CueFloor, PosFade(PosDist(theta, y, out float pan)));
+        doorCue.panStereo = pan;
+        PlayFile("OB - door open", SoundSettings.Sfx, 5.8f, scale, doorCue);
+        PlayFile("OB - key appear", SoundSettings.Sfx, 5.5f, scale, doorCue);
+    }
+    static AudioSource doorCue;
+    static bool doorCueFading;
+    const float DoorCueFadeTime = 0.15f;
+    public static void FadeDoorCue() { if (doorCue != null) doorCueFading = true; }
+    static void UpdateDoorCue()
+    {
+        if (!doorCueFading || doorCue == null) return;
+        doorCue.volume = Mathf.MoveTowards(doorCue.volume, 0f, Time.unscaledDeltaTime / DoorCueFadeTime);
+        if (doorCue.volume > 0f) return;
+        doorCue.Stop(); doorCue.volume = 1f; doorCueFading = false;
+    }
     public static void Teleport() => PlayFile("OB - teleport", SoundSettings.Sfx, 1.9f);
     public static void DoorLocked() => PlayFile("OB - UI locked", SoundSettings.Ui, 7.6f); // walked up to the exit before the key
     public static void GameOver() => PlayFile("OB - UI game over", SoundSettings.Ui, 6f);

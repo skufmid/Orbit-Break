@@ -157,7 +157,7 @@ public class TitleMenu : MonoBehaviour
 
         startBtn = MenuButton(col, "START GAME", 244, OnStart);
         optionsBtn = MenuButton(col, "OPTIONS", 346, OpenOptions);
-        MenuButton(col, "EXIT|menu", 448, OnExit); // "|menu": 종료 (quit), not the exit door's 출구
+        if (GameUI.CanQuit) MenuButton(col, "EXIT|menu", 448, OnExit); // "|menu": 종료 (quit), not the exit door's 출구. Web: none (a page cannot quit)
 
         options = OptionsMenu.Create(root, square, OnOptionsClosed);
 

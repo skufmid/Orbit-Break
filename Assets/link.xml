@@ -1,0 +1,6 @@
+<!-- GameObject.CreatePrimitive (Build.Prim) adds a SphereCollider; keep the class so engine stripping on Web doesn't log "class doesn't exist". -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+  </assembly>
+</linker>

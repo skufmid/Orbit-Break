@@ -113,7 +113,7 @@ public partial class StageController
             // Once shots were due from both sides, hold until the open side is clear, so blocking the first one never turns it.
             if (m && pl) e.shieldHold = true; else if (!(e.shieldSide < 0 ? pl : m)) e.shieldHold = false;
             int want = e.shieldHold ? e.shieldSide : m ? -1 : pl ? 1 : Mathf.Abs(toPlayer) > 0.01f ? (toPlayer > 0f ? 1 : -1) : e.shieldSide;
-            if (want != e.shieldSide) { e.shieldSide = want; e.turnTimer = GameTuning.I.ShieldTurnFlash; }
+            if (want != e.shieldSide) { e.shieldSide = want; e.turnTimer = GameTuning.I.ShieldTurnFlash; SoundFX.ShieldTurn(e.theta, e.y); }
             e.dir = e.shieldSide; // faces its shield
             e.turnTimer -= dt;
         }
@@ -123,7 +123,6 @@ public partial class StageController
         // Turning tell: the shield flashes amber right after it flips.
         e.shieldMat.color = e.turnTimer > 0f ? GameConstants.Hex(0xfbbf24) : e.shieldColor;
 
-        if (TouchesPlayer(e.theta, e.y, player))
-            player.Damage("You ran out of health colliding with an enemy.");
+        if (TouchesPlayer(e.theta, e.y, player)) ContactHit(e, player);
     }
 }

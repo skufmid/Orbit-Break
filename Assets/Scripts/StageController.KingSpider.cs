@@ -224,7 +224,6 @@ public partial class StageController
         AddScore(GameTuning.I.ScoreBoss);
         ClearAllShots(); // nothing of anyone's left flying
         KingLapWarnOff();
-        SoundFX.WaveClear();
         BossExit(e.theta);
         king = null;
     }
@@ -246,6 +245,17 @@ public partial class StageController
             e.kingAttack = 3; e.chargeLeft = Mathf.PI * 2f; e.dir = toward; e.stored = 1;
             e.anim["Walk"].speed = g.WalkerAnimSpeed * g.KingLapAnimSpeed;
             e.anim.CrossFade("Walk", 0.05f);
+            SoundFX.KingLapCharge();
+        }
+
+        // climbing to the ceiling / hanging there / dropping to the floor
+        int level = Mathf.Abs(e.lift - target) > 0.001f ? (target > e.lift ? 1 : 3) : 0;
+        if (level != e.kingMove)
+        {
+            if (level == 1) SoundFX.KingClimb(e.theta, e.y);
+            else if (level == 3) SoundFX.KingDrop(e.theta, e.y);
+            else if (e.kingMove == 1) SoundFX.KingCling(e.theta, e.y);
+            e.kingMove = level;
         }
 
         if (Mathf.Abs(e.lift - target) > 0.001f) // changing level: climb (can't be hit, like a spider's dodge) or drop
@@ -260,6 +270,7 @@ public partial class StageController
         {
             e.kingAttack = 2; e.stateTimer = g.KingLapTell; e.dir = toward;
             KingPlay(e, "Pounce", true);
+            SoundFX.KingLapTell(e.theta, e.y);
         }
         else if (e.kingAttack == 2) // lap tell: crouched, red sparks
         {
@@ -268,6 +279,7 @@ public partial class StageController
                 e.kingAttack = 3; e.chargeLeft = Mathf.PI * 2f; e.dir = toward;
                 e.anim["Walk"].speed = g.WalkerAnimSpeed * g.KingLapAnimSpeed;
                 e.anim.CrossFade("Walk", 0.05f);
+                SoundFX.KingLapCharge();
             }
         }
         else if (e.kingAttack == 3) // lap: one full lap on its level, ends where it started (a wall stops it early)
@@ -292,9 +304,10 @@ public partial class StageController
                 t.localScale *= g.KingBigShotScale;
                 // from the level it is on: riding a tier-1 platform (kingHop > 0) or hanging under a tier-3 one (< 0) shifts it a tier
                 int tier = (e.lift > 0f ? g.KingCeilShotTier : g.KingBigShotTier) + Mathf.RoundToInt(e.kingHop / GameConstants.TierSpacing);
+                float sth = CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(1f)), sy = tier * GameConstants.TierSpacing + GameConstants.ShotHeight;
                 AddShot(new Shot
                 {
-                    theta = CylMath.WrapAngle(e.theta + e.dir * CylMath.Rad(1f)), y = tier * GameConstants.TierSpacing + GameConstants.ShotHeight,
+                    theta = sth, y = sy, fly = SoundFX.KingBigShot(g.KingBigShotCount - e.shotsLeft, sth, sy), // shot n: start n, loop n
                     dir = e.dir, speed = CylMath.Rad(g.KingBigShotSpeed), life = g.KingBigShotRangeCells / g.KingBigShotSpeed, t = t,
                     size = g.KingBigShotScale, damage = g.KingBigShotDamage,
                 });

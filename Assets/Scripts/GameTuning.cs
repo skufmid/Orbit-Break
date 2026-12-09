@@ -303,6 +303,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("배경음악(OB - Main theme) 볼륨 0~1")] [Range(0f, 1f)] public float BgmVolume = 0.48f; // balanced: ~6 dB under the gunshot at the default sliders
     [Tooltip("일시정지·게임오버 때 배경음악에 곱하는 값")] [Range(0f, 1f)] public float BgmDuck = 0.35f;
     [Tooltip("총소리(OB - GUN1~5) 볼륨 0~1")] [Range(0f, 1f)] public float GunVolume = 0.88f; // balanced: ~-21 dBFS (loudest 400 ms) at the default SFX slider
+    [Tooltip("작은 유령(슈터) 탄 소리 볼륨 (dB, 0 = 다른 적 소리와 같은 크기). 쏠 때 소리와 날아가는 루프에 같이 적용")] [Range(-20f, 0f)] public float ShooterBoltDb = -8f;
     [Tooltip("발소리 간격 (초). 땅 위에서 달리는 동안")] public float FootstepInterval = 0.3f;
     [Tooltip("이 속도보다 빠르게 떨어져 착지하면 높은 착지음 (OB - player high landing). 측정값: 제자리 점프 착지 ≈ 19, 4칸(두 층) 낙하 ≈ 24")] public float HighLandingSpeed = 22f;
 
@@ -314,6 +315,7 @@ public class GameTuning : ScriptableObject
     [Tooltip("스테이지 시작 연출: 출구(엘리베이터)에서 플레이어 시작 위치로 시야가 옮겨 가는 시간 (초)")] public float IntroPanTime = 1.0f;
     [Tooltip("스테이지 시작 연출: 처음에 출구를 비추고 있는 시간 (초)")] public float IntroHoldTime = 0.8f;
     [Tooltip("스테이지 시작 연출: 시작 위치에 도착한 뒤 플레이어가 나타나는(디졸브 거꾸로) 시간 (초). 끝나면 조작 시작")] public float IntroAppearTime = 0.6f;
+    [Tooltip("스테이지 시작 소리(OB - stage start) 뒷부분 '싀위우웅'을 플레이어가 초록빛으로 나타나기 몇 초 전에 틀지 (뒷부분 첫 0.1초는 소리가 아주 작아서, 0.1이면 '싀'가 나타나는 순간에 맞음)")] public float StageStartLead = 0.1f;
     [Tooltip("플레이어 위치 안개 농도")] public float FogAtPlayer = 0.248f;
 
     [Header("점수")]

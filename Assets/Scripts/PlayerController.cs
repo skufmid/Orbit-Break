@@ -288,12 +288,12 @@ public class PlayerController : MonoBehaviour
 
     public void Damage(string reason) => Damage(reason, GameTuning.I.EnemyDamage);
 
-    public void Damage(string reason, int amount, bool ownShot = false) // ownShot: my own shot came round the cylinder
+    public void Damage(string reason, int amount, bool ownShot = false, bool spikes = false) // ownShot: my own shot came round the cylinder; spikes: no impact sound, just my grunt
     {
         if (Invuln > 0f || Frozen || !GameManager.IsPlaying) return; // nothing hurts it while it teleports out
         Hp = Mathf.Max(0, Hp - amount);
         Invuln = GameTuning.I.InvulnTime;
-        if (Hp > 0) SoundFX.PlayerHit(ownShot); else SoundFX.PlayerDie();
+        if (Hp > 0) SoundFX.PlayerHit(ownShot, spikes); else SoundFX.PlayerDie();
         Debug.Log($"[OrbitBreaker] Player hit: {reason} (hp {Hp})");
         Damaged?.Invoke(reason);
         if (Hp <= 0 && GameManager.Instance != null) GameManager.Instance.EndGame(reason);

@@ -378,7 +378,9 @@ public static class SoundFX
     public static void SpiderLeap(float theta, float y) => EnemyAt("OB - spider leap", theta, y); // up to a ceiling / a walker's jump
     public static void SpiderCling(float theta, float y) => EnemyAt("OB - spider cling", theta, y); // hanging under it
     public static void SpiderDrop(float theta, float y) => EnemyAt("OB - spider drop", theta, y); // lets go / a walker lands
-    public static void ShieldBlock(float theta, float y) => EnemyAt("OB - shield block", theta, y); // my shot stopped or bounced back
+    // my shot stopped or bounced back; +1.5 dB: it sat too far under the shot and hit sounds (mastered at -22 LUFS)
+    public const float ShieldBlockDb = 1.5f;
+    public static void ShieldBlock(float theta, float y) => EnemyAt("OB - shield block", theta, y, ShieldBlockDb);
     public static void ShieldTurn(float theta, float y) => EnemyAt("OB - shield turn", theta, y); // the shield flips side
     public static void ShieldAttack(float theta, float y) => EnemyAt("OB - shield attack", theta, y); // shove / contact hit
     public static void ShieldCharge(float theta, float y) => EnemyAt("OB - shield charge", theta, y); // wind-up start: 0.42 s tell, then the dash

@@ -173,6 +173,7 @@ public partial class GameUI : MonoBehaviour
             if (b != null && bannerT.text != b) bannerT.text = b;
             ShowNotice(gm.State == GameState.Playing ? n : StageController.Notice.None); // no notice over menus / end screens
         }
+        UpdateLapPops();
         // damage flash: full for ~0.16s, then fades out
         flashT -= Time.unscaledDeltaTime;
         var fc = flash.color;

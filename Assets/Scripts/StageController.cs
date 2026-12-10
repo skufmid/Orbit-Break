@@ -306,6 +306,10 @@ public partial class StageController : MonoBehaviour
         for (int j = enemies.Count - 1; j >= 0; j--)
         {
             var e = enemies[j];
+            // Clear of an enemy it already hurt: it may hit that one again when it comes round (a kill that way = LAP KILL).
+            if (pr.DamagedOnce.Contains(e) && pr.HitTargets.Contains(e)
+                && Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) > CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) * 2f)
+                pr.HitTargets.Remove(e);
             if (pr.HitTargets.Contains(e)) continue;
             if (e.spider && e.state == 1) continue; // climbing to the ceiling = already dodging (it can still be hit dropping)
             if (Mathf.Abs(CylMath.AngleDiff(pr.Theta, e.theta)) < CylMath.Arc(GameTuning.I.EnemyHitArc * e.hitScale) && Mathf.Abs(pr.Y - (e.y + GameTuning.I.EnemyHitCenterY * e.hitScale)) < GameTuning.I.ProjRadius + GameTuning.I.EnemyHitHalfY * e.hitScale)
@@ -320,7 +324,9 @@ public partial class StageController : MonoBehaviour
                     return true;
                 }
                 if (ShieldReflects(e, pr)) continue; // bounced back: the same shot flies on
+                bool lapHit = pr.DamagedOnce.Contains(e); // same shot, same enemy, again (came round / back): normal damage
                 pr.HitTargets.Add(e);
+                pr.DamagedOnce.Add(e);
                 e.hp -= dmg;
                 EnemyHitFeel(e); // white flash + jelly squash (Options > General)
                 if (e.kingSpider) SoundFX.BossDamage(e.theta, e.y); else SoundFX.EnemyDamage(e.theta, e.y);
@@ -329,6 +335,7 @@ public partial class StageController : MonoBehaviour
                 {
                     CancelBreak(e);
                     EnemyDeathFx(e);
+                    if (lapHit) GameUI.LapKill(CylMath.CylToWorld(e.theta, e.y + 1.6f * e.hitScale)); // "LAP KILL!" over it
                     Destroy(e.t.gameObject);
                     enemies.RemoveAt(j);
                     lastKillTheta = e.theta; lastKillY = e.y; lastKillSet = true; // the key appears here when this was the last one

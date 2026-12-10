@@ -15,7 +15,8 @@ public class PlayerProjectile : MonoBehaviour
     Ramp riding;         // ramp whose slope it follows (shot height above the surface); null = flies level
     bool bonked;         // flew into a ramp's body from below / the side (not at riding height): bursts
     float armFrom;       // TraveledAngle at which it can hit the player (re-set by each mirror bounce)
-    public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: each enemy/boss hit once
+    public readonly HashSet<object> HitTargets = new HashSet<object>(); // piercing: skip these while the shot passes through them
+    public readonly HashSet<object> DamagedOnce = new HashSet<object>(); // enemies this shot really hit: meeting one again (next lap) kills it
 
     readonly List<(Material m, float a)> fadeMats = new List<(Material, float)>();
     Transform ring;
